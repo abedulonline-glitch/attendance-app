@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worker Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h2 id="welcome">👋</h2>
+  <button onclick="auth.signOut().then(()=>{localStorage.clear();location.href='index.html'})">Logout</button>
+</header>
+
+<div class="card">
+  <h3>📍 Current Site</h3>
+  <p id="siteInfo">Loading...</p>
+  <p id="distance">Distance: --</p>
+  <button id="startBtn" onclick="startWork()" disabled>▶ Start Work</button>
+  <button id="stopBtn" onclick="stopWork()" disabled>⏹ Stop Work</button>
+</div>
+
+<div class="card">
+  <h3>📅 Calendar</h3>
+  <div id="calendar"></div>
+</div>
+
+<div class="card">
+  <h3>💰 Salary</h3>
+  <p id="salaryInfo">Loading...</p>
+</div>
+
+<div class="card">
+  <h3>📱 QR Scan</h3>
+  <button onclick="scanQR()">Scan Site QR</button>
+  <input type="file" id="selfieInput" accept="image/*" capture="user">
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
