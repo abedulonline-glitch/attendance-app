@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h2>🛠 Admin Panel</h2>
+  <div>
+    <select id="lang">
+      <option value="bn">বাংলা</option>
+      <option value="hi">हिन्दी</option>
+      <option value="en">English</option>
+    </select>
+    <button onclick="auth.signOut().then(()=>location.href='index.html')">Logout</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button onclick="showTab('sites')">Sites</button>
+  <button onclick="showTab('workers')">Workers</button>
+  <button onclick="showTab('attendance')">Attendance</button>
+  <button onclick="showTab('salary')">Salary</button>
+  <button onclick="showTab('holidays')">Holidays</button>
+  <button onclick="showTab('qr')">QR Code</button>
+  <button onclick="showTab('settings')">Settings</button>
+</nav>
+
+<main>
+  <!-- Sites -->
+  <section id="tab-sites" class="tab active">
+    <h3>🏗 Sites</h3>
+    <input id="siteName" placeholder="Site name">
+    <input id="siteAddr" placeholder="Address">
+    <input id="siteLat" placeholder="Latitude">
+    <input id="siteLng" placeholder="Longitude">
+    <input id="siteRadius" placeholder="Radius (m)" value="100">
+    <input type="file" id="siteImg">
+    <button onclick="addSite()">Add Site</button>
+    <div id="sitesList"></div>
+  </section>
+
+  <!-- Workers -->
+  <section id="tab-workers" class="tab">
+    <h3>👷 Workers</h3>
+    <input id="wName" placeholder="Name">
+    <input id="wWa" placeholder="WhatsApp">
+    <input id="wType" placeholder="Worker Type (Mistry/Labour...)">
+    <select id="wSalType">
+      <option value="hourly">Hourly</option>
+      <option value="daily">Daily (8h)</option>
+      <option value="monthly">Monthly</option>
+    </select>
+    <input id="wRate" placeholder="Rate ₹" type="number">
+    <input type="file" id="wImg">
+    <button onclick="addWorker()">Add Worker</button>
+    <div id="workersList"></div>
+  </section>
+
+  <!-- Attendance -->
+  <section id="tab-attendance" class="tab">
+    <h3>📋 Attendance</h3>
+    <input type="date" id="attDate">
+    <select id="attWorker"></select>
+    <select id="attSite"></select>
+    <select id="attStatus">
+      <option value="present">Present</option>
+      <option value="absent">Absent</option>
+      <option value="holiday">Holiday (Paid)</option>
+    </select>
+    <button onclick="manualAttendance()">Save</button>
+    <div id="attList"></div>
+  </section>
+
+  <!-- Salary -->
+  <section id="tab-salary" class="tab">
+    <h3>💰 Salary Report</h3>
+    <input type="month" id="salMonth">
+    <button onclick="loadSalary()">Load</button>
+    <div id="salList"></div>
+  </section>
+
+  <!-- Holidays -->
+  <section id="tab-holidays" class="tab">
+    <h3>🎉 Holidays</h3>
+    <input type="date" id="holDate">
+    <input id="holName" placeholder="Holiday name">
+    <label><input type="checkbox" id="holPaid" checked> Paid</label>
+    <button onclick="addHoliday()">Add</button>
+    <div id="holList"></div>
+  </section>
+
+  <!-- QR -->
+  <section id="tab-qr" class="tab">
+    <h3>📱 Daily QR Code</h3>
+    <select id="qrSite"></select>
+    <button onclick="generateQR()">Generate Today's QR</button>
+    <div id="qrBox"></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="tab-settings" class="tab">
+    <h3>⚙️ Settings</h3>
+    <label>GPS Required <input type="checkbox" id="setGps" checked></label><br>
+    <label>QR Required <input type="checkbox" id="setQr" checked></label><br>
+    <label>Selfie Required <input type="checkbox" id="setSelfie"></label><br>
+    <button onclick="saveSettings()">Save</button>
+    <h4>Reset Worker PIN</h4>
+    <select id="resetWorker"></select>
+    <input id="newPin" placeholder="New PIN">
+    <button onclick="resetPin()">Reset</button>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+<script>
+auth.onAuthStateChanged(u=>{ if(!u) location.href="index.html"; });
+</script>
+</body>
+</html>
