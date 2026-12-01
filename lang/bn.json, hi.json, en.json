@@ -1,0 +1,6 @@
+// bn.json
+{ "login":"লগইন", "start":"কাজ শুরু", "stop":"কাজ শেষ", "present":"উপস্থিত", "absent":"অনুপস্থিত" }
+// hi.json
+{ "login":"लॉगिन", "start":"काम शुरू", "stop":"काम बंद", "present":"उपस्थित", "absent":"अनुपस्थित" }
+// en.json
+{ "login":"Login", "start":"Start Work", "stop":"Stop Work", "present":"Present", "absent":"Absent" }
