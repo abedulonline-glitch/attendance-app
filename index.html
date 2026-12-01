@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Login</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="login-bg">
+<div class="login-card">
+  <h1>👷 Attendance App</h1>
+  <div id="loginBox">
+    <input type="text" id="whatsapp" placeholder="WhatsApp Number (10 digit)">
+    <input type="password" id="pin" placeholder="PIN (default 1234)">
+    <button onclick="workerLogin()">Worker Login</button>
+    <hr>
+    <input type="email" id="adminEmail" placeholder="Admin Email">
+    <input type="password" id="adminPass" placeholder="Admin Password">
+    <button onclick="adminLogin()" class="alt">Admin Login</button>
+  </div>
+  <p id="msg"></p>
+</div>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+<script>
+async function adminLogin(){
+  try{
+    await auth.signInWithEmailAndPassword(
+      adminEmail.value, adminPass.value);
+    location.href="admin.html";
+  }catch(e){ msg.textContent=e.message; }
+}
+async function workerLogin(){
+  const wa = whatsapp.value.trim();
+  if(wa.length<10) return msg.textContent="সঠিক নম্বর দিন";
+  const snap = await db.collection("workers")
+    .where("whatsapp","==",wa).get();
+  if(snap.empty) return msg.textContent="Worker পাওয়া যায়নি";
+  const w = snap.docs[0].data();
+  if(w.pin !== pin.value) return msg.textContent="PIN ভুল";
+  // device-bound: local storage + Firebase anonymous auth দিয়ে
+  await auth.signInAnonymously();
+  localStorage.setItem("workerId", snap.docs[0].id);
+  localStorage.setItem("deviceLock", navigator.userAgent);
+  location.href="worker.html";
+}
+</script>
+</body>
+</html>
