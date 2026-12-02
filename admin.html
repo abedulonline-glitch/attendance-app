@@ -74,6 +74,13 @@
     <input id="wName" placeholder="Worker Name">
     <input id="wWa" placeholder="WhatsApp (10 digit)">
     
+    <!-- Quick Assign Section -->
+<div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-top: 20px; border: 1px solid #3b82f6;">
+  <h4 style="margin-top: 0;">🔗 Assign this Worker to a Site</h4>
+  <select id="quickAssignSite" style="margin-bottom: 10px;"></select>
+  <button onclick="quickAssign()" style="background: #8b5cf6;">Assign to Site</button>
+</div>
+    
     <!-- Dynamic Worker Type -->
     <input id="wType" placeholder="Worker Type (Select or Type new)" list="workerTypes">
     <datalist id="workerTypes"></datalist>
