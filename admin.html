@@ -5,17 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin Dashboard</title>
 <link rel="stylesheet" href="style.css">
+<!-- Leaflet Map CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Cropper.js CSS -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+<style>
+  /* ম্যাপ এবং ক্রপারের জন্য কিছু এক্সট্রা স্টাইল */
+  #map { height: 300px; width: 100%; border-radius: 8px; margin-bottom: 10px; z-index: 1; }
+  .map-controls { display: flex; gap: 10px; margin-bottom: 10px; }
+  .map-controls button { width: auto; padding: 8px 12px; font-size: 13px; }
+  .img-preview { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; display: none; }
+  .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; flex-direction: column; }
+  .modal img { max-width: 90%; max-height: 70vh; }
+  .modal button { width: auto; margin-top: 15px; padding: 10px 20px; }
+</style>
 </head>
 <body>
 <header>
   <h2>🛠 Admin Panel</h2>
   <div>
-    <select id="lang">
-      <option value="bn">বাংলা</option>
-      <option value="hi">हिन्दी</option>
-      <option value="en">English</option>
-    </select>
-    <button onclick="auth.signOut().then(()=>location.href='index.html')">Logout</button>
+    <button onclick="firebase.auth().signOut().then(()=>location.href='index.html')">Logout</button>
   </div>
 </header>
 
@@ -30,39 +39,65 @@
 </nav>
 
 <main>
-  <!-- Sites -->
+  <!-- Sites Tab -->
   <section id="tab-sites" class="tab active">
-    <h3>🏗 Sites</h3>
-    <input id="siteName" placeholder="Site name">
-    <input id="siteAddr" placeholder="Address">
-    <input id="siteLat" placeholder="Latitude">
-    <input id="siteLng" placeholder="Longitude">
-    <input id="siteRadius" placeholder="Radius (m)" value="100">
-    <input type="file" id="siteImg">
-    <button onclick="addSite()">Add Site</button>
-    <div id="sitesList"></div>
+    <h3>🏗 Add New Site</h3>
+    <input id="siteName" placeholder="Site Name (e.g. Location-1 Party)">
+    <input id="siteAddr" placeholder="Address Details">
+    
+    <!-- Map Section -->
+    <div class="map-controls">
+      <button onclick="getMyLocation()">📍 My Location</button>
+      <span style="font-size: 12px; color: #94a3b8; align-self: center;">(Drag pin to set exact location)</span>
+    </div>
+    <div id="map"></div>
+    
+    <div style="display: flex; gap: 10px;">
+      <input id="siteLat" placeholder="Latitude" readonly style="background: #334155;">
+      <input id="siteLng" placeholder="Longitude" readonly style="background: #334155;">
+      <input id="siteRadius" placeholder="Radius (m)" value="100" type="number">
+    </div>
+    
+    <!-- Image Upload with Crop -->
+    <label style="font-size: 14px; margin-top: 10px; display: block;">Site Image:</label>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <input type="file" id="siteImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'site')">
+      <button onclick="document.getElementById('siteImgInput').click()" style="width: auto;">📷 Take Photo / Gallery</button>
+      <img id="siteImgPreview" class="img-preview">
+    </div>
+    
+    <button onclick="addSite()" style="margin-top: 20px; background: #10b981;">Save Site</button>
+    <div id="sitesList" style="margin-top: 20px;"></div>
   </section>
 
-  <!-- Workers -->
+  <!-- Workers Tab -->
   <section id="tab-workers" class="tab">
-    <h3>👷 Workers</h3>
-    <input id="wName" placeholder="Name">
-    <input id="wWa" placeholder="WhatsApp">
-    <input id="wType" placeholder="Worker Type (Mistry/Labour...)">
+    <h3>👷 Add New Worker</h3>
+    <input id="wName" placeholder="Worker Name">
+    <input id="wWa" placeholder="WhatsApp (10 digit)">
+    <input id="wType" placeholder="Worker Type (Mistry, Labour...)">
+    
     <select id="wSalType">
-      <option value="hourly">Hourly</option>
-      <option value="daily">Daily (8h)</option>
-      <option value="monthly">Monthly</option>
+      <option value="hourly">Hourly Rate</option>
+      <option value="daily">Daily Rate (8h)</option>
+      <option value="monthly">Monthly Rate</option>
     </select>
     <input id="wRate" placeholder="Rate ₹" type="number">
-    <input type="file" id="wImg">
-    <button onclick="addWorker()">Add Worker</button>
-    <div id="workersList"></div>
+    
+    <label style="font-size: 14px; margin-top: 10px; display: block;">Worker Photo:</label>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <input type="file" id="wImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'worker')">
+      <button onclick="document.getElementById('wImgInput').click()" style="width: auto;">📷 Take Photo / Gallery</button>
+      <img id="wImgPreview" class="img-preview">
+    </div>
+    
+    <button onclick="addWorker()" style="margin-top: 20px; background: #10b981;">Save Worker</button>
+    <div id="workersList" style="margin-top: 20px;"></div>
   </section>
 
-  <!-- Attendance -->
+  <!-- Attendance Tab -->
   <section id="tab-attendance" class="tab">
-    <h3>📋 Attendance</h3>
+    <h3>📋 Manual Attendance</h3>
     <input type="date" id="attDate">
     <select id="attWorker"></select>
     <select id="attSite"></select>
@@ -71,29 +106,29 @@
       <option value="absent">Absent</option>
       <option value="holiday">Holiday (Paid)</option>
     </select>
-    <button onclick="manualAttendance()">Save</button>
-    <div id="attList"></div>
+    <button onclick="manualAttendance()">Save Attendance</button>
+    <div id="attList" style="margin-top: 20px;"></div>
   </section>
 
-  <!-- Salary -->
+  <!-- Salary Tab -->
   <section id="tab-salary" class="tab">
     <h3>💰 Salary Report</h3>
     <input type="month" id="salMonth">
-    <button onclick="loadSalary()">Load</button>
-    <div id="salList"></div>
+    <button onclick="loadSalary()">Calculate Salary</button>
+    <div id="salList" style="margin-top: 20px;"></div>
   </section>
 
-  <!-- Holidays -->
+  <!-- Holidays Tab -->
   <section id="tab-holidays" class="tab">
-    <h3>🎉 Holidays</h3>
+    <h3>🎉 Company Holidays</h3>
     <input type="date" id="holDate">
-    <input id="holName" placeholder="Holiday name">
-    <label><input type="checkbox" id="holPaid" checked> Paid</label>
-    <button onclick="addHoliday()">Add</button>
-    <div id="holList"></div>
+    <input id="holName" placeholder="Holiday Name (e.g. Eid, Diwali)">
+    <label><input type="checkbox" id="holPaid" checked> Paid Holiday</label>
+    <button onclick="addHoliday()">Add Holiday</button>
+    <div id="holList" style="margin-top: 20px;"></div>
   </section>
 
-  <!-- QR -->
+  <!-- QR Tab -->
   <section id="tab-qr" class="tab">
     <h3>📱 Daily QR Code</h3>
     <select id="qrSite"></select>
@@ -101,28 +136,54 @@
     <div id="qrBox"></div>
   </section>
 
-  <!-- Settings -->
+  <!-- Settings Tab -->
   <section id="tab-settings" class="tab">
     <h3>⚙️ Settings</h3>
-    <label>GPS Required <input type="checkbox" id="setGps" checked></label><br>
-    <label>QR Required <input type="checkbox" id="setQr" checked></label><br>
-    <label>Selfie Required <input type="checkbox" id="setSelfie"></label><br>
-    <button onclick="saveSettings()">Save</button>
-    <h4>Reset Worker PIN</h4>
+    <div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">GPS Required <input type="checkbox" id="setGps" checked style="width: auto;"></label>
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">QR Required <input type="checkbox" id="setQr" checked style="width: auto;"></label>
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">Selfie Required <input type="checkbox" id="setSelfie" style="width: auto;"></label>
+      <button onclick="saveSettings()" style="background: #10b981;">Save Settings</button>
+    </div>
+    
+    <h3>🔐 Reset Worker PIN</h3>
     <select id="resetWorker"></select>
-    <input id="newPin" placeholder="New PIN">
-    <button onclick="resetPin()">Reset</button>
+    <input id="newPin" placeholder="New PIN (e.g. 1234)">
+    <button onclick="resetPin()">Reset PIN</button>
   </section>
 </main>
 
+<!-- Image Crop Modal -->
+<div id="cropModal" class="modal">
+  <div style="width: 90%; max-width: 500px; background: #1e293b; padding: 15px; border-radius: 8px;">
+    <h3 style="margin-top: 0; text-align: center;">Crop Image</h3>
+    <div style="max-height: 60vh; overflow: hidden;">
+      <img id="imageToCrop" style="max-width: 100%;">
+    </div>
+    <button onclick="cropAndUpload()" style="width: 100%; background: #3b82f6;">Crop & Save</button>
+    <button onclick="closeModal()" style="width: 100%; background: #ef4444; margin-top: 5px;">Cancel</button>
+  </div>
+</div>
+
+<!-- Scripts -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<!-- Leaflet Map -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- QR Generator -->
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<!-- Cropper.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
 <script src="firebase-config.js"></script>
 <script src="app.js"></script>
 <script>
-auth.onAuthStateChanged(u=>{ if(!u) location.href="index.html"; });
+  // অ্যাডমিন লগইন চেক
+  firebase.auth().onAuthStateChanged(u=>{ 
+    if(!u) location.href="index.html"; 
+    else { initAdmin(); } // app.js থেকে আসছে
+  });
 </script>
 </body>
 </html>
