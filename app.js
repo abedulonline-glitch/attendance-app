@@ -11,6 +11,7 @@ function initAdmin(){
   loadSites(); 
   loadWorkers(); 
   loadAttendance(); 
+  loadAssignments();
   loadHolidays(); 
   loadSettings();
   
@@ -565,4 +566,180 @@ async function quickAssign() {
   });
   alert("সফলভাবে সাইটে অ্যাসাইন করা হয়েছে!");
   loadAssignments();
+}
+
+// ============ WORKER DASHBOARD LOGIC ============
+let workerMap, workerMarker, siteMarker;
+let currentSite = null;
+let watchId = null;
+let timerInterval = null;
+let startTime = null;
+let currentAttendanceDocId = null;
+
+async function initWorker() {
+  const workerId = localStorage.getItem("workerId");
+  if(!workerId) return location.href="index.html";
+
+  // ওয়ার্কারের নাম ও তথ্য লোড
+  const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+  if(!wDoc.exists) return location.href="index.html";
+  document.getElementById("welcome").textContent = "👋 " + wDoc.data().name;
+
+  // এই ওয়ার্কারের অ্যাসাইন করা সাইট খোঁজা
+  const assignSnap = await firebase.firestore().collection("assignments").where("workerId", "==", workerId).get();
+  
+  if(assignSnap.empty) {
+    document.getElementById("siteInfo").textContent = "❌ You are not assigned to any site yet. Contact Admin.";
+    return;
+  }
+
+  const siteId = assignSnap.docs[0].data().siteId;
+  const siteDoc = await firebase.firestore().collection("sites").doc(siteId).get();
+  
+  if(!siteDoc.exists) {
+    document.getElementById("siteInfo").textContent = "❌ Site details not found!";
+    return;
+  }
+
+  currentSite = siteDoc.data();
+  currentSite.id = siteId;
+  
+  document.getElementById("siteInfo").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address}`;
+  
+  // ম্যাপ ইনিশিয়ালাইজ
+  workerMap = L.map('workerMap').setView([currentSite.lat, currentSite.lng], 17);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(workerMap);
+  
+  // সাইটের লোকেশন
+  siteMarker = L.circle([currentSite.lat, currentSite.lng], {
+    color: 'red', fillColor: '#f03', fillOpacity: 0.2, radius: currentSite.radius
+  }).addTo(workerMap);
+
+  // ওয়ার্কারের নিজের লোকেশন ট্র্যাক করা
+  startWatchingLocation();
+  
+  // আজকের অ্যাটেনডেন্স চেক করা
+  checkTodayAttendance(workerId);
+}
+
+function startWatchingLocation() {
+  if(!navigator.geolocation) return alert("GPS not supported");
+  
+  watchId = navigator.geolocation.watchPosition(pos => {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    
+    if(!workerMarker) {
+      workerMarker = L.marker([lat, lng]).addTo(workerMap).bindPopup("You are here");
+    } else {
+      workerMarker.setLatLng([lat, lng]);
+    }
+    
+    // দূরত্ব হিসাব
+    const dist = distanceInMeters(lat, lng, currentSite.lat, currentSite.lng);
+    document.getElementById("distance").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
+    
+    // বাটন এনাবল/ডিজেবল
+    const startBtn = document.getElementById("startBtn");
+    if(dist <= currentSite.radius && startBtn.textContent.includes("Start")) {
+      startBtn.disabled = false;
+      startBtn.style.opacity = "1";
+    } else if(dist > currentSite.radius && startBtn.textContent.includes("Start")) {
+      startBtn.disabled = true;
+      startBtn.style.opacity = "0.5";
+    }
+    
+  }, err => console.log(err), { enableHighAccuracy: true });
+}
+
+function distanceInMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371e3; // Earth radius in meters
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+async function checkTodayAttendance(workerId) {
+  const today = new Date().toISOString().slice(0, 10);
+  const snap = await firebase.firestore().collection("attendance")
+    .where("workerId", "==", workerId)
+    .where("date", "==", today).get();
+
+  if(!snap.empty) {
+    const data = snap.docs[0].data();
+    currentAttendanceDocId = snap.docs[0].id;
+    
+    if(data.startTime && !data.endTime) {
+      // কাজ চলছে
+      startTime = data.startTime;
+      document.getElementById("startBtn").style.display = "none";
+      document.getElementById("stopBtn").style.display = "block";
+      document.getElementById("statusText").textContent = "Working...";
+      startTimer();
+    } else if(data.endTime) {
+      // কাজ শেষ
+      document.getElementById("startBtn").style.display = "none";
+      document.getElementById("statusText").textContent = "Work Completed for Today";
+    }
+  }
+}
+
+async function startWork() {
+  const workerId = localStorage.getItem("workerId");
+  const today = new Date().toISOString().slice(0, 10);
+  
+  startTime = Date.now();
+  const docRef = await firebase.firestore().collection("attendance").add({
+    workerId: workerId,
+    siteId: currentSite.id,
+    date: today,
+    startTime: startTime,
+    status: "present",
+    createdAt: Date.now()
+  });
+  
+  currentAttendanceDocId = docRef.id;
+  
+  document.getElementById("startBtn").style.display = "none";
+  document.getElementById("stopBtn").style.display = "block";
+  document.getElementById("statusText").textContent = "Working...";
+  
+  startTimer();
+}
+
+function startTimer() {
+  if(timerInterval) clearInterval(timerInterval);
+  
+  timerInterval = setInterval(() => {
+    const now = Date.now();
+    const diff = now - startTime;
+    
+    const hours = Math.floor(diff / 3600000);
+    const minutes = Math.floor((diff % 3600000) / 60000);
+    const seconds = Math.floor((diff % 60000) / 1000);
+    
+    document.getElementById("timerDisplay").textContent = 
+      `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }, 1000);
+}
+
+async function stopWork() {
+  if(!currentAttendanceDocId) return;
+  if(timerInterval) clearInterval(timerInterval);
+  
+  const endTime = Date.now();
+  const diffMins = Math.floor((endTime - startTime) / 60000);
+  
+  await firebase.firestore().collection("attendance").doc(currentAttendanceDocId).update({
+    endTime: endTime,
+    durationMin: diffMins
+  });
+  
+  document.getElementById("stopBtn").style.display = "none";
+  document.getElementById("statusText").textContent = "Work Completed for Today";
+  alert("Work stopped! Total Duration: " + diffMins + " minutes");
 }
