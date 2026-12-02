@@ -1,6 +1,7 @@
 // ============ GLOBAL VARIABLES ============
 let map, marker, cropper, currentCropType = null;
-let editingSiteId = null; // এডিট করার জন্য গ্লোবাল ভেরিয়েবল
+let editingSiteId = null; 
+let editingWorkerId = null; // ওয়ার্কার এডিটের জন্য
 const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
 // ============ INITIALIZATION ============
@@ -64,7 +65,7 @@ function getMyLocation() {
 
 async function getAddressFromLatLng(lat, lng) {
   const addressInput = document.getElementById('siteAddr');
-  addressInput.value = "খোঁজা হচ্ছে... (Fetching address...)";
+  addressInput.value = "Fetching address...";
   try {
     const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
     const data = await response.json();
@@ -74,7 +75,7 @@ async function getAddressFromLatLng(lat, lng) {
       addressInput.value = `Lat: ${lat}, Lng: ${lng}`;
     }
   } catch (error) {
-    addressInput.value = "ঠিকানা পাওয়া যায়নি (Address not found)";
+    addressInput.value = "Address not found";
   }
 }
 
@@ -92,9 +93,7 @@ function loadImageForCrop(event, type) {
     image.src = e.target.result;
     
     if(cropper) cropper.destroy();
-    cropper = new Cropper(image, {
-      aspectRatio: 1, viewMode: 1, background: false
-    });
+    cropper = new Cropper(image, { aspectRatio: 1, viewMode: 1, background: false });
   };
   reader.readAsDataURL(file);
 }
@@ -105,12 +104,12 @@ function closeModal() {
   document.getElementById('wImgInput').value = '';
 }
 
-async function cropAndUpload() {
+async function cropAndUpload(e) {
   if(!cropper) return;
   
   const canvas = cropper.getCroppedCanvas({ width: 400, height: 400 });
   const base64Image = canvas.toDataURL('image/jpeg').split(',')[1];
-  const btn = event.target;
+  const btn = e.target;
   btn.textContent = "Uploading..."; btn.disabled = true;
 
   try {
@@ -149,21 +148,14 @@ async function addSite(){
   if(!name || !lat || !lng) return alert("Name, Lat, Lng required!");
   
   const siteData = {
-    name: name, address: addr,
-    lat: parseFloat(lat), lng: parseFloat(lng),
-    radius: parseInt(radius)||100,
-    imageUrl: imgUrl, updatedAt: Date.now()
+    name: name, address: addr, lat: parseFloat(lat), lng: parseFloat(lng),
+    radius: parseInt(radius)||100, imageUrl: imgUrl, updatedAt: Date.now()
   };
 
   if(editingSiteId) {
-    // এডিট মোড
     await firebase.firestore().collection("sites").doc(editingSiteId).update(siteData);
     alert("Site Updated!");
-    editingSiteId = null;
-    document.querySelector('button[onclick="addSite()"]').textContent = "Save Site";
-    document.querySelector('button[onclick="addSite()"]').style.background = "#10b981";
   } else {
-    // নতুন সাইট
     siteData.createdAt = Date.now();
     await firebase.firestore().collection("sites").add(siteData);
     alert("Site saved!");
@@ -180,9 +172,9 @@ function resetSiteForm() {
   document.getElementById('siteImgPreview').dataset.url = '';
   document.getElementById('siteRadius').value = '100';
   editingSiteId = null;
-  const btn = document.querySelector('button[onclick="addSite()"]');
-  btn.textContent = "Save Site";
-  btn.style.background = "#10b981";
+  document.getElementById('saveSiteBtn').textContent = "Save Site";
+  document.getElementById('saveSiteBtn').style.background = "#10b981";
+  document.getElementById('cancelSiteBtn').style.display = "none";
 }
 
 async function loadSites(){
@@ -192,12 +184,11 @@ async function loadSites(){
   
   s.docs.forEach(d => {
     const x = d.data();
-    // এডিট এবং ডিলিট বাটন পাশাপাশি
     html += `<div class="row">
       🏗 <b>${x.name}</b> — ${x.radius}m
       <div>
         <button onclick="editSite('${d.id}', ${x.lat}, ${x.lng}, '${x.name}', '${x.address}', '${x.radius}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
-        <button onclick="deleteSite('${d.id}')" style="background:#ef4444;">🗑 Delete</button>
+        <button onclick="deleteSite('${d.id}')" style="background:#ef4444;">🗑</button>
       </div>
     </div>`;
     options += `<option value="${d.id}">${x.name}</option>`;
@@ -225,32 +216,24 @@ function editSite(id, lat, lng, name, address, radius, imgUrl) {
     document.getElementById('siteImgPreview').dataset.url = '';
   }
 
-  // ম্যাপে ওই লোকেশনে জুম করা
   map.setView([lat, lng], 17);
   marker.setLatLng([lat, lng]);
   
-  // বাটনের লেখা পরিবর্তন
-  const btn = document.querySelector('button[onclick="addSite()"]');
-  btn.textContent = "Update Site";
-  btn.style.background = "#3b82f6";
+  document.getElementById('saveSiteBtn').textContent = "Update Site";
+  document.getElementById('saveSiteBtn').style.background = "#3b82f6";
+  document.getElementById('cancelSiteBtn').style.display = "block";
   
-  // ফর্মে স্ক্রল করে আনা
   document.getElementById('tab-sites').scrollIntoView({ behavior: 'smooth' });
 }
 
 async function deleteSite(id) {
   try {
-    // চেক করা হচ্ছে এই সাইটে কোনো অ্যাটেনডেন্স বা অ্যাসাইনমেন্ট আছে কি না
     const attCheck = await firebase.firestore().collection("attendance").where("siteId", "==", id).limit(1).get();
-    const assignCheck = await firebase.firestore().collection("assignments").where("siteId", "==", id).limit(1).get();
-    
-    if(!attCheck.empty || !assignCheck.empty) {
-      alert("❌ এই সাইটে ওয়ার্কার অ্যাসাইন বা অ্যাটেনডেন্স রেকর্ড আছে! সাইটটি ডিলিট করা যাবে না।");
+    if(!attCheck.empty) {
+      alert("❌ এই সাইটে ওয়ার্কারের অ্যাটেনডেন্স রেকর্ড আছে! সাইটটি ডিলিট করা যাবে না।");
       return;
     }
-    
     if(!confirm("Are you sure you want to delete this site?")) return;
-    
     await firebase.firestore().collection("sites").doc(id).delete();
     alert("Site Deleted!");
     loadSites();
@@ -259,7 +242,7 @@ async function deleteSite(id) {
   }
 }
 
-// ============ WORKERS ============
+// ============ WORKERS (Add, Edit, Delete) ============
 async function addWorker(){
   const name = document.getElementById('wName').value;
   const wa = document.getElementById('wWa').value;
@@ -270,30 +253,58 @@ async function addWorker(){
   
   if(!name || !wa || !rate) return alert("Fill all fields!");
   
-  await firebase.firestore().collection("workers").add({
-    name: name, whatsapp: wa, workerType: type, salaryType: salType,
-    rate: rate, imageUrl: imgUrl, pin: "1234", active: true, joinedAt: Date.now()
-  });
+  const workerData = {
+    name: name, whatsapp: wa, workerType: type || "Labour", 
+    salaryType: salType, rate: rate, imageUrl: imgUrl, updatedAt: Date.now()
+  };
+
+  if(editingWorkerId) {
+    await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
+    alert("Worker Updated!");
+  } else {
+    workerData.pin = "1234";
+    workerData.active = true;
+    workerData.joinedAt = Date.now();
+    await firebase.firestore().collection("workers").add(workerData);
+    alert("Worker Added!");
+  }
   
-  alert("Worker added!"); 
   loadWorkers();
+  resetWorkerForm();
+}
+
+function resetWorkerForm() {
   document.getElementById('wName').value = '';
   document.getElementById('wWa').value = '';
+  document.getElementById('wType').value = '';
   document.getElementById('wRate').value = '';
   document.getElementById('wImgPreview').style.display = 'none';
   document.getElementById('wImgPreview').dataset.url = '';
+  editingWorkerId = null;
+  document.getElementById('saveWorkerBtn').textContent = "Save Worker";
+  document.getElementById('saveWorkerBtn').style.background = "#10b981";
+  document.getElementById('cancelWorkerBtn').style.display = "none";
 }
 
 async function loadWorkers(){
   const s = await firebase.firestore().collection("workers").get();
   let html = "";
   let options = "";
+  let types = new Set(); // ইউনিক টাইপ সংগ্রহের জন্য
   
   s.docs.forEach(d => {
     const x = d.data();
+    if(x.workerType) types.add(x.workerType);
+    
     html += `<div class="row">
-      👷 <b>${x.name}</b> (${x.whatsapp}) — ₹${x.rate}/${x.salaryType}
-      <button onclick="deleteDoc('workers','${d.id}')">🗑</button>
+      <div>
+        👷 <b>${x.name}</b> (${x.whatsapp}) <br>
+        <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType}</span>
+      </div>
+      <div>
+        <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
+        <button onclick="deleteWorker('${d.id}')" style="background:#ef4444;">🗑</button>
+      </div>
     </div>`;
     options += `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
   });
@@ -301,8 +312,60 @@ async function loadWorkers(){
   document.getElementById('workersList').innerHTML = html;
   document.getElementById('attWorker').innerHTML = options;
   document.getElementById('resetWorker').innerHTML = options;
+  
+  // Datalist আপডেট করা
+  let typeOptions = "";
+  types.forEach(t => { typeOptions += `<option value="${t}">`; });
+  document.getElementById('workerTypes').innerHTML = typeOptions;
 }
 
+function editWorker(id, name, wa, type, salType, rate, imgUrl) {
+  editingWorkerId = id;
+  document.getElementById('wName').value = name;
+  document.getElementById('wWa').value = wa;
+  document.getElementById('wType').value = type;
+  document.getElementById('wSalType').value = salType;
+  document.getElementById('wRate').value = rate;
+  
+  if(imgUrl) {
+    document.getElementById('wImgPreview').src = imgUrl;
+    document.getElementById('wImgPreview').style.display = 'block';
+    document.getElementById('wImgPreview').dataset.url = imgUrl;
+  } else {
+    document.getElementById('wImgPreview').style.display = 'none';
+    document.getElementById('wImgPreview').dataset.url = '';
+  }
+
+  document.getElementById('saveWorkerBtn').textContent = "Update Worker";
+  document.getElementById('saveWorkerBtn').style.background = "#3b82f6";
+  document.getElementById('cancelWorkerBtn').style.display = "block";
+  
+  document.getElementById('tab-workers').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function deleteWorker(id) {
+  try {
+    // চেক ১: অ্যাটেনডেন্স আছে কি না
+    const attCheck = await firebase.firestore().collection("attendance").where("workerId", "==", id).limit(1).get();
+    // চেক ২: লেনদেন (advance/salary) আছে কি না
+    const ledgerCheck = await firebase.firestore().collection("ledger").where("workerId", "==", id).limit(1).get();
+    
+    if(!attCheck.empty || !ledgerCheck.empty) {
+      alert("❌ এই ওয়ার্কারের অ্যাটেনডেন্স বা টাকা লেনদেনের রেকর্ড আছে! ওয়ার্কার ডিলিট করা যাবে না।");
+      return;
+    }
+    
+    if(!confirm("Are you sure you want to delete this worker?")) return;
+    
+    await firebase.firestore().collection("workers").doc(id).delete();
+    alert("Worker Deleted!");
+    loadWorkers();
+  } catch (error) {
+    alert("Error: " + error.message);
+  }
+}
+
+// ============ OTHERS ============
 async function resetPin(){
   const id = document.getElementById('resetWorker').value;
   const newPin = document.getElementById('newPin').value || "1234";
@@ -311,14 +374,6 @@ async function resetPin(){
   document.getElementById('newPin').value = "";
 }
 
-async function deleteDoc(col, id){
-  if(!confirm("Are you sure you want to delete?")) return;
-  await firebase.firestore().collection(col).doc(id).delete();
-  alert("Deleted"); 
-  loadSites(); loadWorkers();
-}
-
-// ============ ATTENDANCE & HOLIDAYS ============
 async function manualAttendance(){
   const date = document.getElementById('attDate').value;
   const workerId = document.getElementById('attWorker').value;
@@ -356,11 +411,17 @@ async function loadHolidays(){
   document.getElementById('holList').innerHTML = s.docs.map(d=>{
     const x = d.data();
     return `<div class="row">🎉 ${x.date} — ${x.name} ${x.paid?"(Paid)":""}
-      <button onclick="deleteDoc('holidays','${d.id}')">🗑</button></div>`;
+      <button onclick="deleteDoc('holidays','${d.id}')" style="background:#ef4444;">🗑</button></div>`;
   }).join("");
 }
 
-// ============ SETTINGS & QR ============
+async function deleteDoc(col, id){
+  if(!confirm("Are you sure you want to delete?")) return;
+  await firebase.firestore().collection(col).doc(id).delete();
+  alert("Deleted"); 
+  loadHolidays();
+}
+
 async function saveSettings(){
   await firebase.firestore().collection("settings").doc("global").set({
     gps: document.getElementById('setGps').checked,
@@ -396,7 +457,6 @@ async function generateQR(){
     <button onclick="window.print()" style="width:auto; padding:10px; margin-top:10px;">🖨 Print QR</button>`;
 }
 
-// ============ SALARY ============
 async function loadSalary(){
   const month = document.getElementById('salMonth').value;
   if(!month) return alert("Select month");
