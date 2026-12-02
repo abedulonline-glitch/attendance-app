@@ -1,5 +1,6 @@
 // ============ GLOBAL VARIABLES ============
 let map, marker, cropper, currentCropType = null;
+let editingSiteId = null; // এডিট করার জন্য গ্লোবাল ভেরিয়েবল
 const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
 // ============ INITIALIZATION ============
@@ -11,7 +12,7 @@ function initAdmin(){
   loadAttendance(); 
   loadHolidays(); 
   loadSettings();
-  // Set default date
+  
   document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('salMonth').value = new Date().toISOString().slice(0,7);
@@ -22,7 +23,7 @@ function showTab(id){
   document.getElementById("tab-"+id).classList.add("active");
 }
 
-// ============ MAP & LOCATION (Leaflet) ============
+// ============ MAP & LOCATION ============
 function initMap(){
   map = L.map('map').setView([20.5937, 78.9629], 5);
   
@@ -34,7 +35,6 @@ function initMap(){
 
   marker = L.marker([20.5937, 78.9629], {draggable: true}).addTo(map);
   
-  // পিন মুভ করলে Lat/Long আপডেট এবং অ্যাড্রেস খোঁজা
   marker.on('dragend', function(e) {
     const pos = marker.getLatLng();
     updateLatLng(pos.lat, pos.lng);
@@ -56,32 +56,25 @@ function getMyLocation() {
     map.setView([lat, lng], 17);
     marker.setLatLng([lat, lng]);
     updateLatLng(lat, lng);
-    getAddressFromLatLng(lat, lng); // লোকেশন পেলেই অ্যাড্রেস বের করবে
+    getAddressFromLatLng(lat, lng);
   }, err => {
     alert("Error getting location: " + err.message);
   }, { enableHighAccuracy: true });
 }
 
-// ============ REVERSE GEOCODING (Auto Address) ============
 async function getAddressFromLatLng(lat, lng) {
   const addressInput = document.getElementById('siteAddr');
   addressInput.value = "খোঁজা হচ্ছে... (Fetching address...)";
-  
   try {
-    // Nominatim Free API ব্যবহার করে অ্যাড্রেস বের করা
     const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
     const data = await response.json();
-    
     if (data && data.display_name) {
-      // পুরো ঠিকানা অনেক লম্বা হতে পারে, তাই শুধু গুরুত্বপূর্ণ অংশ নিচ্ছি
-      // display_name সাধারণত রোড, এরিয়া, শহর, জেলা এভাবে আসে
       addressInput.value = data.display_name;
     } else {
-      addressInput.value = `Lat: ${lat}, Lng: ${lng}`; // না পেলে lat/lng দেখাবে
+      addressInput.value = `Lat: ${lat}, Lng: ${lng}`;
     }
   } catch (error) {
-    console.error("Address fetch error:", error);
-    addressInput.value = "ঠিকানা পাওয়া যায়নি (Address not found)";
+    addressInput.value = "ঠিকানা পাওয়া যায়নি (Address not found)";
   }
 }
 
@@ -100,9 +93,7 @@ function loadImageForCrop(event, type) {
     
     if(cropper) cropper.destroy();
     cropper = new Cropper(image, {
-      aspectRatio: 1,
-      viewMode: 1,
-      background: false
+      aspectRatio: 1, viewMode: 1, background: false
     });
   };
   reader.readAsDataURL(file);
@@ -119,10 +110,8 @@ async function cropAndUpload() {
   
   const canvas = cropper.getCroppedCanvas({ width: 400, height: 400 });
   const base64Image = canvas.toDataURL('image/jpeg').split(',')[1];
-  
   const btn = event.target;
-  btn.textContent = "Uploading...";
-  btn.disabled = true;
+  btn.textContent = "Uploading..."; btn.disabled = true;
 
   try {
     const fd = new FormData();
@@ -140,17 +129,15 @@ async function cropAndUpload() {
       document.getElementById('wImgPreview').style.display = 'block';
       document.getElementById('wImgPreview').dataset.url = imgUrl;
     }
-    
     closeModal();
   } catch (err) {
     alert("Image upload failed!");
   } finally {
-    btn.textContent = "Crop & Save";
-    btn.disabled = false;
+    btn.textContent = "Crop & Save"; btn.disabled = false;
   }
 }
 
-// ============ SITES ============
+// ============ SITES (Add, Edit, Delete) ============
 async function addSite(){
   const name = document.getElementById('siteName').value;
   const addr = document.getElementById('siteAddr').value;
@@ -161,22 +148,41 @@ async function addSite(){
   
   if(!name || !lat || !lng) return alert("Name, Lat, Lng required!");
   
-  await firebase.firestore().collection("sites").add({
+  const siteData = {
     name: name, address: addr,
     lat: parseFloat(lat), lng: parseFloat(lng),
     radius: parseInt(radius)||100,
-    imageUrl: imgUrl, createdAt: Date.now()
-  });
+    imageUrl: imgUrl, updatedAt: Date.now()
+  };
+
+  if(editingSiteId) {
+    // এডিট মোড
+    await firebase.firestore().collection("sites").doc(editingSiteId).update(siteData);
+    alert("Site Updated!");
+    editingSiteId = null;
+    document.querySelector('button[onclick="addSite()"]').textContent = "Save Site";
+    document.querySelector('button[onclick="addSite()"]').style.background = "#10b981";
+  } else {
+    // নতুন সাইট
+    siteData.createdAt = Date.now();
+    await firebase.firestore().collection("sites").add(siteData);
+    alert("Site saved!");
+  }
   
-  alert("Site saved!"); 
   loadSites();
-  
-  // Clear form
+  resetSiteForm();
+}
+
+function resetSiteForm() {
   document.getElementById('siteName').value = '';
   document.getElementById('siteAddr').value = '';
   document.getElementById('siteImgPreview').style.display = 'none';
   document.getElementById('siteImgPreview').dataset.url = '';
   document.getElementById('siteRadius').value = '100';
+  editingSiteId = null;
+  const btn = document.querySelector('button[onclick="addSite()"]');
+  btn.textContent = "Save Site";
+  btn.style.background = "#10b981";
 }
 
 async function loadSites(){
@@ -186,14 +192,71 @@ async function loadSites(){
   
   s.docs.forEach(d => {
     const x = d.data();
-    html += `<div class="row">🏗 <b>${x.name}</b> — ${x.radius}m
-      <button onclick="deleteDoc('sites','${d.id}')">🗑</button></div>`;
+    // এডিট এবং ডিলিট বাটন পাশাপাশি
+    html += `<div class="row">
+      🏗 <b>${x.name}</b> — ${x.radius}m
+      <div>
+        <button onclick="editSite('${d.id}', ${x.lat}, ${x.lng}, '${x.name}', '${x.address}', '${x.radius}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
+        <button onclick="deleteSite('${d.id}')" style="background:#ef4444;">🗑 Delete</button>
+      </div>
+    </div>`;
     options += `<option value="${d.id}">${x.name}</option>`;
   });
   
   document.getElementById('sitesList').innerHTML = html;
   document.getElementById('attSite').innerHTML = options;
   document.getElementById('qrSite').innerHTML = options;
+}
+
+function editSite(id, lat, lng, name, address, radius, imgUrl) {
+  editingSiteId = id;
+  document.getElementById('siteName').value = name;
+  document.getElementById('siteAddr').value = address;
+  document.getElementById('siteRadius').value = radius;
+  document.getElementById('siteLat').value = lat;
+  document.getElementById('siteLng').value = lng;
+  
+  if(imgUrl) {
+    document.getElementById('siteImgPreview').src = imgUrl;
+    document.getElementById('siteImgPreview').style.display = 'block';
+    document.getElementById('siteImgPreview').dataset.url = imgUrl;
+  } else {
+    document.getElementById('siteImgPreview').style.display = 'none';
+    document.getElementById('siteImgPreview').dataset.url = '';
+  }
+
+  // ম্যাপে ওই লোকেশনে জুম করা
+  map.setView([lat, lng], 17);
+  marker.setLatLng([lat, lng]);
+  
+  // বাটনের লেখা পরিবর্তন
+  const btn = document.querySelector('button[onclick="addSite()"]');
+  btn.textContent = "Update Site";
+  btn.style.background = "#3b82f6";
+  
+  // ফর্মে স্ক্রল করে আনা
+  document.getElementById('tab-sites').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function deleteSite(id) {
+  try {
+    // চেক করা হচ্ছে এই সাইটে কোনো অ্যাটেনডেন্স বা অ্যাসাইনমেন্ট আছে কি না
+    const attCheck = await firebase.firestore().collection("attendance").where("siteId", "==", id).limit(1).get();
+    const assignCheck = await firebase.firestore().collection("assignments").where("siteId", "==", id).limit(1).get();
+    
+    if(!attCheck.empty || !assignCheck.empty) {
+      alert("❌ এই সাইটে ওয়ার্কার অ্যাসাইন বা অ্যাটেনডেন্স রেকর্ড আছে! সাইটটি ডিলিট করা যাবে না।");
+      return;
+    }
+    
+    if(!confirm("Are you sure you want to delete this site?")) return;
+    
+    await firebase.firestore().collection("sites").doc(id).delete();
+    alert("Site Deleted!");
+    loadSites();
+  } catch (error) {
+    alert("Error: " + error.message);
+  }
 }
 
 // ============ WORKERS ============
@@ -208,15 +271,12 @@ async function addWorker(){
   if(!name || !wa || !rate) return alert("Fill all fields!");
   
   await firebase.firestore().collection("workers").add({
-    name: name, whatsapp: wa,
-    workerType: type, salaryType: salType,
-    rate: rate, imageUrl: imgUrl,
-    pin: "1234", active: true, joinedAt: Date.now()
+    name: name, whatsapp: wa, workerType: type, salaryType: salType,
+    rate: rate, imageUrl: imgUrl, pin: "1234", active: true, joinedAt: Date.now()
   });
   
   alert("Worker added!"); 
   loadWorkers();
-  // Clear form
   document.getElementById('wName').value = '';
   document.getElementById('wWa').value = '';
   document.getElementById('wRate').value = '';
@@ -231,8 +291,10 @@ async function loadWorkers(){
   
   s.docs.forEach(d => {
     const x = d.data();
-    html += `<div class="row">👷 <b>${x.name}</b> (${x.whatsapp}) — ₹${x.rate}/${x.salaryType}
-      <button onclick="deleteDoc('workers','${d.id}')">🗑</button></div>`;
+    html += `<div class="row">
+      👷 <b>${x.name}</b> (${x.whatsapp}) — ₹${x.rate}/${x.salaryType}
+      <button onclick="deleteDoc('workers','${d.id}')">🗑</button>
+    </div>`;
     options += `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
   });
   
@@ -334,7 +396,7 @@ async function generateQR(){
     <button onclick="window.print()" style="width:auto; padding:10px; margin-top:10px;">🖨 Print QR</button>`;
 }
 
-// ============ SALARY (Basic) ============
+// ============ SALARY ============
 async function loadSalary(){
   const month = document.getElementById('salMonth').value;
   if(!month) return alert("Select month");
