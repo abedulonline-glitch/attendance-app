@@ -28,6 +28,7 @@
 <nav class="tabs">
   <button onclick="showTab('sites')">Sites</button>
   <button onclick="showTab('workers')">Workers</button>
+  <button onclick="showTab('assign')">Assign</button>
   <button onclick="showTab('attendance')">Attendance</button>
   <button onclick="showTab('salary')">Salary</button>
   <button onclick="showTab('holidays')">Holidays</button>
@@ -96,6 +97,15 @@
     <div id="workersList" style="margin-top: 20px;"></div>
   </section>
 
+ <!-- Assign Tab -->
+<section id="tab-assign" class="tab">
+  <h3>🔗 Assign Worker to Site</h3>
+  <select id="assignWorker"></select>
+  <select id="assignSite"></select>
+  <button onclick="assignWorkerToSite()" style="background: #10b981;">Assign Now</button>
+  <div id="assignList" style="margin-top: 20px;"></div>
+</section>
+  
   <!-- Attendance Tab -->
   <section id="tab-attendance" class="tab">
     <h3>📋 Manual Attendance</h3>
