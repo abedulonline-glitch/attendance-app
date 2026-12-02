@@ -18,35 +18,63 @@
     <input type="password" id="adminPass" placeholder="Admin Password">
     <button onclick="adminLogin()" class="alt">Admin Login</button>
   </div>
-  <p id="msg"></p>
+  <p id="msg" style="color: #ef4444; margin-top: 10px; font-size: 14px;"></p>
 </div>
+
+<!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app.js"></script>
+
 <script>
 async function adminLogin(){
+  const msg = document.getElementById("msg");
+  const email = document.getElementById("adminEmail").value;
+  const pass = document.getElementById("adminPass").value;
+  msg.textContent = "Logging in...";
+  
   try{
-    await auth.signInWithEmailAndPassword(
-      adminEmail.value, adminPass.value);
-    location.href="admin.html";
-  }catch(e){ msg.textContent=e.message; }
+    // সরাসরি firebase.auth() ব্যবহার করা হলো
+    await firebase.auth().signInWithEmailAndPassword(email, pass);
+    window.location.href = "admin.html";
+  }catch(e){
+    msg.textContent = e.message; 
+  }
 }
+
 async function workerLogin(){
-  const wa = whatsapp.value.trim();
-  if(wa.length<10) return msg.textContent="সঠিক নম্বর দিন";
-  const snap = await db.collection("workers")
-    .where("whatsapp","==",wa).get();
-  if(snap.empty) return msg.textContent="Worker পাওয়া যায়নি";
-  const w = snap.docs[0].data();
-  if(w.pin !== pin.value) return msg.textContent="PIN ভুল";
-  // device-bound: local storage + Firebase anonymous auth দিয়ে
-  await auth.signInAnonymously();
-  localStorage.setItem("workerId", snap.docs[0].id);
-  localStorage.setItem("deviceLock", navigator.userAgent);
-  location.href="worker.html";
+  const msg = document.getElementById("msg");
+  const wa = document.getElementById("whatsapp").value.trim();
+  const pin = document.getElementById("pin").value;
+  
+  if(wa.length < 10) {
+    return msg.textContent = "সঠিক ১০ ডিজিটের নম্বর দিন";
+  }
+  
+  msg.textContent = "Checking...";
+  
+  try {
+    const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
+    if(snap.empty) {
+      return msg.textContent = "Worker পাওয়া যায়নি";
+    }
+    const w = snap.docs[0].data();
+    if(w.pin !== pin) {
+      return msg.textContent = "PIN ভুল";
+    }
+    
+    // Firebase Anonymous Auth
+    await firebase.auth().signInAnonymously();
+    localStorage.setItem("workerId", snap.docs[0].id);
+    localStorage.setItem("deviceLock", navigator.userAgent);
+    window.location.href = "worker.html";
+    
+  } catch (e) {
+    msg.textContent = e.message;
+  }
 }
 </script>
+<!-- app.js এখানে রাখা হলো না, কারণ app.js লগইন পেজে দরকার নেই এবং এটা কনফ্লিক্ট তৈরি করছিল -->
 </body>
 </html>
