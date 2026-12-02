@@ -5,42 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Worker Dashboard</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  #workerMap { height: 250px; width: 100%; border-radius: 8px; margin-bottom: 10px; z-index: 1; }
+  .status-box { background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 15px; text-align: center; }
+  .btn-start { background: #10b981; font-size: 18px; padding: 15px; }
+  .btn-stop { background: #ef4444; font-size: 18px; padding: 15px; }
+</style>
 </head>
 <body>
 <header>
-  <h2 id="welcome">👋</h2>
-  <button onclick="auth.signOut().then(()=>{localStorage.clear();location.href='index.html'})">Logout</button>
+  <h2 id="welcome">👋 Loading...</h2>
+  <button onclick="firebase.auth().signOut().then(()=>{localStorage.clear();location.href='index.html'})">Logout</button>
 </header>
 
 <div class="card">
-  <h3>📍 Current Site</h3>
-  <p id="siteInfo">Loading...</p>
-  <p id="distance">Distance: --</p>
-  <button id="startBtn" onclick="startWork()" disabled>▶ Start Work</button>
-  <button id="stopBtn" onclick="stopWork()" disabled>⏹ Stop Work</button>
+  <h3>📍 Your Assigned Site</h3>
+  <p id="siteInfo" style="font-size: 14px; color: #94a3b8;">Loading site details...</p>
+  <p id="distance" style="font-size: 16px; font-weight: bold; margin-bottom: 10px;">Distance: --</p>
+  
+  <div id="workerMap"></div>
+  
+  <div class="status-box">
+    <h3 id="timerDisplay" style="font-size: 24px; font-family: monospace; margin: 0;">00:00:00</h3>
+    <p id="statusText" style="font-size: 12px; margin-top: 5px;">Not Started</p>
+  </div>
+  
+  <button id="startBtn" class="btn-start" onclick="startWork()" disabled>▶ Start Work</button>
+  <button id="stopBtn" class="btn-stop" onclick="stopWork()" disabled style="display:none;">⏹ Stop Work</button>
 </div>
 
-<div class="card">
-  <h3>📅 Calendar</h3>
-  <div id="calendar"></div>
-</div>
-
-<div class="card">
-  <h3>💰 Salary</h3>
-  <p id="salaryInfo">Loading...</p>
-</div>
-
-<div class="card">
-  <h3>📱 QR Scan</h3>
-  <button onclick="scanQR()">Scan Site QR</button>
-  <input type="file" id="selfieInput" accept="image/*" capture="user">
-</div>
+<!-- Later we will add Calendar and Salary here -->
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<script src="https://unpkg.com/html5-qrcode"></script>
+<!-- Leaflet for Map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script src="firebase-config.js"></script>
 <script src="app.js"></script>
+<script>
+  // পেজ লোড হলে ওয়ার্কার ড্যাশবোর্ড চেক করবে
+  firebase.auth().onAuthStateChanged(u => {
+    if(!u) location.href="index.html";
+    else initWorker();
+  });
+</script>
 </body>
 </html>
