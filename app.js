@@ -1,11 +1,20 @@
-// ============ COMMON ============
-const IMGBB = "https://api.imgbb.com/1/upload?key=" + IMGBB_API_KEY;
+// ============ GLOBAL VARIABLES ============
+let map, marker, cropper, currentCropType = null;
+const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
-async function uploadImg(file){
-  const fd = new FormData(); fd.append("image", file);
-  const r = await fetch(IMGBB, {method:"POST", body:fd});
-  const j = await r.json();
-  return j.data.url;
+// ============ INITIALIZATION ============
+function initAdmin(){
+  showTab('sites');
+  initMap();
+  loadSites(); 
+  loadWorkers(); 
+  loadAttendance(); 
+  loadHolidays(); 
+  loadSettings();
+  // Set default date
+  document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('salMonth').value = new Date().toISOString().slice(0,7);
 }
 
 function showTab(id){
@@ -13,271 +22,324 @@ function showTab(id){
   document.getElementById("tab-"+id).classList.add("active");
 }
 
+// ============ MAP & LOCATION (Leaflet) ============
+function initMap(){
+  // ডিফল্ট লোকেশন (ভারত)
+  map = L.map('map').setView([20.5937, 78.9629], 5);
+  
+  // Satellite & Roadmap Layers
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '© Esri'
+  });
+  const roadmap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  });
+  
+  roadmap.addTo(map);
+  L.control.layers({ "Roadmap": roadmap, "Satellite": satellite }).addTo(map);
+
+  // ড্র্যাগেবল পিন
+  marker = L.marker([20.5937, 78.9629], {draggable: true}).addTo(map);
+  
+  // পিন মুভ করলে Lat/Long আপডেট
+  marker.on('dragend', function(e) {
+    const pos = marker.getLatLng();
+    updateLatLng(pos.lat, pos.lng);
+  });
+}
+
+function updateLatLng(lat, lng) {
+  document.getElementById('siteLat').value = lat.toFixed(6);
+  document.getElementById('siteLng').value = lng.toFixed(6);
+}
+
+function getMyLocation() {
+  if(!navigator.geolocation) return alert("GPS not supported");
+  alert("Fetching location...");
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    map.setView([lat, lng], 17);
+    marker.setLatLng([lat, lng]);
+    updateLatLng(lat, lng);
+  }, err => {
+    alert("Error getting location: " + err.message);
+  }, { enableHighAccuracy: true });
+}
+
+// ============ IMAGE CROPPER ============
+function loadImageForCrop(event, type) {
+  const file = event.target.files[0];
+  if(!file) return;
+  
+  currentCropType = type;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const modal = document.getElementById('cropModal');
+    const image = document.getElementById('imageToCrop');
+    modal.style.display = 'flex';
+    image.src = e.target.result;
+    
+    if(cropper) cropper.destroy();
+    cropper = new Cropper(image, {
+      aspectRatio: 1, // স্কয়ার ইমেজ
+      viewMode: 1,
+      background: false
+    });
+  };
+  reader.readAsDataURL(file);
+}
+
+function closeModal() {
+  document.getElementById('cropModal').style.display = 'none';
+  document.getElementById('siteImgInput').value = '';
+  document.getElementById('wImgInput').value = '';
+}
+
+async function cropAndUpload() {
+  if(!cropper) return;
+  
+  const canvas = cropper.getCroppedCanvas({ width: 400, height: 400 });
+  const base64Image = canvas.toDataURL('image/jpeg').split(',')[1];
+  
+  const btn = event.target;
+  btn.textContent = "Uploading...";
+  btn.disabled = true;
+
+  try {
+    const fd = new FormData();
+    fd.append("image", base64Image);
+    const res = await fetch(IMGBB_URL + IMGBB_API_KEY, { method: "POST", body: fd });
+    const json = await res.json();
+    const imgUrl = json.data.url;
+    
+    if(currentCropType === 'site') {
+      document.getElementById('siteImgPreview').src = imgUrl;
+      document.getElementById('siteImgPreview').style.display = 'block';
+      document.getElementById('siteImgPreview').dataset.url = imgUrl;
+    } else {
+      document.getElementById('wImgPreview').src = imgUrl;
+      document.getElementById('wImgPreview').style.display = 'block';
+      document.getElementById('wImgPreview').dataset.url = imgUrl;
+    }
+    
+    closeModal();
+  } catch (err) {
+    alert("Image upload failed!");
+  } finally {
+    btn.textContent = "Crop & Save";
+    btn.disabled = false;
+  }
+}
+
 // ============ SITES ============
 async function addSite(){
-  let img="";
-  if(siteImg.files[0]) img = await uploadImg(siteImg.files[0]);
-  await db.collection("sites").add({
-    name: siteName.value, address: siteAddr.value,
-    lat: parseFloat(siteLat.value), lng: parseFloat(siteLng.value),
-    radius: parseInt(siteRadius.value)||100,
-    imageUrl: img, createdAt: Date.now()
+  const name = document.getElementById('siteName').value;
+  const addr = document.getElementById('siteAddr').value;
+  const lat = document.getElementById('siteLat').value;
+  const lng = document.getElementById('siteLng').value;
+  const radius = document.getElementById('siteRadius').value;
+  const imgUrl = document.getElementById('siteImgPreview').dataset.url || "";
+  
+  if(!name || !lat || !lng) return alert("Name, Lat, Lng required!");
+  
+  await firebase.firestore().collection("sites").add({
+    name: name, address: addr,
+    lat: parseFloat(lat), lng: parseFloat(lng),
+    radius: parseInt(radius)||100,
+    imageUrl: imgUrl, createdAt: Date.now()
   });
-  alert("Site added"); loadSites();
+  
+  alert("Site saved!"); 
+  loadSites();
+  // Clear form
+  document.getElementById('siteName').value = '';
+  document.getElementById('siteAddr').value = '';
+  document.getElementById('siteImgPreview').style.display = 'none';
 }
+
 async function loadSites(){
-  const s = await db.collection("sites").get();
-  sitesList.innerHTML = s.docs.map(d=>{
-    const x=d.data();
-    return `<div class="row">🏗 <b>${x.name}</b> — ${x.address} (${x.radius}m)
-    <button onclick="deleteDoc('sites','${d.id}')">🗑</button></div>`;
-  }).join("");
-  // populate dropdowns
-  qrSite.innerHTML = attSite.innerHTML = s.docs.map(d=>{
-    const x=d.data();
-    return `<option value="${d.id}">${x.name}</option>`;
-  }).join("");
+  const s = await firebase.firestore().collection("sites").get();
+  let html = "";
+  let options = "";
+  
+  s.docs.forEach(d => {
+    const x = d.data();
+    html += `<div class="row">🏗 <b>${x.name}</b> — ${x.radius}m
+      <button onclick="deleteDoc('sites','${d.id}')">🗑</button></div>`;
+    options += `<option value="${d.id}">${x.name}</option>`;
+  });
+  
+  document.getElementById('sitesList').innerHTML = html;
+  document.getElementById('attSite').innerHTML = options;
+  document.getElementById('qrSite').innerHTML = options;
 }
 
 // ============ WORKERS ============
 async function addWorker(){
-  let img="";
-  if(wImg.files[0]) img = await uploadImg(wImg.files[0]);
-  await db.collection("workers").add({
-    name: wName.value, whatsapp: wWa.value,
-    workerType: wType.value, salaryType: wSalType.value,
-    rate: parseFloat(wRate.value), imageUrl: img,
+  const name = document.getElementById('wName').value;
+  const wa = document.getElementById('wWa').value;
+  const type = document.getElementById('wType').value;
+  const salType = document.getElementById('wSalType').value;
+  const rate = parseFloat(document.getElementById('wRate').value);
+  const imgUrl = document.getElementById('wImgPreview').dataset.url || "";
+  
+  if(!name || !wa || !rate) return alert("Fill all fields!");
+  
+  await firebase.firestore().collection("workers").add({
+    name: name, whatsapp: wa,
+    workerType: type, salaryType: salType,
+    rate: rate, imageUrl: imgUrl,
     pin: "1234", active: true, joinedAt: Date.now()
   });
-  alert("Worker added"); loadWorkers();
+  
+  alert("Worker added!"); 
+  loadWorkers();
+  // Clear form
+  document.getElementById('wName').value = '';
+  document.getElementById('wWa').value = '';
+  document.getElementById('wRate').value = '';
+  document.getElementById('wImgPreview').style.display = 'none';
 }
+
 async function loadWorkers(){
-  const s = await db.collection("workers").get();
-  workersList.innerHTML = s.docs.map(d=>{
-    const x=d.data();
-    return `<div class="row">👷 <b>${x.name}</b> (${x.whatsapp})
-      ${x.workerType} — ₹${x.rate}/${x.salaryType}
+  const s = await firebase.firestore().collection("workers").get();
+  let html = "";
+  let options = "";
+  
+  s.docs.forEach(d => {
+    const x = d.data();
+    html += `<div class="row">👷 <b>${x.name}</b> (${x.whatsapp}) — ₹${x.rate}/${x.salaryType}
       <button onclick="deleteDoc('workers','${d.id}')">🗑</button></div>`;
-  }).join("");
-  attWorker.innerHTML = resetWorker.innerHTML = s.docs.map(d=>{
-    const x=d.data();
-    return `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
-  }).join("");
+    options += `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
+  });
+  
+  document.getElementById('workersList').innerHTML = html;
+  document.getElementById('attWorker').innerHTML = options;
+  document.getElementById('resetWorker').innerHTML = options;
 }
 
 async function resetPin(){
-  await db.collection("workers").doc(resetWorker.value)
-    .update({pin: newPin.value || "1234"});
-  alert("PIN reset"); newPin.value="";
+  const id = document.getElementById('resetWorker').value;
+  const newPin = document.getElementById('newPin').value || "1234";
+  await firebase.firestore().collection("workers").doc(id).update({pin: newPin});
+  alert("PIN reset to: " + newPin); 
+  document.getElementById('newPin').value = "";
 }
 
-async function deleteDoc(col,id){
-  if(!confirm("Delete?"))return;
-  await db.collection(col).doc(id).delete();
-  alert("Deleted"); loadSites(); loadWorkers();
+async function deleteDoc(col, id){
+  if(!confirm("Are you sure you want to delete?")) return;
+  await firebase.firestore().collection(col).doc(id).delete();
+  alert("Deleted"); 
+  loadSites(); loadWorkers();
 }
 
-// ============ MANUAL ATTENDANCE ============
+// ============ ATTENDANCE & HOLIDAYS ============
 async function manualAttendance(){
-  await db.collection("attendance").add({
-    workerId: attWorker.value, siteId: attSite.value,
-    date: attDate.value, status: attStatus.value,
-    manual: true, createdAt: Date.now()
+  const date = document.getElementById('attDate').value;
+  const workerId = document.getElementById('attWorker').value;
+  const siteId = document.getElementById('attSite').value;
+  const status = document.getElementById('attStatus').value;
+  
+  if(!date || !workerId) return alert("Select date and worker");
+  
+  await firebase.firestore().collection("attendance").add({
+    workerId, siteId, date, status, manual: true, createdAt: Date.now()
   });
-  alert("Saved"); loadAttendance();
+  alert("Attendance saved!"); loadAttendance();
 }
+
 async function loadAttendance(){
-  const s = await db.collection("attendance")
-    .orderBy("createdAt","desc").limit(50).get();
-  attList.innerHTML = s.docs.map(d=>{
-    const x=d.data();
-    return `<div class="row">${x.date} — Worker:${x.workerId.slice(0,6)}
-      → ${x.status}</div>`;
+  const s = await firebase.firestore().collection("attendance").orderBy("createdAt","desc").limit(20).get();
+  document.getElementById('attList').innerHTML = s.docs.map(d=>{
+    const x = d.data();
+    return `<div class="row">${x.date} — ${x.status.toUpperCase()}</div>`;
   }).join("");
 }
 
-// ============ HOLIDAYS ============
 async function addHoliday(){
-  await db.collection("holidays").add({
-    date: holDate.value, name: holName.value, paid: holPaid.checked
-  });
-  alert("Holiday added"); loadHolidays();
+  const date = document.getElementById('holDate').value;
+  const name = document.getElementById('holName').value;
+  const paid = document.getElementById('holPaid').checked;
+  
+  if(!date || !name) return alert("Enter date and name");
+  await firebase.firestore().collection("holidays").add({ date, name, paid });
+  alert("Holiday added!"); loadHolidays();
 }
+
 async function loadHolidays(){
-  const s = await db.collection("holidays").orderBy("date").get();
-  holList.innerHTML = s.docs.map(d=>{
-    const x=d.data();
+  const s = await firebase.firestore().collection("holidays").orderBy("date").get();
+  document.getElementById('holList').innerHTML = s.docs.map(d=>{
+    const x = d.data();
     return `<div class="row">🎉 ${x.date} — ${x.name} ${x.paid?"(Paid)":""}
       <button onclick="deleteDoc('holidays','${d.id}')">🗑</button></div>`;
   }).join("");
 }
 
-// ============ QR ============
-async function generateQR(){
-  const date = new Date().toISOString().slice(0,10);
-  const code = qrSite.value + "_" + date + "_" + Math.random().toString(36).slice(2,8);
-  await db.collection("qr_codes").add({
-    siteId: qrSite.value, date, code, createdAt: Date.now()
-  });
-  qrBox.innerHTML = "";
-  new QRCode(qrBox, {text: code, width: 250, height: 250});
-  qrBox.innerHTML += `<p>${code}</p><button onclick="window.print()">🖨 Print</button>`;
-}
-
-// ============ SETTINGS ============
+// ============ SETTINGS & QR ============
 async function saveSettings(){
-  await db.collection("settings").doc("global").set({
-    gps: setGps.checked, qr: setQr.checked,
-    selfie: setSelfie.checked
+  await firebase.firestore().collection("settings").doc("global").set({
+    gps: document.getElementById('setGps').checked,
+    qr: document.getElementById('setQr').checked,
+    selfie: document.getElementById('setSelfie').checked
   });
   alert("Settings saved");
 }
+
 async function loadSettings(){
-  const d = await db.collection("settings").doc("global").get();
+  const d = await firebase.firestore().collection("settings").doc("global").get();
   if(d.exists){
-    const x=d.data();
-    setGps.checked=!!x.gps; setQr.checked=!!x.qr; setSelfie.checked=!!x.selfie;
+    const x = d.data();
+    document.getElementById('setGps').checked = !!x.gps;
+    document.getElementById('setQr').checked = !!x.qr;
+    document.getElementById('setSelfie').checked = !!x.selfie;
   }
 }
 
-// ============ SALARY ============
-async function loadSalary(){
-  const month = salMonth.value; // 2025-12
-  const workers = await db.collection("workers").get();
-  const att = await db.collection("attendance")
-    .where("date",">=",month+"-01")
-    .where("date","<=",month+"-31").get();
-  const hol = await db.collection("holidays")
-    .where("date",">=",month+"-01")
-    .where("date","<=",month+"-31").get();
-  const holidays = hol.docs.map(d=>d.data());
+async function generateQR(){
+  const siteId = document.getElementById('qrSite').value;
+  const date = new Date().toISOString().slice(0,10);
+  const code = siteId + "_" + date + "_" + Math.random().toString(36).slice(2,8);
+  
+  await firebase.firestore().collection("qr_codes").add({
+    siteId, date, code, createdAt: Date.now()
+  });
+  
+  const qrBox = document.getElementById('qrBox');
+  qrBox.innerHTML = "";
+  new QRCode(qrBox, { text: code, width: 250, height: 250 });
+  qrBox.innerHTML += `<p style="margin-top:10px; font-weight:bold;">${code}</p>
+    <button onclick="window.print()" style="width:auto; padding:10px; margin-top:10px;">🖨 Print QR</button>`;
+}
 
-  let html="";
-  workers.docs.forEach(w=>{
-    const wd=w.data();
-    const myAtt = att.docs.map(d=>d.data()).filter(a=>a.workerId===w.id);
+// ============ SALARY (Basic implementation) ============
+async function loadSalary(){
+  const month = document.getElementById('salMonth').value;
+  if(!month) return alert("Select month");
+  
+  const workers = await firebase.firestore().collection("workers").get();
+  const att = await firebase.firestore().collection("attendance")
+    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
+  const hol = await firebase.firestore().collection("holidays")
+    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
+    
+  const holidays = hol.docs.map(d=>d.data());
+  let html = "";
+  
+  workers.docs.forEach(w => {
+    const wd = w.data();
+    const myAtt = att.docs.map(d=>d.data()).filter(a=>a.workerId === w.id);
     const present = myAtt.filter(a=>a.status==="present").length;
     const absent = myAtt.filter(a=>a.status==="absent").length;
     const holidayPaid = holidays.filter(h=>h.paid).length;
+    
     let gross = 0;
-    if(wd.salaryType==="daily") gross = (present+holidayPaid)*wd.rate;
-    if(wd.salaryType==="hourly") gross = present*8*wd.rate; // simple
-    if(wd.salaryType==="monthly") gross = wd.rate;
-    html += `<div class="row"><b>${wd.name}</b> — Present:${present}
-      Absent:${absent} Holiday:${holidayPaid} → Gross ₹${gross.toFixed(2)}</div>`;
+    if(wd.salaryType === "daily") gross = (present + holidayPaid) * wd.rate;
+    if(wd.salaryType === "hourly") gross = present * 8 * wd.rate; 
+    if(wd.salaryType === "monthly") gross = wd.rate; 
+    
+    html += `<div class="row"><b>${wd.name}</b> — P:${present} A:${absent} H:${holidayPaid} → Net ₹${gross.toFixed(2)}</div>`;
   });
-  salList.innerHTML = html || "No data";
+  
+  document.getElementById('salList').innerHTML = html || "No data for this month";
 }
-
-// ============ WORKER PANEL ============
-let workerId = localStorage.getItem("workerId");
-let currentSite = null, watchId = null;
-
-async function workerInit(){
-  if(!workerId) return location.href="index.html";
-  const w = await db.collection("workers").doc(workerId).get();
-  if(!w.exists) return location.href="index.html";
-  const wd = w.data();
-  welcome.textContent = "👋 " + wd.name;
-
-  const sites = await db.collection("sites").get();
-  if(!sites.empty){
-    currentSite = {id: sites.docs[0].id, ...sites.docs[0].data()};
-    siteInfo.textContent = `${currentSite.name} — ${currentSite.address}`;
-    startWatching();
-  }
-
-  // Today's attendance
-  const today = new Date().toISOString().slice(0,10);
-  const a = await db.collection("attendance")
-    .where("workerId","==",workerId).where("date","==",today).get();
-  if(!a.empty && a.docs[0].data().startTime){
-    startBtn.disabled=true; stopBtn.disabled=!a.docs[0].data().endTime;
-  } else {
-    startBtn.disabled=false;
-  }
-  loadCalendar(); loadSalaryInfo();
-}
-
-function startWatching(){
-  if(!navigator.geolocation) return;
-  watchId = navigator.geolocation.watchPosition(pos=>{
-    const d = distance(pos.coords.latitude, pos.coords.longitude,
-                       currentSite.lat, currentSite.lng);
-    distance.textContent = `Distance: ${d.toFixed(0)} m (radius ${currentSite.radius}m)`;
-    if(d <= currentSite.radius && !startBtn.disabled) startBtn.disabled=false;
-  });
-}
-function distance(lat1,lon1,lat2,lon2){
-  const R=6371000, dLat=(lat2-lat1)*Math.PI/180, dLon=(lon2-lon1)*Math.PI/180;
-  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*
-            Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
-  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-}
-
-async function startWork(){
-  const today = new Date().toISOString().slice(0,10);
-  await db.collection("attendance").add({
-    workerId, siteId: currentSite.id, date: today,
-    startTime: Date.now(), status:"present", createdAt: Date.now()
-  });
-  startBtn.disabled=true; stopBtn.disabled=false;
-  alert("Work started!");
-}
-async function stopWork(){
-  const today = new Date().toISOString().slice(0,10);
-  const a = await db.collection("attendance")
-    .where("workerId","==",workerId).where("date","==",today)
-    .where("endTime","==",null).get();
-  if(!a.empty){
-    const doc = a.docs[0];
-    await doc.ref.update({endTime: Date.now(),
-      durationMin: Math.floor((Date.now()-doc.data().startTime)/60000)});
-  }
-  stopBtn.disabled=true;
-  alert("Work stopped!");
-}
-
-function scanQR(){
-  const qr = new Html5Qrcode("calendar"); // simple placeholder
-  qr.start({facingMode:"environment"},
-    cfg=>{
-      qr.stop().then(()=>{
-        alert("QR: "+cfg);
-        db.collection("qr_codes").where("code","==",cfg).get()
-          .then(s=>{ if(s.empty) alert("Invalid QR"); else alert("✅ QR verified"); });
-      });
-    }, err=>{});
-}
-
-async function loadCalendar(){
-  const month = new Date().toISOString().slice(0,7);
-  const a = await db.collection("attendance")
-    .where("workerId","==",workerId)
-    .where("date",">=",month+"-01").get();
-  const map={};
-  a.docs.forEach(d=>map[d.data().date]=d.data().status);
-  let html="";
-  for(let i=1;i<=31;i++){
-    const dt=month+"-"+String(i).padStart(2,"0");
-    const st=map[dt]||"";
-    const color = st==="present"?"green":st==="absent"?"red":st==="holiday"?"blue":"#333";
-    html+=`<span class="cal-day" style="background:${color}">${i}</span>`;
-  }
-  calendar.innerHTML=html;
-}
-async function loadSalaryInfo(){
-  const w = await db.collection("workers").doc(workerId).get();
-  const wd=w.data();
-  salaryInfo.textContent = `Type: ${wd.salaryType} — Rate: ₹${wd.rate}`;
-}
-
-// ============ PAGE ROUTING ============
-window.addEventListener("DOMContentLoaded", ()=>{
-  if(location.pathname.includes("admin.html")){
-    loadSites(); loadWorkers(); loadAttendance(); loadHolidays(); loadSettings();
-  }
-  if(location.pathname.includes("worker.html")){
-    auth.onAuthStateChanged(u=>{ if(u) workerInit(); else location.href="index.html"; });
-  }
-});
