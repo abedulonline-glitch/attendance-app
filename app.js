@@ -24,27 +24,21 @@ function showTab(id){
 
 // ============ MAP & LOCATION (Leaflet) ============
 function initMap(){
-  // ডিফল্ট লোকেশন (ভারত)
   map = L.map('map').setView([20.5937, 78.9629], 5);
   
-  // Satellite & Roadmap Layers
-  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    attribution: '© Esri'
-  });
-  const roadmap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-  });
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri' });
+  const roadmap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' });
   
   roadmap.addTo(map);
   L.control.layers({ "Roadmap": roadmap, "Satellite": satellite }).addTo(map);
 
-  // ড্র্যাগেবল পিন
   marker = L.marker([20.5937, 78.9629], {draggable: true}).addTo(map);
   
-  // পিন মুভ করলে Lat/Long আপডেট
+  // পিন মুভ করলে Lat/Long আপডেট এবং অ্যাড্রেস খোঁজা
   marker.on('dragend', function(e) {
     const pos = marker.getLatLng();
     updateLatLng(pos.lat, pos.lng);
+    getAddressFromLatLng(pos.lat, pos.lng);
   });
 }
 
@@ -62,9 +56,33 @@ function getMyLocation() {
     map.setView([lat, lng], 17);
     marker.setLatLng([lat, lng]);
     updateLatLng(lat, lng);
+    getAddressFromLatLng(lat, lng); // লোকেশন পেলেই অ্যাড্রেস বের করবে
   }, err => {
     alert("Error getting location: " + err.message);
   }, { enableHighAccuracy: true });
+}
+
+// ============ REVERSE GEOCODING (Auto Address) ============
+async function getAddressFromLatLng(lat, lng) {
+  const addressInput = document.getElementById('siteAddr');
+  addressInput.value = "খোঁজা হচ্ছে... (Fetching address...)";
+  
+  try {
+    // Nominatim Free API ব্যবহার করে অ্যাড্রেস বের করা
+    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+    const data = await response.json();
+    
+    if (data && data.display_name) {
+      // পুরো ঠিকানা অনেক লম্বা হতে পারে, তাই শুধু গুরুত্বপূর্ণ অংশ নিচ্ছি
+      // display_name সাধারণত রোড, এরিয়া, শহর, জেলা এভাবে আসে
+      addressInput.value = data.display_name;
+    } else {
+      addressInput.value = `Lat: ${lat}, Lng: ${lng}`; // না পেলে lat/lng দেখাবে
+    }
+  } catch (error) {
+    console.error("Address fetch error:", error);
+    addressInput.value = "ঠিকানা পাওয়া যায়নি (Address not found)";
+  }
 }
 
 // ============ IMAGE CROPPER ============
@@ -82,7 +100,7 @@ function loadImageForCrop(event, type) {
     
     if(cropper) cropper.destroy();
     cropper = new Cropper(image, {
-      aspectRatio: 1, // স্কয়ার ইমেজ
+      aspectRatio: 1,
       viewMode: 1,
       background: false
     });
@@ -152,10 +170,13 @@ async function addSite(){
   
   alert("Site saved!"); 
   loadSites();
+  
   // Clear form
   document.getElementById('siteName').value = '';
   document.getElementById('siteAddr').value = '';
   document.getElementById('siteImgPreview').style.display = 'none';
+  document.getElementById('siteImgPreview').dataset.url = '';
+  document.getElementById('siteRadius').value = '100';
 }
 
 async function loadSites(){
@@ -200,6 +221,7 @@ async function addWorker(){
   document.getElementById('wWa').value = '';
   document.getElementById('wRate').value = '';
   document.getElementById('wImgPreview').style.display = 'none';
+  document.getElementById('wImgPreview').dataset.url = '';
 }
 
 async function loadWorkers(){
@@ -312,7 +334,7 @@ async function generateQR(){
     <button onclick="window.print()" style="width:auto; padding:10px; margin-top:10px;">🖨 Print QR</button>`;
 }
 
-// ============ SALARY (Basic implementation) ============
+// ============ SALARY (Basic) ============
 async function loadSalary(){
   const month = document.getElementById('salMonth').value;
   if(!month) return alert("Select month");
