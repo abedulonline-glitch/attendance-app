@@ -5,12 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin Dashboard</title>
 <link rel="stylesheet" href="style.css">
-<!-- Leaflet Map CSS -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<!-- Cropper.js CSS -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
 <style>
-  /* ম্যাপ এবং ক্রপারের জন্য কিছু এক্সট্রা স্টাইল */
   #map { height: 300px; width: 100%; border-radius: 8px; margin-bottom: 10px; z-index: 1; }
   .map-controls { display: flex; gap: 10px; margin-bottom: 10px; }
   .map-controls button { width: auto; padding: 8px 12px; font-size: 13px; }
@@ -41,11 +38,10 @@
 <main>
   <!-- Sites Tab -->
   <section id="tab-sites" class="tab active">
-    <h3>🏗 Add New Site</h3>
+    <h3>🏗 Add / Edit Site</h3>
     <input id="siteName" placeholder="Site Name (e.g. Location-1 Party)">
     <input id="siteAddr" placeholder="Address Details">
     
-    <!-- Map Section -->
     <div class="map-controls">
       <button onclick="getMyLocation()">📍 My Location</button>
       <span style="font-size: 12px; color: #94a3b8; align-self: center;">(Drag pin to set exact location)</span>
@@ -58,24 +54,28 @@
       <input id="siteRadius" placeholder="Radius (m)" value="100" type="number">
     </div>
     
-    <!-- Image Upload with Crop -->
     <label style="font-size: 14px; margin-top: 10px; display: block;">Site Image:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
-      <input type="file" id="siteImgInput" accept="image/*" capture="environment" style="display: none;" onchange="loadImageForCrop(event, 'site')">
-      <button onclick="document.getElementById('siteImgInput').click()" style="width: auto;">📷 Take Photo / Gallery</button>
+      <!-- capture সরিয়ে দেওয়া হয়েছে যাতে গ্যালারি ও ক্যামেরা দুটোই আসে -->
+      <input type="file" id="siteImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'site')">
+      <button onclick="document.getElementById('siteImgInput').click()" style="width: auto;">📷 Camera / Gallery</button>
       <img id="siteImgPreview" class="img-preview">
     </div>
     
-    <button onclick="addSite()" style="margin-top: 20px; background: #10b981;">Save Site</button>
+    <button onclick="addSite()" id="saveSiteBtn" style="margin-top: 20px; background: #10b981;">Save Site</button>
+    <button onclick="resetSiteForm()" id="cancelSiteBtn" style="margin-top: 10px; background: #ef4444; display: none;">Cancel Edit</button>
     <div id="sitesList" style="margin-top: 20px;"></div>
   </section>
 
   <!-- Workers Tab -->
   <section id="tab-workers" class="tab">
-    <h3>👷 Add New Worker</h3>
+    <h3>👷 Add / Edit Worker</h3>
     <input id="wName" placeholder="Worker Name">
     <input id="wWa" placeholder="WhatsApp (10 digit)">
-    <input id="wType" placeholder="Worker Type (Mistry, Labour...)">
+    
+    <!-- Dynamic Worker Type -->
+    <input id="wType" placeholder="Worker Type (Select or Type new)" list="workerTypes">
+    <datalist id="workerTypes"></datalist>
     
     <select id="wSalType">
       <option value="hourly">Hourly Rate</option>
@@ -86,12 +86,13 @@
     
     <label style="font-size: 14px; margin-top: 10px; display: block;">Worker Photo:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
-      <input type="file" id="wImgInput" accept="image/*" capture="environment" style="display: none;" onchange="loadImageForCrop(event, 'worker')">
-      <button onclick="document.getElementById('wImgInput').click()" style="width: auto;">📷 Take Photo / Gallery</button>
+      <input type="file" id="wImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'worker')">
+      <button onclick="document.getElementById('wImgInput').click()" style="width: auto;">📷 Camera / Gallery</button>
       <img id="wImgPreview" class="img-preview">
     </div>
     
-    <button onclick="addWorker()" style="margin-top: 20px; background: #10b981;">Save Worker</button>
+    <button onclick="addWorker()" id="saveWorkerBtn" style="margin-top: 20px; background: #10b981;">Save Worker</button>
+    <button onclick="resetWorkerForm()" id="cancelWorkerBtn" style="margin-top: 10px; background: #ef4444; display: none;">Cancel Edit</button>
     <div id="workersList" style="margin-top: 20px;"></div>
   </section>
 
@@ -160,7 +161,7 @@
     <div style="max-height: 60vh; overflow: hidden;">
       <img id="imageToCrop" style="max-width: 100%;">
     </div>
-    <button onclick="cropAndUpload()" style="width: 100%; background: #3b82f6;">Crop & Save</button>
+    <button onclick="cropAndUpload(event)" style="width: 100%; background: #3b82f6;">Crop & Save</button>
     <button onclick="closeModal()" style="width: 100%; background: #ef4444; margin-top: 5px;">Cancel</button>
   </div>
 </div>
@@ -169,20 +170,16 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<!-- Leaflet Map -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<!-- QR Generator -->
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-<!-- Cropper.js -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
 <script src="firebase-config.js"></script>
 <script src="app.js"></script>
 <script>
-  // অ্যাডমিন লগইন চেক
   firebase.auth().onAuthStateChanged(u=>{ 
     if(!u) location.href="index.html"; 
-    else { initAdmin(); } // app.js থেকে আসছে
+    else { initAdmin(); }
   });
 </script>
 </body>
