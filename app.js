@@ -198,6 +198,7 @@ async function loadSites(){
   document.getElementById('attSite').innerHTML = options;
   document.getElementById('qrSite').innerHTML = options;
   document.getElementById('assignSite').innerHTML = options;
+ document.getElementById('quickAssignSite').innerHTML = options;
 }
 
 function editSite(id, lat, lng, name, address, radius, imgUrl) {
@@ -396,7 +397,7 @@ function editWorker(id, name, wa, type, salType, rate, imgUrl, pin) {
   document.getElementById('saveWorkerBtn').textContent = "Update Worker";
   document.getElementById('saveWorkerBtn').style.background = "#3b82f6";
   document.getElementById('cancelWorkerBtn').style.display = "block";
-  
+  document.getElementById('quickAssignSite').selectedIndex = 0;
   document.getElementById('tab-workers').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -543,4 +544,25 @@ async function loadSalary(){
   });
   
   document.getElementById('salList').innerHTML = html || "No data for this month";
+}
+
+// Quick Assign ফাংশন
+async function quickAssign() {
+  const workerId = editingWorkerId || document.getElementById('assignWorker').value;
+  const siteId = document.getElementById('quickAssignSite').value;
+  
+  if(!workerId) return alert("আগে ওয়ার্কার সেভ করুন বা এডিট করুন!");
+  if(!siteId) return alert("সাইট সিলেক্ট করুন!");
+
+  // চেক করা হচ্ছে আগে থেকেই অ্যাসাইন করা আছে কি না
+  const exist = await firebase.firestore().collection("assignments")
+    .where("workerId", "==", workerId).where("siteId", "==", siteId).get();
+    
+  if(!exist.empty) return alert("এই ওয়ার্কার ইতিমধ্যে এই সাইটে অ্যাসাইন করা আছে!");
+
+  await firebase.firestore().collection("assignments").add({
+    workerId, siteId, assignedAt: Date.now()
+  });
+  alert("সফলভাবে সাইটে অ্যাসাইন করা হয়েছে!");
+  loadAssignments();
 }
