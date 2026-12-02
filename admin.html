@@ -61,7 +61,7 @@
     <!-- Image Upload with Crop -->
     <label style="font-size: 14px; margin-top: 10px; display: block;">Site Image:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
-      <input type="file" id="siteImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'site')">
+      <input type="file" id="siteImgInput" accept="image/*" capture="environment" style="display: none;" onchange="loadImageForCrop(event, 'site')">
       <button onclick="document.getElementById('siteImgInput').click()" style="width: auto;">📷 Take Photo / Gallery</button>
       <img id="siteImgPreview" class="img-preview">
     </div>
@@ -86,7 +86,7 @@
     
     <label style="font-size: 14px; margin-top: 10px; display: block;">Worker Photo:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
-      <input type="file" id="wImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'worker')">
+      <input type="file" id="wImgInput" accept="image/*" capture="environment" style="display: none;" onchange="loadImageForCrop(event, 'worker')">
       <button onclick="document.getElementById('wImgInput').click()" style="width: auto;">📷 Take Photo / Gallery</button>
       <img id="wImgPreview" class="img-preview">
     </div>
