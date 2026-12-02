@@ -197,6 +197,7 @@ async function loadSites(){
   document.getElementById('sitesList').innerHTML = html;
   document.getElementById('attSite').innerHTML = options;
   document.getElementById('qrSite').innerHTML = options;
+  document.getElementById('assignSite').innerHTML = options;
 }
 
 function editSite(id, lat, lng, name, address, radius, imgUrl) {
@@ -312,11 +313,67 @@ async function loadWorkers(){
   document.getElementById('workersList').innerHTML = html;
   document.getElementById('attWorker').innerHTML = options;
   document.getElementById('resetWorker').innerHTML = options;
+  document.getElementById('assignWorker').innerHTML = options;
   
   // Datalist আপডেট করা
   let typeOptions = "";
   types.forEach(t => { typeOptions += `<option value="${t}">`; });
   document.getElementById('workerTypes').innerHTML = typeOptions;
+}
+
+// ============ ASSIGNMENT LOGIC ============
+async function assignWorkerToSite() {
+  const workerId = document.getElementById('assignWorker').value;
+  const siteId = document.getElementById('assignSite').value;
+  
+  if(!workerId || !siteId) return alert("Select both Worker and Site");
+
+  // চেক করা হচ্ছে আগে থেকেই অ্যাসাইন করা আছে কি না
+  const exist = await firebase.firestore().collection("assignments")
+    .where("workerId", "==", workerId).where("siteId", "==", siteId).get();
+    
+  if(!exist.empty) {
+    return alert("এই ওয়ার্কার ইতিমধ্যে এই সাইটে অ্যাসাইন করা আছে!");
+  }
+
+  await firebase.firestore().collection("assignments").add({
+    workerId, siteId, assignedAt: Date.now()
+  });
+  
+  alert("Worker assigned successfully!");
+  loadAssignments();
+}
+
+async function loadAssignments() {
+  const snap = await firebase.firestore().collection("assignments").get();
+  
+  // ওয়ার্কার এবং সাইটের নাম বের করার জন্য ডেটা আনা
+  const workersSnap = await firebase.firestore().collection("workers").get();
+  const sitesSnap = await firebase.firestore().collection("sites").get();
+  
+  const workers = {};
+  workersSnap.docs.forEach(d => workers[d.id] = d.data().name);
+  
+  const sites = {};
+  sitesSnap.docs.forEach(d => sites[d.id] = d.data().name);
+
+  let html = "";
+  snap.docs.forEach(d => {
+    const x = d.data();
+    html += `<div class="row">
+      <div>👷 <b>${workers[x.workerId] || 'Unknown'}</b> ➡️ 🏗 <b>${sites[x.siteId] || 'Unknown'}</b></div>
+      <button onclick="removeAssignment('${d.id}')" style="background: #ef4444;">Remove</button>
+    </div>`;
+  });
+  
+  document.getElementById('assignList').innerHTML = html || "No assignments yet.";
+}
+
+async function removeAssignment(id) {
+  if(!confirm("Remove this worker from the site?")) return;
+  await firebase.firestore().collection("assignments").doc(id).delete();
+  alert("Assignment removed");
+  loadAssignments();
 }
 
 function editWorker(id, name, wa, type, salType, rate, imgUrl, pin) {
