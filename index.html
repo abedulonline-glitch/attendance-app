@@ -55,6 +55,10 @@ async function workerLogin(){
   msg.textContent = "Checking...";
   
   try {
+    // ১. প্রথমে ইউজারকে লগইন করানো হলো (নিরাপত্তার জন্য)
+    await firebase.auth().signInAnonymously();
+    
+    // ২. লগইন সফল হওয়ার পর ডেটাবেসে খোঁজা হলো
     const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
     if(snap.empty) {
       return msg.textContent = "Worker পাওয়া যায়নি";
@@ -64,8 +68,6 @@ async function workerLogin(){
       return msg.textContent = "PIN ভুল";
     }
     
-    // Firebase Anonymous Auth
-    await firebase.auth().signInAnonymously();
     localStorage.setItem("workerId", snap.docs[0].id);
     localStorage.setItem("deviceLock", navigator.userAgent);
     window.location.href = "worker.html";
