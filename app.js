@@ -297,10 +297,10 @@ async function loadWorkers(){
     if(x.workerType) types.add(x.workerType);
     
     html += `<div class="row">
-      <div>
-        👷 <b>${x.name}</b> (${x.whatsapp}) <br>
-        <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType}</span>
-      </div>
+  <div>
+    👷 <b>${x.name}</b> (${x.whatsapp}) <br>
+    <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
+  </div>
       <div>
         <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
         <button onclick="deleteWorker('${d.id}')" style="background:#ef4444;">🗑</button>
@@ -319,7 +319,7 @@ async function loadWorkers(){
   document.getElementById('workerTypes').innerHTML = typeOptions;
 }
 
-function editWorker(id, name, wa, type, salType, rate, imgUrl) {
+function editWorker(id, name, wa, type, salType, rate, imgUrl, pin) {
   editingWorkerId = id;
   document.getElementById('wName').value = name;
   document.getElementById('wWa').value = wa;
