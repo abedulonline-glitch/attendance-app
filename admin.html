@@ -34,6 +34,7 @@
   <button onclick="showTab('salary')">Salary</button>
   <button onclick="showTab('holidays')">Holidays</button>
   <button onclick="showTab('qr')">QR Code</button>
+  <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">OT Rate (₹/hr) <input type="number" id="setOtRate" value="100" style="width: 80px; margin:0;"></label>
   <button onclick="showTab('settings')">Settings</button>
 </nav>
 
@@ -175,6 +176,7 @@
       <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">GPS Required <input type="checkbox" id="setGps" checked style="width: auto;"></label>
       <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">QR Required <input type="checkbox" id="setQr" checked style="width: auto;"></label>
       <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">Selfie Required <input type="checkbox" id="setSelfie" style="width: auto;"></label>
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">OT Rate (₹/hr) <input type="number" id="setOtRate" value="100" style="width: 80px; margin:0;"></label>
       <button onclick="saveSettings()" style="background: #10b981;">Save Settings</button>
     </div>
     
@@ -185,7 +187,29 @@
   </section>
 </main>
 
-<!-- Image Crop Modal -->
+<!-- Ledger Tab -->
+<section id="tab-ledger" class="tab">
+  <h3>💵 Worker Ledger & Payments</h3>
+  <div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+    <select id="ledgerWorker" style="margin-bottom: 10px;"></select>
+    
+    <select id="ledgerType" style="margin-bottom: 10px;">
+      <option value="advance">Advance (অ্যাডভান্স)</option>
+      <option value="bonus">Bonus (বোনাস)</option>
+      <option value="payment">Salary Payment (বেতন পরিশোধ)</option>
+    </select>
+    
+    <input type="number" id="ledgerAmount" placeholder="Amount ₹" style="margin-bottom: 10px;">
+    <input type="date" id="ledgerDate" style="margin-bottom: 10px;">
+    <input type="text" id="ledgerNote" placeholder="Note (Optional)" style="margin-bottom: 10px;">
+    
+    <button onclick="addLedgerEntry()" style="background: #10b981;">Add Entry & Send Request</button>
+  </div>
+  
+  <div id="ledgerList"></div>
+</section>
+  
+  <!-- Image Crop Modal -->
 <div id="cropModal" class="modal">
   <div style="width: 90%; max-width: 500px; background: #1e293b; padding: 15px; border-radius: 8px;">
     <h3 style="margin-top: 0; text-align: center;">Crop Image</h3>
