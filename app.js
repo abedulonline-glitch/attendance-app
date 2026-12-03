@@ -650,16 +650,24 @@ const assignSnap = await firebase.firestore().collection("assignments")
   
   if(!siteDoc.exists) return;
   
-  currentSite = siteDoc.data();
+    currentSite = siteDoc.data();
   currentSite.id = siteId;
+  
+  // ম্যাপ লোড করার আগে চেক করা হচ্ছে lat/lng আছে কি না
+  if(!currentSite.lat || !currentSite.lng) {
+    document.getElementById("siteDetails").innerHTML = `❌ <b>${currentSite.name}</b> এর লোকেশন সেট করা নেই!<br>অনুগ্রহ করে অ্যাডমিনকে বলুন ম্যাপে পিন সেট করে সাইটটি আপডেট করতে।`;
+    document.getElementById("distanceText").textContent = "Distance: Unknown";
+    return; // লোকেশন না থাকলে ম্যাপ লোড হবে না
+  }
   
   document.getElementById("siteDetails").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address}`;
   
-  // ম্যাপ ইনিশিয়ালাইজ
+  // ম্যাপ ইনিশিয়ালাইজ
+  if (workerMap) { workerMap.remove(); } // আগের ম্যাপ থাকলে মুছে ফেলা
   workerMap = L.map('workerMap').setView([currentSite.lat, currentSite.lng], 17);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(workerMap);
   
-  // সাইটের রেডিয়াস (লাল বৃত্ত)
+  // সাইটের রেডিয়াস (লাল বৃত্ত)
   siteMarker = L.circle([currentSite.lat, currentSite.lng], {
     color: 'red', fillColor: '#f03', fillOpacity: 0.2, radius: currentSite.radius
   }).addTo(workerMap);
@@ -701,21 +709,18 @@ function startWatchingLocation() {
 
 function goToSite() {
   if(!currentSite || !currentSite.lat || !currentSite.lng) {
-    return alert("Site location not found!");
+    return alert("Site location not found! Please contact admin.");
   }
   
   let url = "";
   if(workerMarker) {
-    // ওয়ার্কারের বর্তমান লোকেশন থেকে সাইটের দিকের রাস্তা দেখাবে
     const wLat = workerMarker.getLatLng().lat;
     const wLng = workerMarker.getLatLng().lng;
     url = `https://www.google.com/maps/dir/?api=1&origin=${wLat},${wLng}&destination=${currentSite.lat},${currentSite.lng}&travelmode=driving`;
   } else {
-    // যদি জিপিএস এখনো লোকেশন না পায়, তবে শুধু সাইটের লোকেশন দেখাবে
     url = `https://www.google.com/maps/search/?api=1&query=${currentSite.lat},${currentSite.lng}`;
   }
   
-  // নতুন ট্যাবে গুগল ম্যাপ ওপেন হবে
   window.open(url, '_blank');
 }
 
