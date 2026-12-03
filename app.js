@@ -399,6 +399,8 @@ function editWorker(id, name, wa, type, salType, rate, imgUrl, pin) {
   document.getElementById('saveWorkerBtn').style.background = "#3b82f6";
   document.getElementById('cancelWorkerBtn').style.display = "block";
   document.getElementById('quickAssignSite').selectedIndex = 0;
+ // অ্যাসাইন ড্রপডাউন ডিফল্ট (প্রথম অপশন) এ রিসেট করা
+  document.getElementById('quickAssignSite').selectedIndex = 0;
   document.getElementById('tab-workers').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -548,7 +550,6 @@ async function loadSalary(){
 }
 
 // Quick Assign ফাংশন
-
 async function quickAssign() {
   const workerId = editingWorkerId || document.getElementById('assignWorker').value;
   const siteId = document.getElementById('quickAssignSite').value;
@@ -556,29 +557,40 @@ async function quickAssign() {
   if(!workerId) return alert("আগে ওয়ার্কার সেভ করুন বা এডিট করুন!");
   if(!siteId) return alert("সাইট সিলেক্ট করুন!");
 
-  // ১. আগের সব অ্যাসাইনমেন্ট মুছে ফেলা (যাতে কনফ্লিক্ট না হয়)
-  const oldAssignments = await firebase.firestore().collection("assignments")
-    .where("workerId", "==", workerId).get();
+  try {
+    // ১. আগের সব অ্যাসাইনমেন্ট খুঁজে বের করা
+    const oldAssignments = await firebase.firestore().collection("assignments")
+      .where("workerId", "==", workerId).get();
+      
+    // ২. একটি ব্যাচ তৈরি করে সব আগের ডেটা ডিলিট করা
+    const batch = firebase.firestore().batch();
+    oldAssignments.docs.forEach(doc => {
+      batch.delete(doc.ref);
+    });
     
-  const batch = firebase.firestore().batch();
-  oldAssignments.docs.forEach(doc => {
-    batch.delete(doc.ref);
-  });
-  await batch.commit();
+    // ৩. নতুন সাইট অ্যাসাইন করা
+    const newAssignRef = firebase.firestore().collection("assignments").doc();
+    batch.set(newAssignRef, {
+      workerId: workerId, 
+      siteId: siteId, 
+      assignedAt: Date.now()
+    });
 
-  // ২. নতুন সাইট অ্যাসাইন করা
-  await firebase.firestore().collection("assignments").add({
-    workerId: workerId, 
-    siteId: siteId, 
-    assignedAt: Date.now()
-  });
-  
-  alert("সফলভাবে নতুন সাইটে অ্যাসাইন করা হয়েছে! (আগের সাইটগুলো রিমুভ করা হয়েছে)");
-  
-  // ফর্ম এবং লিস্ট রিফ্রেশ
-  loadAssignments();
-  loadWorkers(); // ওয়ার্কার লিস্টের পিন আপডেটের জন্য
+    // ৪. একসাথে সব পরিবর্তন সেভ করা
+    await batch.commit();
+    
+    alert("সফলভাবে নতুন সাইটে অ্যাসাইন করা হয়েছে! (আগের সাইটগুলো রিমুভ করা হয়েছে)");
+    
+    // ফর্ম এবং লিস্ট রিফ্রেশ
+    loadAssignments();
+    loadWorkers(); 
+    
+  } catch (error) {
+    console.error("Assignment error: ", error);
+    alert("অ্যাসাইন করতে সমস্যা হয়েছে: " + error.message);
+  }
 }
+
 // ============ WORKER DASHBOARD LOGIC ============
 
 let workerMap, workerMarker, siteMarker;
