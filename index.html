@@ -3,53 +3,56 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Attendance Login</title>
+<title>Attendance App Login</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
   body { background: #f1f5f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
   
-  .login-card { background: white; width: 90%; max-width: 400px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); text-align: center; }
+  .login-card { background: white; width: 90%; max-width: 400px; padding: 30px 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; position: relative; overflow: hidden; }
   
-  .login-card h1 { color: #2563eb; font-size: 22px; margin-bottom: 25px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .logo-area { margin-bottom: 25px; }
+  .logo-area h1 { color: #2563eb; font-size: 26px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; justify-content: center; gap: 8px; }
   
-  .input-group { margin-bottom: 15px; text-align: left; }
-  .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; background: #f8fafc; }
-  .input-group input:focus, .input-group select:focus { border-color: #2563eb; background: white; }
+  .input-group { margin-bottom: 15px; text-align: left; position: relative; }
+  .input-group input { width: 100%; padding: 12px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; outline: none; background: #f8fafc; transition: 0.3s; }
+  .input-group input:focus { border-color: #2563eb; background: white; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
   
-  button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
-  .btn-primary { background: #2563eb; color: white; margin-top: 10px; }
-  .btn-primary:hover { background: #1d4ed8; }
-  .btn-success { background: #10b981; color: white; margin-top: 10px; }
-  .btn-success:hover { background: #059669; }
+  button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; }
   
-  .links { margin-top: 15px; font-size: 13px; }
-  .links a { color: #2563eb; text-decoration: none; font-weight: bold; }
+  .btn-worker { background: #2563eb; color: white; margin-top: 10px; }
+  .btn-worker:hover { background: #1d4ed8; }
   
-  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #94a3b8; font-size: 12px; }
-  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px dashed #cbd5e1; }
+  .btn-admin { background: #10b981; color: white; margin-top: 10px; }
+  .btn-admin:hover { background: #059669; }
+  
+  .links { margin-top: 15px; font-size: 14px; color: #64748b; }
+  .links a { color: #2563eb; text-decoration: none; font-weight: 600; cursor: pointer; }
+  
+  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #94a3b8; font-size: 13px; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid #e2e8f0; }
   .divider::before { margin-right: 10px; }
   .divider::after { margin-left: 10px; }
   
-  .admin-toggle { color: #64748b; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-  .admin-toggle:hover { color: #2563eb; }
+  .admin-toggle { color: #64748b; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 8px 15px; border-radius: 20px; transition: 0.2s; }
+  .admin-toggle:hover { background: #f1f5f9; color: #2563eb; }
   
-  #adminSection { display: none; margin-top: 15px; border-top: 1px solid #e2e8f0; padding-top: 15px; }
-  #msg { color: #ef4444; margin-top: 15px; font-size: 13px; font-weight: bold; }
+  #adminSection { display: none; }
+  #workerSection { display: block; animation: fadeIn 0.4s ease-in-out; }
+  
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+  
+  #msg { color: #ef4444; margin-top: 15px; font-size: 13px; font-weight: 600; min-height: 20px; }
 </style>
 </head>
 <body>
 
 <div class="login-card">
-  <h1>👷 Attendance App</h1>
+  <div class="logo-area">
+    <h1>👷 Attendance App</h1>
+  </div>
   
   <!-- Worker Login Section (Default) -->
   <div id="workerSection">
-    <div class="input-group">
-      <select id="wTypeSelect">
-        <option value="worker">👷 Worker Login</option>
-        <!-- ভবিষ্যতে চাইলে এখানে ম্যানেজার বা সাইট অ্যাড করতে পারেন -->
-      </select>
-    </div>
     <div class="input-group">
       <input type="text" id="whatsapp" placeholder="১০ ডিজিটের মোবাইল নাম্বার">
     </div>
@@ -57,17 +60,20 @@
       <input type="password" id="pin" placeholder="PIN (default 1234)">
     </div>
     
-    <button class="btn-primary" onclick="workerLogin()">লগইন করুন</button>
+    <button class="btn-worker" onclick="workerLogin()">
+      <span>লগইন করুন</span>
+    </button>
     
     <div class="links">
-      একাউন্ট নেই? <a href="#" onclick="alert('Admin এর সাথে যোগাযোগ করুন')">রেজিস্ট্রেশন করুন</a>
+      একাউন্ট নেই? <a onclick="alert('অ্যাডমিনের সাথে যোগাযোগ করুন')">রেজিস্ট্রেশন করুন</a>
     </div>
-  </div>
-  
-  <!-- Admin Login Toggle -->
-  <div class="divider" style="margin-top: 25px;">অথবা</div>
-  <div class="admin-toggle" onclick="toggleAdmin()">
-    <span>🔑 Admin Login</span>
+    
+    <div class="divider">অথবা</div>
+    
+    <!-- Admin Login Toggle -->
+    <div class="admin-toggle" onclick="showAdminLogin()">
+      <span>🔑 Admin Login</span>
+    </div>
   </div>
   
   <!-- Admin Login Section (Hidden by default) -->
@@ -78,9 +84,18 @@
     <div class="input-group">
       <input type="password" id="adminPass" placeholder="পাসওয়ার্ড দিন">
     </div>
-    <button class="btn-success" onclick="adminLogin()">অ্যাডমিন লগইন</button>
-    <div class="links" style="margin-top: 10px;">
-      <a href="#" onclick="alert('Firebase Console থেকে পাসওয়ার্ড রিসেট করুন')">Forgot Password?</a>
+    <button class="btn-admin" onclick="adminLogin()">
+      <span>অ্যাডমিন লগইন</span>
+    </button>
+    
+    <div class="links" style="margin-top: 15px;">
+      <a onclick="alert('Firebase Console থেকে পাসওয়ার্ড রিসেট করুন')">Forgot Password?</a>
+    </div>
+    
+    <div class="divider" style="margin-top: 20px;">অথবা</div>
+    
+    <div class="admin-toggle" onclick="showWorkerLogin()" style="margin-top: 10px; color: #2563eb;">
+      <span>👷 ফিরে যান ওয়ার্কার লগইনে</span>
     </div>
   </div>
 
@@ -94,26 +109,31 @@
 <script src="firebase-config.js"></script>
 
 <script>
-function toggleAdmin() {
-  const adminSec = document.getElementById('adminSection');
-  if (adminSec.style.display === 'block') {
-    adminSec.style.display = 'none';
-  } else {
-    adminSec.style.display = 'block';
-  }
+function showAdminLogin() {
+  document.getElementById('workerSection').style.display = 'none';
+  document.getElementById('adminSection').style.display = 'block';
+  document.getElementById('msg').textContent = '';
+}
+
+function showWorkerLogin() {
+  document.getElementById('adminSection').style.display = 'none';
+  document.getElementById('workerSection').style.display = 'block';
+  document.getElementById('msg').textContent = '';
 }
 
 async function adminLogin(){
   const msg = document.getElementById("msg");
   const email = document.getElementById("adminEmail").value;
   const pass = document.getElementById("adminPass").value;
+  msg.style.color = "#2563eb";
   msg.textContent = "Logging in...";
   
   try{
     await firebase.auth().signInWithEmailAndPassword(email, pass);
     window.location.href = "admin.html";
   }catch(e){
-    msg.textContent = e.message; 
+    msg.style.color = "#ef4444";
+    msg.textContent = "ভুল ইমেইল বা পাসওয়ার্ড!"; 
   }
 }
 
@@ -123,9 +143,11 @@ async function workerLogin(){
   const pin = document.getElementById("pin").value;
   
   if(wa.length < 10) {
+    msg.style.color = "#ef4444";
     return msg.textContent = "সঠিক ১০ ডিজিটের নম্বর দিন";
   }
   
+  msg.style.color = "#2563eb";
   msg.textContent = "Checking...";
   
   try {
@@ -133,10 +155,12 @@ async function workerLogin(){
     
     const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
     if(snap.empty) {
+      msg.style.color = "#ef4444";
       return msg.textContent = "Worker পাওয়া যায়নি";
     }
     const w = snap.docs[0].data();
     if(w.pin !== pin) {
+      msg.style.color = "#ef4444";
       return msg.textContent = "PIN ভুল";
     }
     
@@ -145,6 +169,7 @@ async function workerLogin(){
     window.location.href = "worker.html";
     
   } catch (e) {
+    msg.style.color = "#ef4444";
     msg.textContent = e.message;
   }
 }
