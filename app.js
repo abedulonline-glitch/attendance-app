@@ -617,71 +617,92 @@ async function initWorker() {
   const workerId = localStorage.getItem("workerId");
   if(!workerId) return location.href="index.html";
 
-  // ওয়ার্কারের ডেটা লোড
-  const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
-  if(!wDoc.exists) return location.href="index.html";
-  
-  currentWorkerData = wDoc.data();
-  
-  // হেডার আপডেট
-  document.getElementById("topWorkerName").textContent = currentWorkerData.name;
-  document.getElementById("topWorkerType").textContent = currentWorkerData.workerType || "Worker";
-  if(currentWorkerData.imageUrl) {
-    document.getElementById("topProfileImg").src = currentWorkerData.imageUrl;
-  }
+  try {
+    // ১. ওয়ার্কারের ডেটা লোড
+    const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+    if(!wDoc.exists) {
+      alert("Worker data not found!");
+      return location.href="index.html";
+    }
+    
+    currentWorkerData = wDoc.data();
+    
+    // হেডার আপডেট
+    document.getElementById("topWorkerName").textContent = currentWorkerData.name || "Worker";
+    document.getElementById("topWorkerType").textContent = currentWorkerData.workerType || "Worker";
+    if(currentWorkerData.imageUrl) {
+      document.getElementById("topProfileImg").src = currentWorkerData.imageUrl;
+    }
 
-  // স্যালারি সামারি আপডেট
-  document.getElementById("workerRate").textContent = `₹${currentWorkerData.rate}/${currentWorkerData.salaryType.charAt(0).toUpperCase()}`;
+    // স্যালারি সামারি আপডেট
+    document.getElementById("workerRate").textContent = `₹${currentWorkerData.rate} / ${currentWorkerData.salaryType}`;
 
-  // অ্যাসাইন করা সাইট খোঁজা
-  // সর্বশেষ অ্যাসাইনমেন্টটি খোঁজা
-const assignSnap = await firebase.firestore().collection("assignments")
-  .where("workerId", "==", workerId)
-  .orderBy("assignedAt", "desc")
-  .limit(1).get();  
- 
-  if(assignSnap.empty) {
-    document.getElementById("siteDetails").textContent = "❌ You are not assigned to any site yet.";
-    return;
-  }
+    // ২. অ্যাসাইন করা সাইট খোঁজা
+    const assignSnap = await firebase.firestore().collection("assignments")
+      .where("workerId", "==", workerId)
+      .orderBy("assignedAt", "desc")
+      .limit(1).get();
+    
+    if(assignSnap.empty) {
+      document.getElementById("siteDetails").textContent = "❌ You are not assigned to any site yet.";
+      document.getElementById("distanceText").textContent = "";
+      return;
+    }
 
-  const siteId = assignSnap.docs[0].data().siteId;
-  const siteDoc = await firebase.firestore().collection("sites").doc(siteId).get();
-  
-  if(!siteDoc.exists) return;
-  
+    const siteId = assignSnap.docs[0].data().siteId;
+    const siteDoc = await firebase.firestore().collection("sites").doc(siteId).get();
+    
+    if(!siteDoc.exists) {
+      document.getElementById("siteDetails").textContent = "❌ Site details not found in database.";
+      return;
+    }
+    
     currentSite = siteDoc.data();
-  currentSite.id = siteId;
-  
-  // ম্যাপ লোড করার আগে চেক করা হচ্ছে lat/lng আছে কি না
-  if(!currentSite.lat || !currentSite.lng) {
-    document.getElementById("siteDetails").innerHTML = `❌ <b>${currentSite.name}</b> এর লোকেশন সেট করা নেই!<br>অনুগ্রহ করে অ্যাডমিনকে বলুন ম্যাপে পিন সেট করে সাইটটি আপডেট করতে।`;
-    document.getElementById("distanceText").textContent = "Distance: Unknown";
-    return; // লোকেশন না থাকলে ম্যাপ লোড হবে না
-  }
-  
-  document.getElementById("siteDetails").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address}`;
-  
-  // ম্যাপ ইনিশিয়ালাইজ
-  if (workerMap) { workerMap.remove(); } // আগের ম্যাপ থাকলে মুছে ফেলা
-  workerMap = L.map('workerMap').setView([currentSite.lat, currentSite.lng], 17);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(workerMap);
-  
-  // সাইটের রেডিয়াস (লাল বৃত্ত)
-  siteMarker = L.circle([currentSite.lat, currentSite.lng], {
-    color: 'red', fillColor: '#f03', fillOpacity: 0.2, radius: currentSite.radius
-  }).addTo(workerMap);
+    currentSite.id = siteId;
+    
+    // ৩. লোকেশন চেক (Number হিসেবে কনভার্ট করা হচ্ছে)
+    const siteLat = parseFloat(currentSite.lat);
+    const siteLng = parseFloat(currentSite.lng);
+    
+    if(isNaN(siteLat) || isNaN(siteLng)) {
+      document.getElementById("siteDetails").innerHTML = `❌ <b>${currentSite.name}</b> এর লোকেশন সেট করা নেই!`;
+      document.getElementById("distanceText").textContent = "";
+      return; 
+    }
+    
+    // ৪. সাইটের তথ্য দেখানো
+    document.getElementById("siteDetails").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address || 'No address'}`;
+    document.getElementById("distanceText").textContent = "Distance: Calculating...";
+    
+    // ৫. ম্যাপ লোড করা
+    const mapContainer = document.getElementById('workerMap');
+    mapContainer.innerHTML = ""; // ম্যাপ কন্টেইনার খালি করা
+    
+    workerMap = L.map('workerMap').setView([siteLat, siteLng], 17);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(workerMap);
+    
+    // সাইটের রেডিয়াস (লাল বৃত্ত)
+    siteMarker = L.circle([siteLat, siteLng], {
+      color: 'red', fillColor: '#f03', fillOpacity: 0.2, radius: currentSite.radius || 100
+    }).addTo(workerMap);
 
-  // নিজের লোকেশন ট্র্যাক করা
-  startWatchingLocation();
-  
-  // অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
-  checkTodayAttendance(workerId);
-  loadCalendarAndSalary(workerId);
+    // ৬. নিজের লোকেশন ট্র্যাক করা
+    startWatchingLocation(siteLat, siteLng);
+    
+    // ৭. অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
+    checkTodayAttendance(workerId);
+    loadCalendarAndSalary(workerId);
+
+  } catch(error) {
+    console.error(error);
+    alert("Error loading dashboard: " + error.message);
+  }
 }
 
-function startWatchingLocation() {
-  if(!navigator.geolocation) return;
+function startWatchingLocation(siteLat, siteLng) {
+  if(!navigator.geolocation) return alert("GPS not supported");
+  
+  if(watchId) navigator.geolocation.clearWatch(watchId); // আগের ট্র্যাকিং বন্ধ
   
   watchId = navigator.geolocation.watchPosition(pos => {
     const lat = pos.coords.latitude;
@@ -693,9 +714,11 @@ function startWatchingLocation() {
       workerMarker.setLatLng([lat, lng]);
     }
     
-    const dist = distanceInMeters(lat, lng, currentSite.lat, currentSite.lng);
+    // দূরত্ব হিসাব
+    const dist = distanceInMeters(lat, lng, siteLat, siteLng);
     document.getElementById("distanceText").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
     
+    // বাটন এনাবল/ডিজেবল
     const startBtn = document.getElementById("startBtn");
     if(dist <= currentSite.radius && startBtn.textContent.includes("Start")) {
       startBtn.disabled = false;
@@ -704,8 +727,13 @@ function startWatchingLocation() {
       startBtn.disabled = true;
       startBtn.style.opacity = "0.5";
     }
-  }, err => console.log(err), { enableHighAccuracy: true });
+    
+  }, err => {
+    console.log("GPS Error: ", err);
+    document.getElementById("distanceText").textContent = "GPS Error: Please allow location access.";
+  }, { enableHighAccuracy: true });
 }
+
 
 function goToSite() {
   if(!currentSite || !currentSite.lat || !currentSite.lng) {
