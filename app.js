@@ -717,7 +717,9 @@ async function initWorker() {
 
     // ৬. নিজের লোকেশন ট্র্যাক করা
     startWatchingLocation(siteLat, siteLng);
-    
+
+    // সেটিংস চেক করে QR/Selfie বক্স দেখানো
+    checkVerificationSettings();
     // ৭. অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
     checkTodayAttendance(workerId);
     loadCalendarAndSalary(workerId);
@@ -725,6 +727,26 @@ async function initWorker() {
   } catch(error) {
     console.error(error);
     alert("Error loading dashboard: " + error.message);
+  }
+}
+
+async function checkVerificationSettings() {
+  const settingsDoc = await firebase.firestore().collection("settings").doc("global").get();
+  if(settingsDoc.exists) {
+    const st = settingsDoc.data();
+    let showVerification = false;
+    
+    if(st.qr) {
+      document.getElementById("qrVerifyBox").style.display = "block";
+      showVerification = true;
+    }
+    if(st.selfie) {
+      document.getElementById("selfieVerifyBox").style.display = "block";
+      showVerification = true;
+    }
+    if(showVerification) {
+      document.getElementById("verificationSection").style.display = "block";
+    }
   }
 }
 
@@ -747,14 +769,28 @@ function startWatchingLocation(siteLat, siteLng) {
     const dist = distanceInMeters(lat, lng, siteLat, siteLng);
     document.getElementById("distanceText").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
     
-    // বাটন এনাবল/ডিজেবল
+    // বাটন এনাবল/ডিজেবল এবং Shift Time চেক
     const startBtn = document.getElementById("startBtn");
+    
     if(dist <= currentSite.radius && startBtn.textContent.includes("Start")) {
-      startBtn.disabled = false;
-      startBtn.style.opacity = "1";
+      // Shift Time চেক
+      const now = new Date();
+      const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+      const shiftTime = currentWorkerData.shiftTime || "09:00";
+      
+      if(currentTime < shiftTime) {
+        startBtn.disabled = true;
+        startBtn.style.opacity = "0.5";
+        document.getElementById("statusText").textContent = `Your shift starts at ${shiftTime}`;
+      } else {
+        startBtn.disabled = false;
+        startBtn.style.opacity = "1";
+        document.getElementById("statusText").textContent = "Ready to start";
+      }
     } else if(dist > currentSite.radius && startBtn.textContent.includes("Start")) {
       startBtn.disabled = true;
       startBtn.style.opacity = "0.5";
+      document.getElementById("statusText").textContent = "Too far from site";
     }
     
   }, err => {
@@ -818,6 +854,15 @@ async function checkTodayAttendance(workerId) {
 }
 
 async function startWork() {
+  // ১. ভেরিফিকেশন চেক
+  const settingsDoc = await firebase.firestore().collection("settings").doc("global").get();
+  if(settingsDoc.exists) {
+    const st = settingsDoc.data();
+    if(st.qr && !isQrVerified) return alert("Please scan the site QR code first!");
+    if(st.selfie && !isSelfieVerified) return alert("Please upload a selfie first!");
+  }
+
+  // ২. কাজ শুরু করার লজিক
   const workerId = localStorage.getItem("workerId");
   const today = new Date().toISOString().slice(0, 10);
   
@@ -833,6 +878,7 @@ async function startWork() {
   
   currentAttendanceDocId = docRef.id;
   
+  // ৩. UI আপডেট
   document.getElementById("startBtn").style.display = "none";
   document.getElementById("stopBtn").style.display = "block";
   document.getElementById("statusText").textContent = "Working...";
@@ -977,4 +1023,62 @@ async function loadCalendarAndSalary(workerId) {
   
   // (ঐচ্ছিক) আপনি চাইলে এখানে বেসিক স্যালারি ক্যালকুলেশন করে দেখাতে পারেন
   // যেমন: presentCount * currentWorkerData.rate
+}
+let qrScanner = null;
+let isQrVerified = false;
+let isSelfieVerified = false;
+
+function scanQR() {
+  if(qrScanner) return;
+  document.getElementById("reader").style.display = "block";
+  qrScanner = new Html5Qrcode("reader");
+  
+  qrScanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: 250 },
+    async (decodedText) => {
+      // QR স্ক্যান সফল হলে
+      await qrScanner.stop();
+      qrScanner = null;
+      document.getElementById("reader").style.display = "none";
+      
+      // এখানে ডেটাবেসের সাথে QR কোড মিলানো হবে
+      const snap = await firebase.firestore().collection("qr_codes").where("code", "==", decodedText).get();
+      if(!snap.empty) {
+        isQrVerified = true;
+        document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981;'>✅ QR Verified!</p>";
+      } else {
+        alert("Invalid QR Code!");
+      }
+    },
+    (error) => { console.log(error); }
+  ).catch(err => alert("Camera error: " + err));
+}
+
+async function uploadSelfie(event) {
+  const file = event.target.files[0];
+  if(!file) return;
+  
+  document.getElementById("selfieStatus").textContent = "Uploading...";
+  
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    const base64Image = e.target.result.split(',')[1];
+    try {
+      const fd = new FormData();
+      fd.append("image", base64Image);
+      const res = await fetch(IMGBB_URL + IMGBB_API_KEY, { method: "POST", body: fd });
+      const json = await res.json();
+      
+      if(json.success) {
+        isSelfieVerified = true;
+        localStorage.setItem("todaySelfie", json.data.url);
+        document.getElementById("selfieStatus").textContent = "✅ Selfie Uploaded!";
+        document.getElementById("selfieStatus").style.color = "#10b981";
+      }
+    } catch (err) {
+      alert("Selfie upload failed!");
+    }
+  };
+  reader.readAsDataURL(file);
 }
