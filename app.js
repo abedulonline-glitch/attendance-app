@@ -574,31 +574,120 @@ async function generateQR(){
 }
 
 async function loadSalary(){
-  const month = document.getElementById('salMonth').value;
+  const month = document.getElementById('salMonth').value; // e.g. "2023-12"
   if(!month) return alert("Select month");
   
-  const workers = await firebase.firestore().collection("workers").get();
-  const att = await firebase.firestore().collection("attendance")
-    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
-  const hol = await firebase.firestore().collection("holidays")
-    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
-    
-  const holidays = hol.docs.map(d=>d.data());
-  let html = "";
+  document.getElementById('salList').innerHTML = "Calculating...";
   
-  workers.docs.forEach(w => {
+  // ১. মাসের মোট দিন বের করা
+  const [year, monthNum] = month.split('-');
+  const daysInMonth = new Date(year, monthNum, 0).getDate();
+  
+  // ২. সেটিংস থেকে OT Rate আনা
+  const setDoc = await firebase.firestore().collection("settings").doc("global").get();
+  const globalOtRate = setDoc.exists ? (setDoc.data().otRate || 0) : 0;
+
+  // ৩. ডেটা ফেচ করা (Workers, Attendance, Ledger, Holidays)
+  const workersSnap = await firebase.firestore().collection("workers").get();
+  const attSnap = await firebase.firestore().collection("attendance")
+    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
+  const ledSnap = await firebase.firestore().collection("ledger")
+    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
+  const holSnap = await firebase.firestore().collection("holidays")
+    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
+
+  const holidays = holSnap.docs.map(d=>d.data());
+  let html = "";
+
+  workersSnap.docs.forEach(w => {
     const wd = w.data();
-    const myAtt = att.docs.map(d=>d.data()).filter(a=>a.workerId === w.id);
-    const present = myAtt.filter(a=>a.status==="present").length;
-    const absent = myAtt.filter(a=>a.status==="absent").length;
-    const holidayPaid = holidays.filter(h=>h.paid).length;
+    const wId = w.id;
     
+    // এই ওয়ার্কারের অ্যাটেনডেন্স ফিল্টার
+    const myAtt = attSnap.docs.map(d=>d.data()).filter(a=>a.workerId === wId);
+    
+    let presentDays = 0, halfDays = 0, quarterDays = 0, absentDays = 0, otMins = 0;
+    
+    myAtt.forEach(a => {
+      if(a.status === "present") presentDays++;
+      else if(a.status === "half") halfDays++;
+      else if(a.status === "quarter") quarterDays++;
+      else if(a.status === "absent") absentDays++;
+      
+      if(a.durationMin && wd.otHr) {
+        const workedHrs = a.durationMin / 60;
+        if(workedHrs > wd.otHr) {
+           otMins += (workedHrs - wd.otHr) * 60; // অতিরিক্ত সময়
+        }
+      }
+    });
+
+    // পেইড হলিডে যোগ করা
+    const paidHolidays = holidays.filter(h => h.paid).length;
+    presentDays += paidHolidays;
+
+    // এই ওয়ার্কারের লেজার ফিল্টার
+    const myLedger = ledSnap.docs.map(d=>d.data()).filter(l=>l.workerId === wId && l.status === "verified");
+    
+    let totalAdvance = 0, totalBonus = 0, totalPaid = 0;
+    myLedger.forEach(l => {
+      if(l.type === "advance") totalAdvance += l.amount;
+      if(l.type === "bonus") totalBonus += l.amount;
+      if(l.type === "payment") totalPaid += l.amount;
+    });
+
+    // 💰 স্যালারি ক্যালকুলেশন
+    let baseRate = wd.rate;
+    let dailyRate = 0;
     let gross = 0;
-    if(wd.salaryType === "daily") gross = (present + holidayPaid) * wd.rate;
-    if(wd.salaryType === "hourly") gross = present * 8 * wd.rate; 
-    if(wd.salaryType === "monthly") gross = wd.rate; 
     
-    html += `<div class="row"><b>${wd.name}</b> — P:${present} A:${absent} H:${holidayPaid} → Net ₹${gross.toFixed(2)}</div>`;
+    if(wd.salaryType === "monthly") {
+      dailyRate = baseRate / daysInMonth;
+      
+      // Gross = (Full Days * dailyRate) + (Half Days * dailyRate/2) + (Quarter * dailyRate/4)
+      gross = (presentDays * dailyRate) + (halfDays * (dailyRate/2)) + (quarterDays * (dailyRate/4));
+      
+    } else if(wd.salaryType === "daily") {
+      dailyRate = baseRate;
+      gross = (presentDays * dailyRate) + (halfDays * (dailyRate/2)) + (quarterDays * (dailyRate/4));
+      
+    } else if(wd.salaryType === "hourly") {
+      // যদি ঘণ্টাপ্রতি রেট হয়
+      const totalHrs = (presentDays * 8) + (halfDays * 4) + (quarterDays * 2);
+      gross = totalHrs * baseRate;
+    }
+
+    // ওভারটাইম বোনাস
+    const otHours = otMins / 60;
+    const otRate = globalOtRate > 0 ? globalOtRate : baseRate; // যদি গ্লোবাল OT রেট না থাকে তবে বেস রেট
+    const otAmount = otHours * otRate;
+
+    // ফাইনাল পে
+    const netPayable = gross + totalBonus + otAmount - totalAdvance - totalPaid;
+
+    // ডিজাইন
+    html += `
+      <div class="row" style="flex-direction: column; align-items: flex-start; padding: 15px; background: #1e293b; border-radius: 8px; margin-bottom: 10px;">
+        <h4 style="margin: 0 0 5px 0; color: #60a5fa;">${wd.name} <span style="font-size:12px; font-weight:normal;">(${wd.salaryType})</span></h4>
+        <p style="margin: 0 0 10px 0; font-size: 12px; color: #94a3b8;">
+          Present: ${presentDays} | Half: ${halfDays} | Qtr: ${quarterDays} | OT: ${otHours.toFixed(1)}h
+        </p>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; width: 100%; font-size: 13px;">
+          <p style="margin:2px 0;">Base Salary:</p> <p style="margin:2px 0; text-align:right;">₹${gross.toFixed(0)}</p>
+          <p style="margin:2px 0;">Overtime:</p> <p style="margin:2px 0; text-align:right; color:#f59e0b;">+₹${otAmount.toFixed(0)}</p>
+          <p style="margin:2px 0;">Bonus:</p> <p style="margin:2px 0; text-align:right; color:#10b981;">+₹${totalBonus}</p>
+          <p style="margin:2px 0;">Advance:</p> <p style="margin:2px 0; text-align:right; color:#ef4444;">-₹${totalAdvance}</p>
+          <p style="margin:2px 0;">Paid:</p> <p style="margin:2px 0; text-align:right; color:#ef4444;">-₹${totalPaid}</p>
+        </div>
+        
+        <hr style="width: 100%; border-color: #334155; margin: 10px 0;">
+        <div style="display: flex; justify-content: space-between; width: 100%; font-weight: bold;">
+          <span>Net Payable:</span>
+          <span style="color: #10b981; font-size: 16px;">₹${netPayable.toFixed(0)}</span>
+        </div>
+      </div>
+    `;
   });
   
   document.getElementById('salList').innerHTML = html || "No data for this month";
