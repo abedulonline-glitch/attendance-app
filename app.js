@@ -540,18 +540,34 @@ async function loadSettings(){
 
 async function generateQR(){
   const siteId = document.getElementById('qrSite').value;
+  if(!siteId) return alert("Please select a site!");
+  
+  const qrBox = document.getElementById('qrBox');
+  qrBox.innerHTML = "Generating QR...";
+  
   const date = new Date().toISOString().slice(0,10);
   const code = siteId + "_" + date + "_" + Math.random().toString(36).slice(2,8);
   
-  await firebase.firestore().collection("qr_codes").add({
-    siteId, date, code, createdAt: Date.now()
-  });
-  
-  const qrBox = document.getElementById('qrBox');
-  qrBox.innerHTML = "";
-  new QRCode(qrBox, { text: code, width: 250, height: 250 });
-  qrBox.innerHTML += `<p style="margin-top:10px; font-weight:bold;">${code}</p>
-    <button onclick="window.print()" style="width:auto; padding:10px; margin-top:10px;">🖨 Print QR</button>`;
+  try {
+    await firebase.firestore().collection("qr_codes").add({
+      siteId: siteId, date: date, code: code, createdAt: Date.now()
+    });
+    
+    // QR কোড ইমেজ হিসেবে তৈরি করা (API ব্যবহার করে, যা ১০০% কাজ করবে)
+    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(code)}`;
+    
+    qrBox.innerHTML = `
+      <div style="background: white; padding: 15px; border-radius: 10px; display: inline-block;">
+        <img src="${qrUrl}" alt="QR Code" style="display: block; margin: auto;">
+        <p style="color: black; font-weight: bold; margin-top: 10px; font-size: 14px;">${code}</p>
+      </div>
+      <br>
+      <button onclick="window.print()" style="width:100%; padding:10px; margin-top:10px; background:#3b82f6; border-radius:5px;">🖨 Print QR</button>
+    `;
+    
+  } catch(e) {
+    qrBox.innerHTML = `<p style="color: red;">Error: ${e.message}</p>`;
+  }
 }
 
 async function loadSalary(){
