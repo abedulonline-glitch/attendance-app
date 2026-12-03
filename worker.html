@@ -75,6 +75,26 @@
     <button id="stopBtn" class="btn-stop" onclick="stopWork()" style="display:none;">⏹ Stop Work</button>
   </div>
 
+<!-- Verification Section (QR & Selfie) -->
+<div class="card" id="verificationSection" style="display: none; margin-bottom: 15px;">
+  <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">🔒 Verification Required</h3>
+  
+  <!-- QR Section -->
+  <div id="qrVerifyBox" style="display: none; margin-bottom: 15px;">
+    <p style="font-size: 13px; color: #94a3b8;">Scan the QR code at the site to start work.</p>
+    <button onclick="scanQR()" style="background: #8b5cf6; padding: 10px; width: 100%;">📷 Scan QR</button>
+    <div id="reader" style="width: 100%; margin-top: 10px; display: none;"></div>
+  </div>
+
+  <!-- Selfie Section -->
+  <div id="selfieVerifyBox" style="display: none;">
+    <p style="font-size: 13px; color: #94a3b8;">Take a selfie to verify your presence.</p>
+    <input type="file" id="selfieInput" accept="image/*" capture="user" style="display: none;" onchange="uploadSelfie(event)">
+    <button onclick="document.getElementById('selfieInput').click()" style="background: #8b5cf6; padding: 10px; width: 100%;">🤳 Take Selfie</button>
+    <div id="selfieStatus" style="font-size: 12px; margin-top: 5px; color: #10b981;"></div>
+  </div>
+</div>
+  
   <!-- Panic Button -->
   <div class="card" style="text-align: center; border: 1px solid #ef4444; padding: 15px; margin-bottom: 15px;">
     <h3 style="color: #ef4444; margin: 0 0 5px 0; font-size: 16px;">🚨 Emergency</h3>
