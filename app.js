@@ -395,18 +395,26 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
     document.getElementById('wImgPreview').dataset.url = '';
   }
 
-  // অ্যাসাইন করা সাইট খোঁজা এবং ড্রপডাউনে সেট করা
+  // অ্যাসাইন করা সাইট খোঁজা
   const assignSnap = await firebase.firestore().collection("assignments")
     .where("workerId", "==", id)
     .orderBy("assignedAt", "desc")
     .limit(1).get();
     
+  // সাইট, রেডিয়াস এবং ড্রপডাউন সেট করা
   if (!assignSnap.empty) {
     const currentSiteId = assignSnap.docs[0].data().siteId;
     document.getElementById('quickAssignSite').value = currentSiteId;
+    
+    // সাইটের রেডিয়াস লোড করা
+    const siteDoc = await firebase.firestore().collection("sites").doc(currentSiteId).get();
+    if(siteDoc.exists) {
+      document.getElementById('quickAssignRadius').value = siteDoc.data().radius || 100;
+    }
   } else {
-    // যদি কোনো সাইটে অ্যাসাইন না থাকে, তবে প্রথম অপশন দেখাবে
+    // যদি কোনো সাইটে অ্যাসাইন না থাকে
     document.getElementById('quickAssignSite').selectedIndex = 0;
+    document.getElementById('quickAssignRadius').value = 100; // ডিফল্ট
   }
 
   document.getElementById('saveWorkerBtn').textContent = "Update Worker";
@@ -565,16 +573,23 @@ async function loadSalary(){
 async function quickAssign() {
   const workerId = editingWorkerId || document.getElementById('assignWorker').value;
   const siteId = document.getElementById('quickAssignSite').value;
+  const radiusInput = document.getElementById('quickAssignRadius').value;
   
   if(!workerId) return alert("আগে ওয়ার্কার সেভ করুন বা এডিট করুন!");
   if(!siteId) return alert("সাইট সিলেক্ট করুন!");
 
   try {
-    // ১. আগের সব অ্যাসাইনমেন্ট খুঁজে বের করা
+    // ১. সাইটের রেডিয়াস আপডেট করা
+    if(radiusInput) {
+      await firebase.firestore().collection("sites").doc(siteId).update({
+        radius: parseInt(radiusInput)
+      });
+    }
+
+    // ২. আগের সব অ্যাসাইনমেন্ট খুঁজে বের করা
     const oldAssignments = await firebase.firestore().collection("assignments")
       .where("workerId", "==", workerId).get();
       
-    // ২. একটি ব্যাচ তৈরি করে সব আগের ডেটা ডিলিট করা
     const batch = firebase.firestore().batch();
     oldAssignments.docs.forEach(doc => {
       batch.delete(doc.ref);
@@ -588,12 +603,10 @@ async function quickAssign() {
       assignedAt: Date.now()
     });
 
-    // ৪. একসাথে সব পরিবর্তন সেভ করা
     await batch.commit();
     
-    alert("সফলভাবে নতুন সাইটে অ্যাসাইন করা হয়েছে! (আগের সাইটগুলো রিমুভ করা হয়েছে)");
+    alert("সফলভাবে অ্যাসাইন করা হয়েছে এবং সাইটের রেডিয়াস আপডেট হয়েছে!");
     
-    // ফর্ম এবং লিস্ট রিফ্রেশ
     loadAssignments();
     loadWorkers(); 
     
