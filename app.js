@@ -257,13 +257,9 @@ async function addWorker(){
   if(!name || !wa || !rate) return alert("Fill all fields!");
   
   const workerData = {
-  name: name, whatsapp: wa, workerType: type || "Labour", 
-  salaryType: salType, rate: rate, imageUrl: imgUrl, updatedAt: Date.now(),
-  fullHr: parseFloat(document.getElementById('wFullHr').value) || 8,
-  halfHr: parseFloat(document.getElementById('wHalfHr').value) || 4,
-  quarterHr: parseFloat(document.getElementById('wQuarterHr').value) || 2,
-  otHr: parseFloat(document.getElementById('wOtHr').value) || 8
-};
+    name: name, whatsapp: wa, workerType: type || "Labour", 
+    salaryType: salType, rate: rate, imageUrl: imgUrl, updatedAt: Date.now()
+  };
 
   if(editingWorkerId) {
     await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
@@ -291,10 +287,6 @@ function resetWorkerForm() {
   document.getElementById('saveWorkerBtn').textContent = "Save Worker";
   document.getElementById('saveWorkerBtn').style.background = "#10b981";
   document.getElementById('cancelWorkerBtn').style.display = "none";
-  document.getElementById('wFullHr').value = '';
-  document.getElementById('wHalfHr').value = '';
-  document.getElementById('wQuarterHr').value = '';
-  document.getElementById('wOtHr').value = '';
 }
 
 async function loadWorkers(){
@@ -308,13 +300,12 @@ async function loadWorkers(){
     if(x.workerType) types.add(x.workerType);
     
     html += `<div class="row">
+  <div>
+    👷 <b>${x.name}</b> (${x.whatsapp}) <br>
+    <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
+  </div>
       <div>
-        👷 <b>${x.name}</b> (${x.whatsapp}) <br>
-        <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
-      </div>
-      <div>
-        <!-- এখানে নতুন প্যারামিটারগুলো যোগ করা হয়েছে -->
-        <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}', ${x.fullHr||8}, ${x.halfHr||4}, ${x.quarterHr||2}, ${x.otHr||8})" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
+        <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
         <button onclick="deleteWorker('${d.id}')" style="background:#ef4444;">🗑</button>
       </div>
     </div>`;
@@ -387,17 +378,13 @@ async function removeAssignment(id) {
   loadAssignments();
 }
 
-function editWorker(id, name, wa, type, salType, rate, imgUrl, fullHr, halfHr, quarterHr, otHr) {
-editingWorkerId = id;
+async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
+  editingWorkerId = id;
   document.getElementById('wName').value = name;
   document.getElementById('wWa').value = wa;
   document.getElementById('wType').value = type;
   document.getElementById('wSalType').value = salType;
   document.getElementById('wRate').value = rate;
-  document.getElementById('wFullHr').value = fullHr || '';
-  document.getElementById('wHalfHr').value = halfHr || '';
-  document.getElementById('wQuarterHr').value = quarterHr || '';
-  document.getElementById('wOtHr').value = otHr || '';
   
   if(imgUrl) {
     document.getElementById('wImgPreview').src = imgUrl;
@@ -842,55 +829,19 @@ function startTimer() {
 
 async function stopWork() {
   if(!currentAttendanceDocId) return;
-
+  if(timerInterval) clearInterval(timerInterval);
+  
   const endTime = Date.now();
   const diffMins = Math.floor((endTime - startTime) / 60000);
-  const diffHrs = diffMins / 60;
-
-  // অ্যাডমিনের সেট করা রুলস (না থাকলে ডিফল্ট)
-  const fullHr = parseFloat(currentWorkerData.fullHr) || 8;
-  const halfHr = parseFloat(currentWorkerData.halfHr) || 4;
-  const quarterHr = parseFloat(currentWorkerData.quarterHr) || 2;
-  const otHr = parseFloat(currentWorkerData.otHr) || 8;
-
-  let statusMsg = "";
-  let finalStatus = "absent"; // ডিফল্ট
-
-  // অটোমেটিক স্ট্যাটাস ক্যালকুলেশন
-  if (diffHrs >= fullHr) {
-    finalStatus = "present";
-    if (diffHrs > otHr) {
-      statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Full Present + Overtime হিসেবে গণ্য হবে।`;
-    } else {
-      statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Full Present হিসেবে গণ্য হবে।`;
-    }
-  } else if (diffHrs >= halfHr) {
-    finalStatus = "half";
-    statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Half Present হিসেবে গণ্য হবে।`;
-  } else if (diffHrs >= quarterHr) {
-    finalStatus = "quarter";
-    statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Quarter Present হিসেবে গণ্য হবে।`;
-  } else {
-    finalStatus = "absent";
-    statusMsg = `আপনি মাত্র ${diffMins} মিনিট কাজ করেছেন। এটি Absent হিসেবে রেকর্ড হবে।`;
-  }
-
-  // ইউজারকে কনফার্মেশন মেসেজ দেখানো
-  const confirmStop = confirm(`${statusMsg}\n\nআপনি কি কাজ বন্ধ করতে চান?`);
-  if(!confirmStop) return; // যদি ক্যানসেল করে, তবে কাজ চলবে
-
-  // স্টপ এবং ডেটাবেস আপডেট
-  if(timerInterval) clearInterval(timerInterval);
   
   await firebase.firestore().collection("attendance").doc(currentAttendanceDocId).update({
     endTime: endTime,
-    durationMin: diffMins,
-    status: finalStatus // নতুন স্ট্যাটাস (present/half/quarter/absent)
+    durationMin: diffMins
   });
   
   document.getElementById("stopBtn").style.display = "none";
-  document.getElementById("statusText").textContent = "Work Completed for Today (" + finalStatus.toUpperCase() + ")";
-  alert("আপনার কাজের সময় সেভ করা হয়েছে!");
+  document.getElementById("statusText").textContent = "Work Completed for Today";
+  alert("Work stopped! Total Duration: " + diffMins + " minutes");
 }
 
 // ============ SHARE APP (Admin) ============
