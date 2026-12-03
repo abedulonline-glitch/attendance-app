@@ -661,15 +661,24 @@ function startWatchingLocation() {
 }
 
 function goToSite() {
-  if(!workerMarker || !currentSite) return alert("Location not ready yet.");
-  // ম্যাপকে এমনভাবে জুম করা যাতে ওয়ার্কার এবং সাইট দুটোই দেখা যায়
-  const bounds = L.latLngBounds([
-    [workerMarker.getLatLng().lat, workerMarker.getLatLng().lng],
-    [currentSite.lat, currentSite.lng]
-  ]);
-  workerMap.fitBounds(bounds, { padding: [50, 50] });
+  if(!currentSite || !currentSite.lat || !currentSite.lng) {
+    return alert("Site location not found!");
+  }
+  
+  let url = "";
+  if(workerMarker) {
+    // ওয়ার্কারের বর্তমান লোকেশন থেকে সাইটের দিকের রাস্তা দেখাবে
+    const wLat = workerMarker.getLatLng().lat;
+    const wLng = workerMarker.getLatLng().lng;
+    url = `https://www.google.com/maps/dir/?api=1&origin=${wLat},${wLng}&destination=${currentSite.lat},${currentSite.lng}&travelmode=driving`;
+  } else {
+    // যদি জিপিএস এখনো লোকেশন না পায়, তবে শুধু সাইটের লোকেশন দেখাবে
+    url = `https://www.google.com/maps/search/?api=1&query=${currentSite.lat},${currentSite.lng}`;
+  }
+  
+  // নতুন ট্যাবে গুগল ম্যাপ ওপেন হবে
+  window.open(url, '_blank');
 }
-
 
 function distanceInMeters(lat1, lon1, lat2, lon2) {
   const R = 6371e3; // Earth radius in meters
