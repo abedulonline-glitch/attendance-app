@@ -256,9 +256,21 @@ async function addWorker(){
   
   if(!name || !wa || !rate) return alert("Fill all fields!");
   
+  // নতুন ফিল্ডসহ workerData তৈরি
   const workerData = {
-    name: name, whatsapp: wa, workerType: type || "Labour", 
-    salaryType: salType, rate: rate, imageUrl: imgUrl, updatedAt: Date.now()
+    name: name, 
+    whatsapp: wa, 
+    workerType: type || "Labour", 
+    salaryType: salType, 
+    rate: rate, 
+    imageUrl: imgUrl, 
+    updatedAt: Date.now(),
+    // নতুন যোগ করা ফিল্ডগুলো
+    fullHr: parseFloat(document.getElementById('wFullHr').value) || 8,
+    halfHr: parseFloat(document.getElementById('wHalfHr').value) || 4,
+    quarterHr: parseFloat(document.getElementById('wQuarterHr').value) || 2,
+    otHr: parseFloat(document.getElementById('wOtHr').value) || 8,
+    shiftTime: document.getElementById('wShiftTime').value || "09:00"
   };
 
   if(editingWorkerId) {
@@ -287,6 +299,7 @@ function resetWorkerForm() {
   document.getElementById('saveWorkerBtn').textContent = "Save Worker";
   document.getElementById('saveWorkerBtn').style.background = "#10b981";
   document.getElementById('cancelWorkerBtn').style.display = "none";
+  document.getElementById('wShiftTime').value = '';
 }
 
 async function loadWorkers(){
@@ -300,12 +313,13 @@ async function loadWorkers(){
     if(x.workerType) types.add(x.workerType);
     
     html += `<div class="row">
-  <div>
-    👷 <b>${x.name}</b> (${x.whatsapp}) <br>
-    <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
-  </div>
       <div>
-        <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
+        👷 <b>${x.name}</b> (${x.whatsapp}) <br>
+        <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
+      </div>
+      <div>
+        <!-- এখানে editWorker-এ সব প্যারামিটার পাস করা হলো -->
+        <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}', ${x.fullHr||8}, ${x.halfHr||4}, ${x.quarterHr||2}, ${x.otHr||8}, '${x.shiftTime||"09:00"}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
         <button onclick="deleteWorker('${d.id}')" style="background:#ef4444;">🗑</button>
       </div>
     </div>`;
@@ -385,6 +399,8 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   document.getElementById('wType').value = type;
   document.getElementById('wSalType').value = salType;
   document.getElementById('wRate').value = rate;
+  document.getElementById('wOtHr').value = otHr || '';
+  document.getElementById('wShiftTime').value = shiftTime || "09:00";
   
   if(imgUrl) {
     document.getElementById('wImgPreview').src = imgUrl;
