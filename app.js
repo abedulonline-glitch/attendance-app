@@ -2,6 +2,7 @@
 let map, marker, cropper, currentCropType = null;
 let editingSiteId = null; 
 let editingWorkerId = null; // ওয়ার্কার এডিটের জন্য
+let currentLang = localStorage.getItem('appLang') || 'bn'; // ডিফল্ট বাংলা
 const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
 // ============ INITIALIZATION ============
@@ -1303,3 +1304,26 @@ async function acceptPayment(ledgerId) {
     alert("❌ ভুল পিন! (Incorrect PIN)");
   }
 }
+
+
+// ============ LANGUAGE SWITCHER ============
+function changeLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('appLang', lang);
+  applyLanguage();
+}
+
+function applyLanguage() {
+  const elements = document.querySelectorAll('[data-i18n]');
+  elements.forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if(translations[currentLang] && translations[currentLang][key]) {
+      el.textContent = translations[currentLang][key];
+    }
+  });
+}
+
+// পেজ লোড হওয়ার সময় ভাষা সেট করা
+document.addEventListener("DOMContentLoaded", () => {
+  applyLanguage();
+});
