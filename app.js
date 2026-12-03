@@ -618,8 +618,9 @@ async function initWorker() {
   // ওয়ার্কারের নিজের লোকেশন ট্র্যাক করা
   startWatchingLocation();
   
-  // আজকের অ্যাটেনডেন্স চেক করা
-  checkTodayAttendance(workerId);
+  // আজকের অ্যাটেনডেন্স চেক করা 
+checkTodayAttendance(workerId);
+loadWorkerProfile(workerId);
 }
 
 function startWatchingLocation() {
