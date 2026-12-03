@@ -4,30 +4,105 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Attendance Login</title>
-<link rel="stylesheet" href="style.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { background: #f1f5f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  
+  .login-card { background: white; width: 90%; max-width: 400px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); text-align: center; }
+  
+  .login-card h1 { color: #2563eb; font-size: 22px; margin-bottom: 25px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  
+  .input-group { margin-bottom: 15px; text-align: left; }
+  .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; background: #f8fafc; }
+  .input-group input:focus, .input-group select:focus { border-color: #2563eb; background: white; }
+  
+  button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+  .btn-primary { background: #2563eb; color: white; margin-top: 10px; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: #10b981; color: white; margin-top: 10px; }
+  .btn-success:hover { background: #059669; }
+  
+  .links { margin-top: 15px; font-size: 13px; }
+  .links a { color: #2563eb; text-decoration: none; font-weight: bold; }
+  
+  .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #94a3b8; font-size: 12px; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px dashed #cbd5e1; }
+  .divider::before { margin-right: 10px; }
+  .divider::after { margin-left: 10px; }
+  
+  .admin-toggle { color: #64748b; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .admin-toggle:hover { color: #2563eb; }
+  
+  #adminSection { display: none; margin-top: 15px; border-top: 1px solid #e2e8f0; padding-top: 15px; }
+  #msg { color: #ef4444; margin-top: 15px; font-size: 13px; font-weight: bold; }
+</style>
 </head>
-<body class="login-bg">
+<body>
+
 <div class="login-card">
   <h1>👷 Attendance App</h1>
-  <div id="loginBox">
-    <input type="text" id="whatsapp" placeholder="WhatsApp Number (10 digit)">
-    <input type="password" id="pin" placeholder="PIN (default 1234)">
-    <button onclick="workerLogin()">Worker Login</button>
-    <hr>
-    <input type="email" id="adminEmail" placeholder="Admin Email">
-    <input type="password" id="adminPass" placeholder="Admin Password">
-    <button onclick="adminLogin()" class="alt">Admin Login</button>
+  
+  <!-- Worker Login Section (Default) -->
+  <div id="workerSection">
+    <div class="input-group">
+      <select id="wTypeSelect">
+        <option value="worker">👷 Worker Login</option>
+        <!-- ভবিষ্যতে চাইলে এখানে ম্যানেজার বা সাইট অ্যাড করতে পারেন -->
+      </select>
+    </div>
+    <div class="input-group">
+      <input type="text" id="whatsapp" placeholder="১০ ডিজিটের মোবাইল নাম্বার">
+    </div>
+    <div class="input-group">
+      <input type="password" id="pin" placeholder="PIN (default 1234)">
+    </div>
+    
+    <button class="btn-primary" onclick="workerLogin()">লগইন করুন</button>
+    
+    <div class="links">
+      একাউন্ট নেই? <a href="#" onclick="alert('Admin এর সাথে যোগাযোগ করুন')">রেজিস্ট্রেশন করুন</a>
+    </div>
   </div>
-  <p id="msg" style="color: #ef4444; margin-top: 10px; font-size: 14px;"></p>
+  
+  <!-- Admin Login Toggle -->
+  <div class="divider" style="margin-top: 25px;">অথবা</div>
+  <div class="admin-toggle" onclick="toggleAdmin()">
+    <span>🔑 Admin Login</span>
+  </div>
+  
+  <!-- Admin Login Section (Hidden by default) -->
+  <div id="adminSection">
+    <div class="input-group">
+      <input type="email" id="adminEmail" placeholder="অ্যাডমিন ইমেইল দিন">
+    </div>
+    <div class="input-group">
+      <input type="password" id="adminPass" placeholder="পাসওয়ার্ড দিন">
+    </div>
+    <button class="btn-success" onclick="adminLogin()">অ্যাডমিন লগইন</button>
+    <div class="links" style="margin-top: 10px;">
+      <a href="#" onclick="alert('Firebase Console থেকে পাসওয়ার্ড রিসেট করুন')">Forgot Password?</a>
+    </div>
+  </div>
+
+  <p id="msg"></p>
 </div>
 
-<!-- Firebase SDK -->
+<!-- Firebase Scripts -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 
 <script>
+function toggleAdmin() {
+  const adminSec = document.getElementById('adminSection');
+  if (adminSec.style.display === 'block') {
+    adminSec.style.display = 'none';
+  } else {
+    adminSec.style.display = 'block';
+  }
+}
+
 async function adminLogin(){
   const msg = document.getElementById("msg");
   const email = document.getElementById("adminEmail").value;
@@ -35,7 +110,6 @@ async function adminLogin(){
   msg.textContent = "Logging in...";
   
   try{
-    // সরাসরি firebase.auth() ব্যবহার করা হলো
     await firebase.auth().signInWithEmailAndPassword(email, pass);
     window.location.href = "admin.html";
   }catch(e){
@@ -55,10 +129,8 @@ async function workerLogin(){
   msg.textContent = "Checking...";
   
   try {
-    // ১. প্রথমে ইউজারকে লগইন করানো হলো (নিরাপত্তার জন্য)
     await firebase.auth().signInAnonymously();
     
-    // ২. লগইন সফল হওয়ার পর ডেটাবেসে খোঁজা হলো
     const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
     if(snap.empty) {
       return msg.textContent = "Worker পাওয়া যায়নি";
@@ -77,6 +149,6 @@ async function workerLogin(){
   }
 }
 </script>
-<!-- app.js এখানে রাখা হলো না, কারণ app.js লগইন পেজে দরকার নেই এবং এটা কনফ্লিক্ট তৈরি করছিল -->
+
 </body>
 </html>
