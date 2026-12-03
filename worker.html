@@ -6,73 +6,123 @@
 <title>Worker Dashboard</title>
 <link rel="stylesheet" href="style.css">
 <style>
+  /* Worker Dashboard Custom Styles */
+  .profile-header { display: flex; align-items: center; gap: 10px; }
+  .profile-header img { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; }
+  .profile-info h2 { margin: 0; font-size: 16px; }
+  .profile-info p { margin: 0; font-size: 12px; color: #94a3b8; }
+  
+  .site-header-box { background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+  .site-header-box h3 { margin: 0 0 5px 0; color: #60a5fa; font-size: 16px; }
+  .site-header-box p { margin: 0 0 10px 0; font-size: 13px; color: #94a3b8; }
+  
   #workerMap { height: 250px; width: 100%; border-radius: 8px; margin-bottom: 10px; z-index: 1; }
-  .status-box { background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 15px; text-align: center; }
-  .btn-start { background: #10b981; font-size: 18px; padding: 15px; }
-  .btn-stop { background: #ef4444; font-size: 18px; padding: 15px; }
+  
+  .btn-goto { background: #f59e0b; color: white; padding: 10px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  
+  .timer-box { text-align: center; margin: 15px 0; }
+  .timer-box h1 { font-size: 36px; font-family: monospace; margin: 0; color: #3b82f6; }
+  .timer-box p { margin: 5px 0 0 0; color: #94a3b8; font-size: 13px; }
+  
+  .btn-start { background: #10b981; font-size: 18px; padding: 15px; width: 100%; border-radius: 50px; font-weight: bold; }
+  .btn-stop { background: #ef4444; font-size: 18px; padding: 15px; width: 100%; border-radius: 50px; font-weight: bold; }
+  
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+  .stat-box { background: #0f172a; padding: 10px; border-radius: 8px; text-align: center; }
+  .stat-box p { margin: 0; font-size: 12px; color: #94a3b8; }
+  .stat-box h4 { margin: 5px 0 0 0; font-size: 16px; }
+
+  /* Calendar Styles */
+  .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+  .cal-day { text-align: center; padding: 8px 0; border-radius: 5px; font-size: 12px; background: #334155; }
+  .cal-present { background: #10b981; color: white; }
+  .cal-absent { background: #ef4444; color: white; }
+  .cal-holiday { background: #3b82f6; color: white; }
 </style>
 </head>
 <body>
-<header>
-  <h2 id="welcome">👋 Loading...</h2>
-  <button onclick="firebase.auth().signOut().then(()=>{localStorage.clear();location.href='index.html'})">Logout</button>
+<!-- Top Header with Profile & Logout -->
+<header style="display: flex; justify-content: space-between; align-items: center; padding: 10px 15px;">
+  <div class="profile-header">
+    <img id="topProfileImg" src="https://via.placeholder.com/45" alt="Profile">
+    <div class="profile-info">
+      <h2 id="topWorkerName">Loading...</h2>
+      <p id="topWorkerType">Worker</p>
+    </div>
+  </div>
+  <button onclick="firebase.auth().signOut().then(()=>{localStorage.clear();location.href='index.html'})" style="width: auto; padding: 8px 15px; background: #ef4444; border-radius: 20px;">Logout</button>
 </header>
 
-<div class="card">
-  <h3>📍 Your Assigned Site</h3>
-  <p id="siteInfo" style="font-size: 14px; color: #94a3b8;">Loading site details...</p>
-  <p id="distance" style="font-size: 16px; font-weight: bold; margin-bottom: 10px;">Distance: --</p>
+<main style="padding: 0 15px 20px 15px;">
   
-  <div id="workerMap"></div>
-  
-  <div class="status-box">
-    <h3 id="timerDisplay" style="font-size: 24px; font-family: monospace; margin: 0;">00:00:00</h3>
-    <p id="statusText" style="font-size: 12px; margin-top: 5px;">Not Started</p>
+  <!-- Assigned Site Section -->
+  <div class="site-header-box">
+    <h3>📍 Your Assigned Site</h3>
+    <p id="siteDetails">Loading address...</p>
+    <p id="distanceText" style="font-weight: bold; color: #f59e0b;">Distance: Calculating...</p>
+    
+    <div id="workerMap"></div>
+    <button class="btn-goto" onclick="goToSite()">🗺️ Go to Site</button>
   </div>
-  
-  <button id="startBtn" class="btn-start" onclick="startWork()" disabled>▶ Start Work</button>
-  <button id="stopBtn" class="btn-stop" onclick="stopWork()" disabled style="display:none;">⏹ Stop Work</button>
-</div>
 
-<!-- Worker Profile & Salary Summary -->
-<div class="card" style="margin-top: 15px;">
-  <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
-    <img id="workerProfileImg" src="" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; display: none;">
-    <div>
-      <h3 id="workerTypeDisplay" style="margin: 0; color: #60a5fa;">Worker</h3>
-      <p id="workerRateDisplay" style="margin: 0; font-size: 14px; color: #94a3b8;">₹0 / month</p>
+  <!-- Work Timer Section -->
+  <div class="card" style="text-align: center; margin-bottom: 15px;">
+    <div class="timer-box">
+      <h1 id="timerDisplay">00:00:00</h1>
+      <p id="statusText">Not Started</p>
     </div>
+    <button id="startBtn" class="btn-start" onclick="startWork()" disabled style="opacity: 0.5;">▶ Start Work</button>
+    <button id="stopBtn" class="btn-stop" onclick="stopWork()" style="display:none;">⏹ Stop Work</button>
   </div>
-  
-  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-    <div style="background: #0f172a; padding: 10px; border-radius: 8px; text-align: center;">
-      <p style="margin: 0; font-size: 12px; color: #94a3b8;">Closing Balance</p>
-      <h4 id="closingBalance" style="margin: 5px 0 0 0; color: #10b981;">₹0</h4>
-    </div>
-    <div style="background: #0f172a; padding: 10px; border-radius: 8px; text-align: center;">
-      <p style="margin: 0; font-size: 12px; color: #94a3b8;">Advance Taken</p>
-      <h4 id="advanceTaken" style="margin: 5px 0 0 0; color: #ef4444;">₹0</h4>
-    </div>
-  </div>
-</div>
 
-<!-- Emergency / Panic Button -->
-<div class="card" style="text-align: center; border: 1px solid #ef4444;">
-  <h3 style="color: #ef4444; margin-top: 0;">🚨 Emergency</h3>
-  <p style="font-size: 12px; color: #94a3b8; margin-bottom: 10px;">Press in case of accident or emergency.</p>
-  <button onclick="triggerPanic()" style="background: #ef4444; font-size: 18px; padding: 15px; width: 100%; border-radius: 50px; font-weight: bold;">PANIC BUTTON</button>
-</div>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <!-- Panic Button -->
+  <div class="card" style="text-align: center; border: 1px solid #ef4444; padding: 15px; margin-bottom: 15px;">
+    <h3 style="color: #ef4444; margin: 0 0 5px 0; font-size: 16px;">🚨 Emergency</h3>
+    <p style="font-size: 12px; color: #94a3b8; margin-bottom: 10px;">Press in case of accident or emergency.</p>
+    <button onclick="triggerPanic()" style="background: #ef4444; font-size: 16px; padding: 12px; width: 100%; border-radius: 50px; font-weight: bold;">PANIC BUTTON</button>
+  </div>
+
+  <!-- Salary Summary -->
+  <div class="card" style="margin-bottom: 15px;">
+    <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">💰 Salary Summary</h3>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <p>Closing Balance</p>
+        <h4 id="closingBalance" style="color: #10b981;">₹0</h4>
+      </div>
+      <div class="stat-box">
+        <p>Advance Taken</p>
+        <h4 id="advanceTaken" style="color: #ef4444;">₹0</h4>
+      </div>
+      <div class="stat-box">
+        <p>Total Present</p>
+        <h4 id="totalPresent" style="color: #3b82f6;">0 Days</h4>
+      </div>
+      <div class="stat-box">
+        <p>Rate</p>
+        <h4 id="workerRate" style="color: #f59e0b;">₹0</h4>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calendar Section -->
+  <div class="card" style="margin-bottom: 15px;">
+    <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">📅 This Month's Attendance</h3>
+    <div class="calendar-grid" id="calendarGrid">
+      <!-- Calendar days will be injected here -->
+    </div>
+  </div>
+
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<!-- Leaflet for Map -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
 <script src="firebase-config.js"></script>
 <script src="app.js"></script>
 <script>
-  // পেজ লোড হলে ওয়ার্কার ড্যাশবোর্ড চেক করবে
   firebase.auth().onAuthStateChanged(u => {
     if(!u) location.href="index.html";
     else initWorker();
