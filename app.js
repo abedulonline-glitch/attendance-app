@@ -548,6 +548,7 @@ async function loadSalary(){
 }
 
 // Quick Assign ফাংশন
+
 async function quickAssign() {
   const workerId = editingWorkerId || document.getElementById('assignWorker').value;
   const siteId = document.getElementById('quickAssignSite').value;
@@ -555,19 +556,29 @@ async function quickAssign() {
   if(!workerId) return alert("আগে ওয়ার্কার সেভ করুন বা এডিট করুন!");
   if(!siteId) return alert("সাইট সিলেক্ট করুন!");
 
-  // চেক করা হচ্ছে আগে থেকেই অ্যাসাইন করা আছে কি না
-  const exist = await firebase.firestore().collection("assignments")
-    .where("workerId", "==", workerId).where("siteId", "==", siteId).get();
+  // ১. আগের সব অ্যাসাইনমেন্ট মুছে ফেলা (যাতে কনফ্লিক্ট না হয়)
+  const oldAssignments = await firebase.firestore().collection("assignments")
+    .where("workerId", "==", workerId).get();
     
-  if(!exist.empty) return alert("এই ওয়ার্কার ইতিমধ্যে এই সাইটে অ্যাসাইন করা আছে!");
-
-  await firebase.firestore().collection("assignments").add({
-    workerId, siteId, assignedAt: Date.now()
+  const batch = firebase.firestore().batch();
+  oldAssignments.docs.forEach(doc => {
+    batch.delete(doc.ref);
   });
-  alert("সফলভাবে সাইটে অ্যাসাইন করা হয়েছে!");
-  loadAssignments();
-}
+  await batch.commit();
 
+  // ২. নতুন সাইট অ্যাসাইন করা
+  await firebase.firestore().collection("assignments").add({
+    workerId: workerId, 
+    siteId: siteId, 
+    assignedAt: Date.now()
+  });
+  
+  alert("সফলভাবে নতুন সাইটে অ্যাসাইন করা হয়েছে! (আগের সাইটগুলো রিমুভ করা হয়েছে)");
+  
+  // ফর্ম এবং লিস্ট রিফ্রেশ
+  loadAssignments();
+  loadWorkers(); // ওয়ার্কার লিস্টের পিন আপডেটের জন্য
+}
 // ============ WORKER DASHBOARD LOGIC ============
 
 let workerMap, workerMarker, siteMarker;
@@ -599,8 +610,12 @@ async function initWorker() {
   document.getElementById("workerRate").textContent = `₹${currentWorkerData.rate}/${currentWorkerData.salaryType.charAt(0).toUpperCase()}`;
 
   // অ্যাসাইন করা সাইট খোঁজা
-  const assignSnap = await firebase.firestore().collection("assignments").where("workerId", "==", workerId).get();
-  
+  // সর্বশেষ অ্যাসাইনমেন্টটি খোঁজা
+const assignSnap = await firebase.firestore().collection("assignments")
+  .where("workerId", "==", workerId)
+  .orderBy("assignedAt", "desc")
+  .limit(1).get();  
+ 
   if(assignSnap.empty) {
     document.getElementById("siteDetails").textContent = "❌ You are not assigned to any site yet.";
     return;
