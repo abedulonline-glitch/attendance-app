@@ -378,7 +378,7 @@ async function removeAssignment(id) {
   loadAssignments();
 }
 
-function editWorker(id, name, wa, type, salType, rate, imgUrl, pin) {
+async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   editingWorkerId = id;
   document.getElementById('wName').value = name;
   document.getElementById('wWa').value = wa;
@@ -395,12 +395,24 @@ function editWorker(id, name, wa, type, salType, rate, imgUrl, pin) {
     document.getElementById('wImgPreview').dataset.url = '';
   }
 
+  // অ্যাসাইন করা সাইট খোঁজা এবং ড্রপডাউনে সেট করা
+  const assignSnap = await firebase.firestore().collection("assignments")
+    .where("workerId", "==", id)
+    .orderBy("assignedAt", "desc")
+    .limit(1).get();
+    
+  if (!assignSnap.empty) {
+    const currentSiteId = assignSnap.docs[0].data().siteId;
+    document.getElementById('quickAssignSite').value = currentSiteId;
+  } else {
+    // যদি কোনো সাইটে অ্যাসাইন না থাকে, তবে প্রথম অপশন দেখাবে
+    document.getElementById('quickAssignSite').selectedIndex = 0;
+  }
+
   document.getElementById('saveWorkerBtn').textContent = "Update Worker";
   document.getElementById('saveWorkerBtn').style.background = "#3b82f6";
   document.getElementById('cancelWorkerBtn').style.display = "block";
-  document.getElementById('quickAssignSite').selectedIndex = 0;
- // অ্যাসাইন ড্রপডাউন ডিফল্ট (প্রথম অপশন) এ রিসেট করা
-  document.getElementById('quickAssignSite').selectedIndex = 0;
+  
   document.getElementById('tab-workers').scrollIntoView({ behavior: 'smooth' });
 }
 
