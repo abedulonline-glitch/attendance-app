@@ -394,10 +394,10 @@ editingWorkerId = id;
   document.getElementById('wType').value = type;
   document.getElementById('wSalType').value = salType;
   document.getElementById('wRate').value = rate;
-  document.getElementById('wFullHr').value = fullHr;
-  document.getElementById('wHalfHr').value = halfHr;
-  document.getElementById('wQuarterHr').value = quarterHr;
-  document.getElementById('wOtHr').value = otHr;
+  document.getElementById('wFullHr').value = fullHr || '';
+  document.getElementById('wHalfHr').value = halfHr || '';
+  document.getElementById('wQuarterHr').value = quarterHr || '';
+  document.getElementById('wOtHr').value = otHr || '';
   
   if(imgUrl) {
     document.getElementById('wImgPreview').src = imgUrl;
