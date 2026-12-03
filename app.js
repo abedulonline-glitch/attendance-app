@@ -569,62 +569,72 @@ async function quickAssign() {
 }
 
 // ============ WORKER DASHBOARD LOGIC ============
+
 let workerMap, workerMarker, siteMarker;
 let currentSite = null;
 let watchId = null;
 let timerInterval = null;
 let startTime = null;
 let currentAttendanceDocId = null;
+let currentWorkerData = null; // প্রোফাইল ডেটা রাখার জন্য
 
 async function initWorker() {
   const workerId = localStorage.getItem("workerId");
   if(!workerId) return location.href="index.html";
 
-  // ওয়ার্কারের নাম ও তথ্য লোড
+  // ওয়ার্কারের ডেটা লোড
   const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
   if(!wDoc.exists) return location.href="index.html";
-  document.getElementById("welcome").textContent = "👋 " + wDoc.data().name;
+  
+  currentWorkerData = wDoc.data();
+  
+  // হেডার আপডেট
+  document.getElementById("topWorkerName").textContent = currentWorkerData.name;
+  document.getElementById("topWorkerType").textContent = currentWorkerData.workerType || "Worker";
+  if(currentWorkerData.imageUrl) {
+    document.getElementById("topProfileImg").src = currentWorkerData.imageUrl;
+  }
 
-  // এই ওয়ার্কারের অ্যাসাইন করা সাইট খোঁজা
+  // স্যালারি সামারি আপডেট
+  document.getElementById("workerRate").textContent = `₹${currentWorkerData.rate}/${currentWorkerData.salaryType.charAt(0).toUpperCase()}`;
+
+  // অ্যাসাইন করা সাইট খোঁজা
   const assignSnap = await firebase.firestore().collection("assignments").where("workerId", "==", workerId).get();
   
   if(assignSnap.empty) {
-    document.getElementById("siteInfo").textContent = "❌ You are not assigned to any site yet. Contact Admin.";
+    document.getElementById("siteDetails").textContent = "❌ You are not assigned to any site yet.";
     return;
   }
 
   const siteId = assignSnap.docs[0].data().siteId;
   const siteDoc = await firebase.firestore().collection("sites").doc(siteId).get();
   
-  if(!siteDoc.exists) {
-    document.getElementById("siteInfo").textContent = "❌ Site details not found!";
-    return;
-  }
-
+  if(!siteDoc.exists) return;
+  
   currentSite = siteDoc.data();
   currentSite.id = siteId;
   
-  document.getElementById("siteInfo").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address}`;
+  document.getElementById("siteDetails").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address}`;
   
   // ম্যাপ ইনিশিয়ালাইজ
   workerMap = L.map('workerMap').setView([currentSite.lat, currentSite.lng], 17);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(workerMap);
   
-  // সাইটের লোকেশন
+  // সাইটের রেডিয়াস (লাল বৃত্ত)
   siteMarker = L.circle([currentSite.lat, currentSite.lng], {
     color: 'red', fillColor: '#f03', fillOpacity: 0.2, radius: currentSite.radius
   }).addTo(workerMap);
 
-  // ওয়ার্কারের নিজের লোকেশন ট্র্যাক করা
+  // নিজের লোকেশন ট্র্যাক করা
   startWatchingLocation();
   
-  // আজকের অ্যাটেনডেন্স চেক করা 
-checkTodayAttendance(workerId);
-loadWorkerProfile(workerId);
+  // অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
+  checkTodayAttendance(workerId);
+  loadCalendarAndSalary(workerId);
 }
 
 function startWatchingLocation() {
-  if(!navigator.geolocation) return alert("GPS not supported");
+  if(!navigator.geolocation) return;
   
   watchId = navigator.geolocation.watchPosition(pos => {
     const lat = pos.coords.latitude;
@@ -636,11 +646,9 @@ function startWatchingLocation() {
       workerMarker.setLatLng([lat, lng]);
     }
     
-    // দূরত্ব হিসাব
     const dist = distanceInMeters(lat, lng, currentSite.lat, currentSite.lng);
-    document.getElementById("distance").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
+    document.getElementById("distanceText").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
     
-    // বাটন এনাবল/ডিজেবল
     const startBtn = document.getElementById("startBtn");
     if(dist <= currentSite.radius && startBtn.textContent.includes("Start")) {
       startBtn.disabled = false;
@@ -649,9 +657,19 @@ function startWatchingLocation() {
       startBtn.disabled = true;
       startBtn.style.opacity = "0.5";
     }
-    
   }, err => console.log(err), { enableHighAccuracy: true });
 }
+
+function goToSite() {
+  if(!workerMarker || !currentSite) return alert("Location not ready yet.");
+  // ম্যাপকে এমনভাবে জুম করা যাতে ওয়ার্কার এবং সাইট দুটোই দেখা যায়
+  const bounds = L.latLngBounds([
+    [workerMarker.getLatLng().lat, workerMarker.getLatLng().lng],
+    [currentSite.lat, currentSite.lng]
+  ]);
+  workerMap.fitBounds(bounds, { padding: [50, 50] });
+}
+
 
 function distanceInMeters(lat1, lon1, lat2, lon2) {
   const R = 6371e3; // Earth radius in meters
@@ -805,4 +823,48 @@ async function triggerPanic() {
   } catch(e) {
     alert("Failed to send alert: " + e.message);
   }
+}
+
+async function loadCalendarAndSalary(workerId) {
+  const today = new Date();
+  const monthStr = today.toISOString().slice(0, 7); // e.g., "2023-12"
+  
+  // ১. ক্যালেন্ডারের জন্য ডেটা আনা
+  const attSnap = await firebase.firestore().collection("attendance")
+    .where("workerId", "==", workerId)
+    .where("date", ">=", monthStr + "-01")
+    .where("date", "<=", monthStr + "-31").get();
+
+  let presentCount = 0;
+  let attendanceMap = {};
+  
+  attSnap.docs.forEach(doc => {
+    const data = doc.data();
+    attendanceMap[data.date] = data.status;
+    if(data.status === "present") presentCount++;
+  });
+
+  document.getElementById("totalPresent").textContent = `${presentCount} Days`;
+  
+  // ক্যালেন্ডার গ্রিড তৈরি
+  let calHtml = "";
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  
+  for(let i = 1; i <= daysInMonth; i++) {
+    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
+    let statusClass = "";
+    if(attendanceMap[dayStr] === "present") statusClass = "cal-present";
+    else if(attendanceMap[dayStr] === "absent") statusClass = "cal-absent";
+    else if(attendanceMap[dayStr] === "holiday") statusClass = "cal-holiday";
+    
+    calHtml += `<div class="cal-day ${statusClass}">${i}</div>`;
+  }
+  document.getElementById("calendarGrid").innerHTML = calHtml;
+
+  // ২. স্যালারি সামারি
+  document.getElementById("closingBalance").textContent = "₹0"; // ভবিষ্যতে লেজার থেকে আসবে
+  document.getElementById("advanceTaken").textContent = "₹0"; // ভবিষ্যতে লেজার থেকে আসবে
+  
+  // (ঐচ্ছিক) আপনি চাইলে এখানে বেসিক স্যালারি ক্যালকুলেশন করে দেখাতে পারেন
+  // যেমন: presentCount * currentWorkerData.rate
 }
