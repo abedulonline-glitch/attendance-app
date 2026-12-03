@@ -743,3 +743,65 @@ async function stopWork() {
   document.getElementById("statusText").textContent = "Work Completed for Today";
   alert("Work stopped! Total Duration: " + diffMins + " minutes");
 }
+
+// ============ SHARE APP (Admin) ============
+function shareApp() {
+  const url = window.location.origin + window.location.pathname;
+  if (navigator.share) {
+    navigator.share({
+      title: 'Attendance App',
+      text: 'আমাদের অ্যাটেনডেন্স অ্যাপটি ব্যবহার করুন:',
+      url: url,
+    }).catch((error) => console.log('Error sharing', error));
+  } else {
+    // Fallback: কপি টু ক্লিপবোর্ড
+    navigator.clipboard.writeText(url).then(() => {
+      alert("লিংক কপি করা হয়েছে! আপনি এখন এটি শেয়ার করতে পারেন।");
+    });
+  }
+}
+
+// ============ WORKER PANEL ADDITIONS ============
+async function loadWorkerProfile(workerId) {
+  const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+  if(wDoc.exists) {
+    const wd = wDoc.data();
+    
+    if(wd.imageUrl) {
+      const img = document.getElementById("workerProfileImg");
+      img.src = wd.imageUrl;
+      img.style.display = "block";
+    }
+    
+    document.getElementById("workerTypeDisplay").textContent = wd.workerType || "Worker";
+    document.getElementById("workerRateDisplay").textContent = `₹${wd.rate} / ${wd.salaryType}`;
+    
+    // ভবিষ্যতে লেজার থেকে ডেটা আসবে, আপাতত ডামি বা ০ দেখাচ্ছে
+    document.getElementById("closingBalance").textContent = "₹0"; 
+    document.getElementById("advanceTaken").textContent = "₹0";
+  }
+}
+
+// Panic বাটনের লজিক
+async function triggerPanic() {
+  if(!confirm("আপনি কি নিশ্চিত যে আপনি ইমারজেন্সি অ্যালার্ট পাঠাতে চান?")) return;
+  
+  const workerId = localStorage.getItem("workerId");
+  
+  try {
+    // এখানে আমরা একটি ইমারজেন্সি কালেকশনে ডেটা পাঠাচ্ছি
+    await firebase.firestore().collection("emergencies").add({
+      workerId: workerId,
+      time: Date.now(),
+      status: "pending"
+    });
+    
+    alert("🚨 ইমারজেন্সি অ্যালার্ট অ্যাডমিনের কাছে পাঠানো হয়েছে!");
+    
+    // মোবাইলের ডায়ালার ওপেন করার জন্য (ঐচ্ছিক, চাইলে নম্বর বদলাতে পারেন)
+    // window.location.href = "tel:100"; 
+    
+  } catch(e) {
+    alert("Failed to send alert: " + e.message);
+  }
+}
