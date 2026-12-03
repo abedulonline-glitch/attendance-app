@@ -14,6 +14,7 @@ function initAdmin(){
   loadAssignments();
   loadHolidays(); 
   loadSettings();
+  loadLedger();
   
   document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
@@ -523,7 +524,8 @@ async function saveSettings(){
   await firebase.firestore().collection("settings").doc("global").set({
     gps: document.getElementById('setGps').checked,
     qr: document.getElementById('setQr').checked,
-    selfie: document.getElementById('setSelfie').checked
+    selfie: document.getElementById('setSelfie').checked,
+    otRate: parseFloat(document.getElementById('setOtRate').value) || 100 // নতুন
   });
   alert("Settings saved");
 }
@@ -535,6 +537,7 @@ async function loadSettings(){
     document.getElementById('setGps').checked = !!x.gps;
     document.getElementById('setQr').checked = !!x.qr;
     document.getElementById('setSelfie').checked = !!x.selfie;
+    document.getElementById('setOtRate').value = x.otRate || 100; // নতুন
   }
 }
 
@@ -733,7 +736,7 @@ async function initWorker() {
 
     // ৬. নিজের লোকেশন ট্র্যাক করা
     startWatchingLocation(siteLat, siteLng);
-
+    loadWorkerLedger(workerId);
     // সেটিংস চেক করে QR/Selfie বক্স দেখানো
     checkVerificationSettings();
     // ৭. অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
@@ -1097,4 +1100,117 @@ async function uploadSelfie(event) {
     }
   };
   reader.readAsDataURL(file);
+}
+
+// ============ LEDGER LOGIC ============
+async function addLedgerEntry() {
+  const workerId = document.getElementById('ledgerWorker').value;
+  const type = document.getElementById('ledgerType').value;
+  const amount = parseFloat(document.getElementById('ledgerAmount').value);
+  const date = document.getElementById('ledgerDate').value;
+  const note = document.getElementById('ledgerNote').value;
+
+  if(!workerId || !amount || !date) return alert("Fill all required fields!");
+
+  await firebase.firestore().collection("ledger").add({
+    workerId, type, amount, date, note,
+    status: "pending", // পেমেন্ট নিশ্চিত হওয়ার আগে pending থাকবে
+    createdAt: Date.now()
+  });
+
+  alert("Entry added! Worker needs to verify this.");
+  document.getElementById('ledgerAmount').value = '';
+  document.getElementById('ledgerNote').value = '';
+  loadLedger();
+}
+
+async function loadLedger() {
+  // ড্রপডাউনে ওয়ার্কার লোড (যদি আগে থেকে লোড না থাকে)
+  const wSnap = await firebase.firestore().collection("workers").get();
+  let wOptions = wSnap.docs.map(d => `<option value="${d.id}">${d.data().name} (${d.data().whatsapp})</option>`).join("");
+  document.getElementById('ledgerWorker').innerHTML = wOptions;
+
+  // লেজার এন্ট্রি লোড
+  const lSnap = await firebase.firestore().collection("ledger").orderBy("createdAt", "desc").get();
+  
+  let html = "";
+  const workers = {};
+  wSnap.docs.forEach(d => workers[d.id] = d.data().name);
+
+  lSnap.docs.forEach(d => {
+    const x = d.data();
+    const statusIcon = x.status === "verified" ? "✅" : "⏳";
+    const statusText = x.status === "verified" ? "Verified" : "Pending";
+    
+    html += `<div class="row">
+      <div>
+        <b>${workers[x.workerId] || 'Unknown'}</b> <br>
+        <span style="font-size:12px; color:#94a3b8;">${x.type.toUpperCase()} — ₹${x.amount} | ${x.date} ${statusIcon} ${statusText}</span>
+      </div>
+      <button onclick="deleteLedger('${d.id}')" style="background:#ef4444;">🗑</button>
+    </div>`;
+  });
+
+  document.getElementById('ledgerList').innerHTML = html || "No ledger entries.";
+}
+
+async function deleteLedger(id) {
+  if(!confirm("Are you sure you want to delete this entry?")) return;
+  await firebase.firestore().collection("ledger").doc(id).delete();
+  loadLedger();
+}
+
+// ============ WORKER LEDGER & VERIFICATION ============
+async function loadWorkerLedger(workerId) {
+  const snap = await firebase.firestore().collection("ledger")
+    .where("workerId", "==", workerId)
+    .orderBy("createdAt", "desc").get();
+
+  let html = "";
+  let pendingHtml = "";
+
+  snap.docs.forEach(d => {
+    const x = d.data();
+    const isPending = x.status === "pending";
+    
+    // পেন্ডিং পেমেন্ট হলে Accept বাটন দেখাবে
+    if(isPending && (x.type === "bonus" || x.type === "payment")) {
+      pendingHtml += `<div style="background: #f59e0b; color: black; padding: 10px; border-radius: 8px; margin-bottom: 10px;">
+        <b>New Request!</b><br>
+        Admin added ${x.type.toUpperCase()} of ₹${x.amount}. 
+        <button onclick="acceptPayment('${d.id}')" style="width: auto; padding: 5px 10px; margin-top: 5px; background: #10b981; color: white;">Accept</button>
+      </div>`;
+    }
+
+    html += `<div class="row">
+      <div>
+        <b>${x.type.toUpperCase()}</b> — ₹${x.amount} <br>
+        <span style="font-size:12px; color:#94a3b8;">${x.date} | ${x.status === 'verified' ? '✅ Verified' : '⏳ Pending'}</span>
+      </div>
+    </div>`;
+  });
+
+  // পেন্ডিং সেকশনটি ওয়ার্কার প্যানেলে দেখানোর জন্য (worker.html-এ একটি কন্টেইনার থাকতে হবে)
+  document.getElementById('pendingPaymentBox').innerHTML = pendingHtml;
+  document.getElementById('workerLedgerList').innerHTML = html || "No transactions yet.";
+}
+
+async function acceptPayment(ledgerId) {
+  const pin = prompt("আপনার পিন দিন (Enter your PIN to accept):");
+  if(!pin) return;
+
+  const workerId = localStorage.getItem("workerId");
+  const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+  
+  if(wDoc.exists && wDoc.data().pin === pin) {
+    // পিন সঠিক হলে আপডেট
+    await firebase.firestore().collection("ledger").doc(ledgerId).update({
+      status: "verified",
+      verifiedAt: Date.now()
+    });
+    alert("✅ Payment Verified!");
+    loadWorkerLedger(workerId); // রিফ্রেশ
+  } else {
+    alert("❌ ভুল পিন! (Incorrect PIN)");
+  }
 }
