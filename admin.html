@@ -17,7 +17,17 @@
   .modal button { width: auto; margin-top: 15px; padding: 10px 20px; }
 </style>
 </head>
-<body>
+
+ <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
+  <option value="bn" ${currentLang==='bn'?'selected':''}>🇧🇩 বাংলা</option>
+  <option value="en" ${currentLang==='en'?'selected':''}>🇬🇧 English</option>
+  <option value="hi" ${currentLang==='hi'?'selected':''}>🇮🇳 हिन्दी</option>
+  <option value="ur" ${currentLang==='ur'?'selected':''}>🇵🇰 اردو</option>
+  <option value="ta" ${currentLang==='ta'?'selected':''}>🇮🇳 தமிழ்</option>
+  <option value="te" ${currentLang==='te'?'selected':''}>🇮🇳 తెలుగు</option>
+</select>
+ 
+  <body>
 <header>
   <h2>🛠 Admin Panel</h2>
   <div>
