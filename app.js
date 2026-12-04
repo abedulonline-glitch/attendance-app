@@ -334,6 +334,7 @@ async function loadWorkers(){
     options += `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
   });
   
+  document.getElementById('ledgerWorker').innerHTML = options;
   document.getElementById('workersList').innerHTML = html;
   document.getElementById('attWorker').innerHTML = options;
   document.getElementById('resetWorker').innerHTML = options;
