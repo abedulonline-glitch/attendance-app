@@ -1346,26 +1346,31 @@ async function loadWorkerLedger(workerId) {
   document.getElementById('workerLedgerList').innerHTML = html || "No transactions yet.";
 }
 
-async function acceptPayment(ledgerId) {
-  const pin = prompt("আপনার পিন দিন (Enter your PIN to accept):");
-  if(!pin) return;
-
+async function acceptPayment(ledgerId, amount) {
+  const enteredPin = prompt(`আপনি ₹${amount} পেয়েছেন। কনফার্ম করতে আপনার লগইন পিন দিন:`);
+  
+  if(enteredPin === null) return; 
+  
   const workerId = localStorage.getItem("workerId");
   const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+  const actualPin = wDoc.data().pin;
   
-  if(wDoc.exists && wDoc.data().pin === pin) {
-    // পিন সঠিক হলে আপডেট
-    await firebase.firestore().collection("ledger").doc(ledgerId).update({
-      status: "verified",
-      verifiedAt: Date.now()
-    });
-    alert("✅ Payment Verified!");
-    loadWorkerLedger(workerId); // রিফ্রেশ
-  } else {
-    alert("❌ ভুল পিন! (Incorrect PIN)");
+  if(enteredPin !== actualPin) {
+    return alert("❌ ভুল পিন! পেমেন্ট কনফার্ম করা যায়নি।");
   }
+  
+  await firebase.firestore().collection("ledger").doc(ledgerId).update({
+    status: "verified",
+    verifiedAt: Date.now()
+  });
+  
+  alert("✅ পেমেন্ট সফলভাবে কনফার্ম হয়েছে!");
+  
+  // ⚠️ এই লাইনগুলো নতুন যোগ করা হলো: Accept করার পর সাথে সাথে UI আপডেট হবে
+  loadPendingPayments(workerId); // পেন্ডিং লিস্ট থেকে সরানোর জন্য
+  loadPaymentHistory(workerId);  // নতুন হিস্ট্রি দেখানোর জন্য
+  loadCalendarAndSalary(workerId); // অ্যাডভান্স ও ক্লোজিং ব্যালেন্স আপডেটের জন্য
 }
-
 
 // ============ LANGUAGE SWITCHER ============
 function changeLanguage(lang) {
@@ -1429,32 +1434,6 @@ async function loadPendingPayments(workerId) {
   }
 }
 
-async function acceptPayment(ledgerId, amount) {
-  // পিন দিয়ে ভেরিফাই করা
-  const enteredPin = prompt(`আপনি ₹${amount} পেয়েছেন। কনফার্ম করতে আপনার লগইন পিন দিন:`);
-  
-  if(enteredPin === null) return; // ক্যানসেল করলে কিছু হবে না
-  
-  const workerId = localStorage.getItem("workerId");
-  const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
-  const actualPin = wDoc.data().pin;
-  
-  if(enteredPin !== actualPin) {
-    return alert("❌ ভুল পিন! পেমেন্ট কনফার্ম করা যায়নি।");
-  }
-  
-  // পিন ঠিক থাকলে স্ট্যাটাস 'verified' করা
-  await firebase.firestore().collection("ledger").doc(ledgerId).update({
-    status: "verified",
-    verifiedAt: Date.now()
-  });
-  
-  alert("✅ পেমেন্ট সফলভাবে কনফার্ম হয়েছে!");
-  
-  // পেজ রিফ্রেশ
-  loadPendingPayments(workerId);
-  loadCalendarAndSalary(workerId); // স্যালারি আপডেটের জন্য
-}
 
 async function loadPaymentHistory(workerId) {
   const snap = await firebase.firestore().collection("ledger")
