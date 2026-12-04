@@ -840,6 +840,13 @@ async function initWorker() {
     checkTodayAttendance(workerId);
     loadCalendarAndSalary(workerId);
     loadPendingPayments(workerId);
+    loadPaymentHistory(workerId);
+
+    // প্রতি ৩০ সেকেন্ড পর পর পেমেন্ট চেক করবে (অটো রিফ্রেশ)
+setInterval(() => {
+  loadPendingPayments(workerId);
+  loadPaymentHistory(workerId);
+}, 30000); 
  
   } catch(error) {
     console.error(error);
@@ -1384,37 +1391,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // ============ WORKER PAYMENT VERIFICATION ============
 async function loadPendingPayments(workerId) {
-  // শুধুমাত্র Pending পেমেন্টগুলো খোঁজা
-  const snap = await firebase.firestore().collection("ledger")
-    .where("workerId", "==", workerId)
-    .where("status", "==", "pending")
-    .orderBy("createdAt", "desc").get();
+  try {
+    const snap = await firebase.firestore().collection("ledger")
+      .where("workerId", "==", workerId)
+      .where("status", "==", "pending").get();
+      
+    const section = document.getElementById('pendingPaymentSection');
+    const list = document.getElementById('pendingPaymentsList');
     
-  const section = document.getElementById('pendingPaymentSection');
-  const list = document.getElementById('pendingPaymentsList');
-  
-  if(snap.empty) {
-    section.style.display = 'none';
-    return;
+    if(snap.empty) {
+      section.style.display = 'none';
+      return;
+    }
+    
+    section.style.display = 'block';
+    let html = "";
+    
+    // ডেটগুলো সর্ট করা
+    const docs = snap.docs.sort((a,b) => b.data().createdAt - a.data().createdAt);
+    
+    docs.forEach(doc => {
+      const x = doc.data();
+      html += `
+        <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #f59e0b;">
+          <p style="margin: 0 0 5px 0; font-size: 14px;">
+            <b>${x.type.toUpperCase()}</b>: ₹${x.amount} <br>
+            <span style="font-size: 12px; color: #94a3b8;">${x.date} | Note: ${x.note || 'N/A'}</span>
+          </p>
+          <button onclick="acceptPayment('${doc.id}', ${x.amount})" style="background: #10b981; padding: 8px; font-size: 13px; border-radius: 5px; width: 100%;">✅ Accept Payment</button>
+        </div>
+      `;
+    });
+    
+    list.innerHTML = html;
+  } catch(e) {
+    console.log("Error loading pending payments", e);
   }
-  
-  section.style.display = 'block';
-  let html = "";
-  
-  snap.docs.forEach(doc => {
-    const x = doc.data();
-    html += `
-      <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #f59e0b;">
-        <p style="margin: 0 0 5px 0; font-size: 14px;">
-          <b>${x.type.toUpperCase()}</b>: ₹${x.amount} <br>
-          <span style="font-size: 12px; color: #94a3b8;">${x.date} | Note: ${x.note || 'N/A'}</span>
-        </p>
-        <button onclick="acceptPayment('${doc.id}', ${x.amount})" style="background: #10b981; padding: 8px; font-size: 13px; border-radius: 5px;">✅ Accept Payment</button>
-      </div>
-    `;
-  });
-  
-  list.innerHTML = html;
 }
 
 async function acceptPayment(ledgerId, amount) {
@@ -1442,4 +1454,36 @@ async function acceptPayment(ledgerId, amount) {
   // পেজ রিফ্রেশ
   loadPendingPayments(workerId);
   loadCalendarAndSalary(workerId); // স্যালারি আপডেটের জন্য
+}
+
+async function loadPaymentHistory(workerId) {
+  const snap = await firebase.firestore().collection("ledger")
+    .where("workerId", "==", workerId)
+    .where("status", "==", "verified")
+    .orderBy("createdAt", "desc").limit(10).get();
+    
+  let html = "";
+  if(snap.empty) {
+    html = "<p style='font-size:13px; color:#94a3b8;'>No verified payments yet.</p>";
+  } else {
+    snap.docs.forEach(doc => {
+      const x = doc.data();
+      const icon = x.type === "advance" ? "📤" : (x.type === "bonus" ? "🎁" : "💵");
+      const color = x.type === "advance" ? "#ef4444" : "#10b981";
+      const sign = x.type === "advance" ? "-" : "+";
+      
+      html += `
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #334155; font-size: 13px;">
+          <div>
+            <span>${icon} ${x.type.toUpperCase()}</span><br>
+            <span style="color:#94a3b8; font-size: 11px;">${x.date}</span>
+          </div>
+          <div style="color: ${color}; font-weight: bold; font-size: 15px;">
+            ${sign}₹${x.amount}
+          </div>
+        </div>
+      `;
+    });
+  }
+  document.getElementById("paymentHistoryList").innerHTML = html;
 }
