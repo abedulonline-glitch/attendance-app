@@ -25,6 +25,12 @@ function initAdmin(){
 function showTab(id){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
   document.getElementById("tab-"+id).classList.add("active");
+  
+  // লেজার ট্যাবে ঢুকলে ডেট ও লোড করে নেবে
+  if(id === 'ledger') {
+    document.getElementById('ledgerDate').value = new Date().toISOString().slice(0,10);
+    loadLedger();
+  }
 }
 
 // ============ MAP & LOCATION ============
@@ -1252,33 +1258,43 @@ async function addLedgerEntry() {
 }
 
 async function loadLedger() {
-  // ড্রপডাউনে ওয়ার্কার লোড (যদি আগে থেকে লোড না থাকে)
-  const wSnap = await firebase.firestore().collection("workers").get();
-  let wOptions = wSnap.docs.map(d => `<option value="${d.id}">${d.data().name} (${d.data().whatsapp})</option>`).join("");
-  document.getElementById('ledgerWorker').innerHTML = wOptions;
-
-  // লেজার এন্ট্রি লোড
-  const lSnap = await firebase.firestore().collection("ledger").orderBy("createdAt", "desc").get();
+  const snap = await firebase.firestore().collection("ledger").orderBy("createdAt", "desc").limit(50).get();
+  const workersSnap = await firebase.firestore().collection("workers").get();
   
-  let html = "";
   const workers = {};
-  wSnap.docs.forEach(d => workers[d.id] = d.data().name);
+  workersSnap.docs.forEach(d => workers[d.id] = d.data().name);
 
-  lSnap.docs.forEach(d => {
+  let html = "";
+  snap.docs.forEach(d => {
     const x = d.data();
-    const statusIcon = x.status === "verified" ? "✅" : "⏳";
-    const statusText = x.status === "verified" ? "Verified" : "Pending";
+    const wName = workers[x.workerId] || "Unknown";
     
-    html += `<div class="row">
-      <div>
-        <b>${workers[x.workerId] || 'Unknown'}</b> <br>
-        <span style="font-size:12px; color:#94a3b8;">${x.type.toUpperCase()} — ₹${x.amount} | ${x.date} ${statusIcon} ${statusText}</span>
+    // স্ট্যাটাস অনুযায়ী কালার ও টেক্সট
+    const statusColor = x.status === "verified" ? "#10b981" : "#f59e0b";
+    const statusText = x.status === "verified" ? "✅ Verified" : "⏳ Pending";
+    
+    // লেনদেনের ধরন অনুযায়ী আইকন
+    let icon = x.type === "advance" ? "📤" : (x.type === "bonus" ? "🎁" : "💵");
+
+    html += `<div class="row" style="display: block; padding: 12px;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+        <b style="font-size: 15px;">${icon} ${wName}</b>
+        <span style="color:${statusColor}; font-size: 12px; font-weight: bold;">${statusText}</span>
       </div>
-      <button onclick="deleteLedger('${d.id}')" style="background:#ef4444;">🗑</button>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <span style="font-size:13px; color:#94a3b8;">${x.type.toUpperCase()} | ${x.date}</span><br>
+          <span style="font-size:12px; color:#64748b;">Note: ${x.note || 'N/A'}</span>
+        </div>
+        <div style="text-align: right;">
+          <span style="font-size: 18px; font-weight: bold; color: ${x.type === 'advance' ? '#ef4444' : '#10b981'};">₹${x.amount}</span><br>
+          <button onclick="deleteLedger('${d.id}')" style="background:#ef4444; padding: 4px 8px; font-size: 12px; margin-top: 5px;">🗑 Delete</button>
+        </div>
+      </div>
     </div>`;
   });
-
-  document.getElementById('ledgerList').innerHTML = html || "No ledger entries.";
+  
+  document.getElementById('ledgerList').innerHTML = html || "<p style='color:#94a3b8;'>No ledger entries yet.</p>";
 }
 
 async function deleteLedger(id) {
