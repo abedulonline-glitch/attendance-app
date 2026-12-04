@@ -1126,22 +1126,45 @@ async function loadCalendarAndSalary(workerId) {
 
   document.getElementById("totalPresent").textContent = `${presentCount} Days`;
   
-  // ক্যালেন্ডার গ্রিড তৈরি
+  // ২. ক্যালেন্ডার গ্রিড তৈরি (নতুন ডিজাইন)
   let calHtml = "";
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const currentDay = today.getDate(); // আজকের তারিখ
   
   for(let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     let statusClass = "";
-    if(attendanceMap[dayStr] === "present") statusClass = "cal-present";
-    else if(attendanceMap[dayStr] === "absent") statusClass = "cal-absent";
-    else if(attendanceMap[dayStr] === "holiday") statusClass = "cal-holiday";
+    let icon = "";
     
-    calHtml += `<div class="cal-day ${statusClass}">${i}</div>`;
+    // যদি ওই দিনের অ্যাটেনডেন্স ডেটা থাকে
+    if(attendanceMap[dayStr]) {
+      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
+      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
+    } 
+    // যদি ভবিষ্যতের তারিখ হয় (এখনো আসেনি)
+    else if (i > currentDay) {
+      statusClass = ""; // ধূসর বা ডিফল্ট
+    }
+    // যদি আজকের আগের কোনো দিনের ডেটা না থাকে (মানে অনুপস্থিত)
+    else if (i < currentDay) {
+      statusClass = "cal-absent"; icon = "✗";
+    }
+    // আজকের দিন (যদি এখনো কাজ শুরু না করে থাকে)
+    else if (i === currentDay) {
+      statusClass = "cal-holiday"; // আজকের দিনটি হাইলাইট করার জন্য
+    }
+
+    calHtml += `<div class="cal-day ${statusClass}" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px;">
+                  <span>${i}</span>
+                  <span style="font-size: 10px; font-weight: bold;">${icon}</span>
+                </div>`;
   }
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
-  // ২. স্যালারি ও অ্যাডভান্স সামারি ক্যালকুলেশন (বর্তমান মাসের)
+  // ৩. স্যালারি ও অ্যাডভান্স সামারি ক্যালকুলেশন (বর্তমান মাসের)
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("workerId", "==", workerId)
     .where("status", "==", "verified")
@@ -1172,7 +1195,7 @@ async function loadCalendarAndSalary(workerId) {
   // অ্যাডভান্স টেকেন এবং ক্লোজিং ব্যালেন্স
   document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
   
-  // বেতন হিসাব (salaryType অনুযায়ী)
+  // ৪. বেতন হিসাব (salaryType অনুযায়ী)
   let dailyRate = 0;
   let estSalary = 0;
   
@@ -1192,7 +1215,6 @@ async function loadCalendarAndSalary(workerId) {
   
   document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
 }
-
 
 let qrScanner = null;
 let isQrVerified = false;
