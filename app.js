@@ -1142,10 +1142,21 @@ async function loadCalendarAndSalary(workerId) {
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
   // ২. স্যালারি ও অ্যাডভান্স সামারি ক্যালকুলেশন (বর্তমান মাসের)
-  const ledSnap = await firebase.firestore().collection("ledger")
+  let ledSnap = await firebase.firestore().collection("ledger")
     .where("workerId", "==", workerId)
     .where("status", "==", "verified")
     .where("date", ">=", monthStr + "-01").get();
+    
+  // Fallback: আইডি না মিললে নাম্বার দিয়ে খোঁজা
+  if(ledSnap.empty && currentWorkerData) {
+    const wSnap = await firebase.firestore().collection("workers").where("whatsapp", "==", currentWorkerData.whatsapp).get();
+    if(!wSnap.empty) {
+      ledSnap = await firebase.firestore().collection("ledger")
+        .where("workerId", "==", wSnap.docs[0].id)
+        .where("status", "==", "verified")
+        .where("date", ">=", monthStr + "-01").get();
+    }
+  }
     
   let advanceTotal = 0;
   let bonusTotal = 0;
@@ -1172,8 +1183,7 @@ async function loadCalendarAndSalary(workerId) {
     dailyRate = currentWorkerData.rate;
     estSalary = presentCount * dailyRate;
   } else if (currentWorkerData.salaryType === "hourly") {
-    // যদি ঘণ্টাপ্রতি রেট হয়, তবে ধরে নিচ্ছি ১ দিন = ৮ ঘণ্টা
-    dailyRate = currentWorkerData.rate * 8;
+    dailyRate = currentWorkerData.rate * 8; // ধরে নিচ্ছি ১ দিন = ৮ ঘণ্টা
     estSalary = presentCount * dailyRate;
   }
 
@@ -1436,17 +1446,35 @@ async function loadPendingPayments(workerId) {
 
 
 async function loadPaymentHistory(workerId) {
-  const snap = await firebase.firestore().collection("ledger")
+  let snap = await firebase.firestore().collection("ledger")
     .where("workerId", "==", workerId)
-    .where("status", "==", "verified")
-    .orderBy("createdAt", "desc").limit(10).get();
+    .where("status", "==", "verified").get();
     
+  // যদি ওয়ার্কার আইডি না মেলে, তবে ওয়ার্কারের নাম/নাম্বার দিয়ে খোঁজার চেষ্টা করবে
+  if(snap.empty && currentWorkerData) {
+    const wSnap = await firebase.firestore().collection("workers")
+      .where("whatsapp", "==", currentWorkerData.whatsapp).get();
+    if(!wSnap.empty) {
+      const oldId = wSnap.docs[0].id;
+      snap = await firebase.firestore().collection("ledger")
+        .where("workerId", "==", oldId)
+        .where("status", "==", "verified").get();
+    }
+  }
+  
   let html = "";
+  let totalAdv = 0;
+  
   if(snap.empty) {
     html = "<p style='font-size:13px; color:#94a3b8;'>No verified payments yet.</p>";
   } else {
-    snap.docs.forEach(doc => {
+    // ডেটাগুলো নতুন থেকে পুরনো সাজানো
+    const docs = snap.docs.sort((a,b) => (b.data().createdAt || 0) - (a.data().createdAt || 0));
+    
+    docs.forEach(doc => {
       const x = doc.data();
+      if(x.type === "advance") totalAdv += x.amount;
+      
       const icon = x.type === "advance" ? "📤" : (x.type === "bonus" ? "🎁" : "💵");
       const color = x.type === "advance" ? "#ef4444" : "#10b981";
       const sign = x.type === "advance" ? "-" : "+";
@@ -1464,5 +1492,10 @@ async function loadPaymentHistory(workerId) {
       `;
     });
   }
+  
   document.getElementById("paymentHistoryList").innerHTML = html;
+  // অ্যাডভান্সের টাকা সরাসরি স্যালারি সামারিতে আপডেট
+  if(document.getElementById("advanceTaken")) {
+     document.getElementById("advanceTaken").textContent = "₹" + totalAdv;
+  }
 }
