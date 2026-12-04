@@ -200,24 +200,18 @@
 
 <!-- Ledger Tab -->
 <section id="tab-ledger" class="tab">
-  <h3>💵 Worker Ledger & Payments</h3>
-  <div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-    <select id="ledgerWorker" style="margin-bottom: 10px;"></select>
-    
-    <select id="ledgerType" style="margin-bottom: 10px;">
-      <option value="advance">Advance (অ্যাডভান্স)</option>
-      <option value="bonus">Bonus (বোনাস)</option>
-      <option value="payment">Salary Payment (বেতন পরিশোধ)</option>
-    </select>
-    
-    <input type="number" id="ledgerAmount" placeholder="Amount ₹" style="margin-bottom: 10px;">
-    <input type="date" id="ledgerDate" style="margin-bottom: 10px;">
-    <input type="text" id="ledgerNote" placeholder="Note (Optional)" style="margin-bottom: 10px;">
-    
-    <button onclick="addLedgerEntry()" style="background: #10b981;">Add Entry & Send Request</button>
-  </div>
-  
-  <div id="ledgerList"></div>
+  <h3>💸 Worker Ledger & Payments</h3>
+  <select id="ledgerWorker"></select> <!-- ⚠️ এখানে id="ledgerWorker" থাকতে হবে -->
+  <select id="ledgerType">
+    <option value="advance">Advance (অ্যাডভান্স)</option>
+    <option value="bonus">Bonus (বোনাস)</option>
+    <option value="payment">Salary Payment (বেতন)</option>
+  </select>
+  <input type="number" id="ledgerAmount" placeholder="Amount ₹">
+  <input type="date" id="ledgerDate">
+  <input type="text" id="ledgerNote" placeholder="Note (Optional)">
+  <button onclick="addLedgerEntry()" style="background: #10b981;">Add Entry & Send Request</button>
+  <div id="ledgerList" style="margin-top: 20px;"></div>
 </section>
   
   <!-- Image Crop Modal -->
