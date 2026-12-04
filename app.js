@@ -832,7 +832,8 @@ async function initWorker() {
     // ৭. অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
     checkTodayAttendance(workerId);
     loadCalendarAndSalary(workerId);
-
+    loadPendingPayments(workerId);
+ 
   } catch(error) {
     console.error(error);
     alert("Error loading dashboard: " + error.message);
@@ -1126,13 +1127,49 @@ async function loadCalendarAndSalary(workerId) {
   }
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
-  // ২. স্যালারি সামারি
-  document.getElementById("closingBalance").textContent = "₹0"; // ভবিষ্যতে লেজার থেকে আসবে
-  document.getElementById("advanceTaken").textContent = "₹0"; // ভবিষ্যতে লেজার থেকে আসবে
+  // ২. স্যালারি ও অ্যাডভান্স সামারি ক্যালকুলেশন (বর্তমান মাসের)
+  const ledSnap = await firebase.firestore().collection("ledger")
+    .where("workerId", "==", workerId)
+    .where("status", "==", "verified")
+    .where("date", ">=", monthStr + "-01").get();
+    
+  let advanceTotal = 0;
+  let bonusTotal = 0;
+  let paidTotal = 0;
   
-  // (ঐচ্ছিক) আপনি চাইলে এখানে বেসিক স্যালারি ক্যালকুলেশন করে দেখাতে পারেন
-  // যেমন: presentCount * currentWorkerData.rate
+  ledSnap.docs.forEach(d => {
+    const data = d.data();
+    if(data.type === "advance") advanceTotal += data.amount;
+    if(data.type === "bonus") bonusTotal += data.amount;
+    if(data.type === "payment") paidTotal += data.amount;
+  });
+
+  // অ্যাডভান্স টেকেন এবং ক্লোজিং ব্যালেন্স
+  document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
+  
+  // বেতন হিসাব (salaryType অনুযায়ী)
+  let dailyRate = 0;
+  let estSalary = 0;
+  
+  if (currentWorkerData.salaryType === "monthly") {
+    dailyRate = currentWorkerData.rate / daysInMonth;
+    estSalary = presentCount * dailyRate;
+  } else if (currentWorkerData.salaryType === "daily") {
+    dailyRate = currentWorkerData.rate;
+    estSalary = presentCount * dailyRate;
+  } else if (currentWorkerData.salaryType === "hourly") {
+    // যদি ঘণ্টাপ্রতি রেট হয়, তবে ধরে নিচ্ছি ১ দিন = ৮ ঘণ্টা
+    dailyRate = currentWorkerData.rate * 8;
+    estSalary = presentCount * dailyRate;
+  }
+
+  // ক্লোজিং ব্যালেন্স = (মোট বেতন + বোনাস) - (অ্যাডভান্স + পরিশোধিত)
+  const closingBal = estSalary + bonusTotal - advanceTotal - paidTotal;
+  
+  document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
 }
+
+
 let qrScanner = null;
 let isQrVerified = false;
 let isSelfieVerified = false;
@@ -1327,3 +1364,65 @@ function applyLanguage() {
 document.addEventListener("DOMContentLoaded", () => {
   applyLanguage();
 });
+
+// ============ WORKER PAYMENT VERIFICATION ============
+async function loadPendingPayments(workerId) {
+  // শুধুমাত্র Pending পেমেন্টগুলো খোঁজা
+  const snap = await firebase.firestore().collection("ledger")
+    .where("workerId", "==", workerId)
+    .where("status", "==", "pending")
+    .orderBy("createdAt", "desc").get();
+    
+  const section = document.getElementById('pendingPaymentSection');
+  const list = document.getElementById('pendingPaymentsList');
+  
+  if(snap.empty) {
+    section.style.display = 'none';
+    return;
+  }
+  
+  section.style.display = 'block';
+  let html = "";
+  
+  snap.docs.forEach(doc => {
+    const x = doc.data();
+    html += `
+      <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #f59e0b;">
+        <p style="margin: 0 0 5px 0; font-size: 14px;">
+          <b>${x.type.toUpperCase()}</b>: ₹${x.amount} <br>
+          <span style="font-size: 12px; color: #94a3b8;">${x.date} | Note: ${x.note || 'N/A'}</span>
+        </p>
+        <button onclick="acceptPayment('${doc.id}', ${x.amount})" style="background: #10b981; padding: 8px; font-size: 13px; border-radius: 5px;">✅ Accept Payment</button>
+      </div>
+    `;
+  });
+  
+  list.innerHTML = html;
+}
+
+async function acceptPayment(ledgerId, amount) {
+  // পিন দিয়ে ভেরিফাই করা
+  const enteredPin = prompt(`আপনি ₹${amount} পেয়েছেন। কনফার্ম করতে আপনার লগইন পিন দিন:`);
+  
+  if(enteredPin === null) return; // ক্যানসেল করলে কিছু হবে না
+  
+  const workerId = localStorage.getItem("workerId");
+  const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+  const actualPin = wDoc.data().pin;
+  
+  if(enteredPin !== actualPin) {
+    return alert("❌ ভুল পিন! পেমেন্ট কনফার্ম করা যায়নি।");
+  }
+  
+  // পিন ঠিক থাকলে স্ট্যাটাস 'verified' করা
+  await firebase.firestore().collection("ledger").doc(ledgerId).update({
+    status: "verified",
+    verifiedAt: Date.now()
+  });
+  
+  alert("✅ পেমেন্ট সফলভাবে কনফার্ম হয়েছে!");
+  
+  // পেজ রিফ্রেশ
+  loadPendingPayments(workerId);
+  loadCalendarAndSalary(workerId); // স্যালারি আপডেটের জন্য
+}
