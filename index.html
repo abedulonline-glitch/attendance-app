@@ -141,7 +141,14 @@ async function workerLogin(){
   const msg = document.getElementById("msg");
   const wa = document.getElementById("whatsapp").value.trim();
   const pin = document.getElementById("pin").value;
+  const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
   
+  // ⚠️ চেক: একই নাম্বারে একাধিক ওয়ার্কার থাকলে
+  if(snap.size > 1) {
+    return msg.textContent = "❌ এই নাম্বারে একাধিক ওয়ার্কার আছে! অ্যাডমিনের সাথে যোগাযোগ করুন।";
+  }
+
+ 
   if(wa.length < 10) {
     msg.style.color = "#ef4444";
     return msg.textContent = "সঠিক ১০ ডিজিটের নম্বর দিন";
