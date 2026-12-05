@@ -1270,11 +1270,23 @@ async function loadCalendarAndSalary(workerId) {
   // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
 const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
   // ১. ক্যালেন্ডারের জন্য ডেটা আনা
-  const attSnap = await firebase.firestore().collection("attendance")
-    .where("workerId", "==", workerId)
-    .where("date", ">=", monthStr + "-01")
-    .where("date", "<=", monthStr + "-31").get();
+  // ১. ক্যালেন্ডারের জন্য ডেটা আনা
+let attSnap = await firebase.firestore().collection("attendance")
+  .where("workerId", "==", workerId)
+  .where("date", ">=", monthStr + "-01")
+  .where("date", "<=", monthStr + "-31").get();
 
+// Fallback: যদি অ্যাটেনডেন্স খালি আসে, তবে নাম্বার দিয়ে ওয়ার্কারের পুরনো আইডি খুঁজবে
+if(attSnap.empty && currentWorkerData) {
+  const wSnap = await firebase.firestore().collection("workers").where("whatsapp", "==", currentWorkerData.whatsapp).get();
+  if(!wSnap.empty) {
+    const oldWorkerId = wSnap.docs[0].id;
+    attSnap = await firebase.firestore().collection("attendance")
+      .where("workerId", "==", oldWorkerId)
+      .where("date", ">=", monthStr + "-01")
+      .where("date", "<=", monthStr + "-31").get();
+  }
+}
   let presentCount = 0;
   let halfCount = 0;
   let quarterCount = 0;
