@@ -1267,8 +1267,8 @@ async function triggerPanic() {
 
 async function loadCalendarAndSalary(workerId) {
   const today = new Date();
-  const monthStr = today.toISOString().slice(0, 7); // e.g., "2023-12"
-  
+  // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
+const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
   // ১. ক্যালেন্ডারের জন্য ডেটা আনা
   const attSnap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId)
