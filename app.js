@@ -524,7 +524,7 @@ async function loadAttendance(){
   const s = await firebase.firestore().collection("attendance").orderBy("createdAt","desc").limit(20).get();
   
   if(s.empty) {
-    document.getElementById('attList').innerHTML = "<p>No recent attendance records.</p>";
+    document.getElementById('attList').innerHTML = "<p style='color:#94a3b8;'>No recent attendance records.</p>";
     return;
   }
   
@@ -535,16 +535,37 @@ async function loadAttendance(){
   let html = "";
   s.docs.forEach(d => {
     const x = d.data();
-    const wName = workers[x.workerId] || "Unknown";
-    const color = x.status === "present" ? "#10b981" : (x.status === "absent" ? "#ef4444" : (x.status === "holiday" ? "#3b82f6" : "#f59e0b"));
+    const wName = workers[x.workerId] || "Unknown Worker";
     
+    // স্ট্যাটাস অনুযায়ী কালার
+    const statusColor = x.status === "present" ? "#10b981" : (x.status === "absent" ? "#ef4444" : (x.status === "holiday" ? "#3b82f6" : "#f59e0b"));
+    
+    // ম্যানুয়াল নাকি অটোমেটিক
+    const entryType = x.manual ? `<span style="background:#8b5cf6; color:white; font-size:10px; padding:2px 5px; border-radius:4px;">By Admin</span>` : `<span style="background:#0ea5e9; color:white; font-size:10px; padding:2px 5px; border-radius:4px;">By Worker</span>`;
+    
+    // ওয়ার্কারের Start/End Time হিসাব
+    let timeDetails = "";
+    if(!x.manual) {
+      const st = x.startTime ? new Date(x.startTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : "N/A";
+      
+      if(x.endTime) {
+        const et = new Date(x.endTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        timeDetails = `<div style="font-size:12px; color:#94a3b8; margin-top:4px;">⏱ ${st} - ${et} | Duration: ${x.durationMin || 0} mins</div>`;
+      } else {
+        timeDetails = `<div style="font-size:12px; color:#f59e0b; margin-top:4px;">⏱ Started: ${st} | 🟢 Running</div>`;
+      }
+    } else {
+      timeDetails = `<div style="font-size:12px; color:#94a3b8; margin-top:4px;">📝 Manually entered</div>`;
+    }
+
     html += `
-      <div class="row" style="display: flex; justify-content: space-between; padding: 10px; margin-bottom: 5px; background: #1e293b; border-radius: 6px;">
+      <div class="row" style="display: flex; justify-content: space-between; padding: 12px; margin-bottom: 8px; background: #1e293b; border-radius: 8px; border-left: 4px solid ${statusColor};">
         <div>
-          <b>${wName}</b> <br>
-          <span style="font-size: 12px; color: #94a3b8;">${x.date}</span>
+          <b>${wName}</b> ${entryType} <br>
+          <span style="font-size: 12px; color: #94a3b8;">📅 ${x.date}</span>
+          ${timeDetails}
         </div>
-        <div style="text-align: right; font-weight: bold; color: ${color};">
+        <div style="text-align: right; font-weight: bold; color: ${statusColor}; align-self: center;">
           ${x.status.toUpperCase()}
         </div>
       </div>
