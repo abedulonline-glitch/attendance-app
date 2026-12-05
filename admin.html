@@ -145,11 +145,13 @@
     <input type="date" id="attDate">
     <select id="attWorker"></select>
     <select id="attSite"></select>
-    <select id="attStatus">
-      <option value="present">Present</option>
-      <option value="absent">Absent</option>
-      <option value="holiday">Holiday (Paid)</option>
-    </select>
+<select id="attStatus">
+  <option value="present">Present (Full Day)</option>
+  <option value="half">Half Day</option>
+  <option value="quarter">Quarter Day</option>
+  <option value="absent">Absent</option>
+  <option value="holiday">Holiday (Paid)</option>
+</select>
     <button onclick="manualAttendance()">Save Attendance</button>
     <div id="attList" style="margin-top: 20px;"></div>
   </section>
