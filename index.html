@@ -141,14 +141,7 @@ async function workerLogin(){
   const msg = document.getElementById("msg");
   const wa = document.getElementById("whatsapp").value.trim();
   const pin = document.getElementById("pin").value;
-  const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
   
-  // ⚠️ চেক: একই নাম্বারে একাধিক ওয়ার্কার থাকলে
-  if(snap.size > 1) {
-    return msg.textContent = "❌ এই নাম্বারে একাধিক ওয়ার্কার আছে! অ্যাডমিনের সাথে যোগাযোগ করুন।";
-  }
-
- 
   if(wa.length < 10) {
     msg.style.color = "#ef4444";
     return msg.textContent = "সঠিক ১০ ডিজিটের নম্বর দিন";
@@ -158,13 +151,21 @@ async function workerLogin(){
   msg.textContent = "Checking...";
   
   try {
+    // ১. বেনামী লগইন
+    console.log("Attempting Anonymous Login...");
     await firebase.auth().signInAnonymously();
+    console.log("Anonymous Login Success! UID:", firebase.auth().currentUser.uid);
     
+    // ২. ওয়ার্কার ডেটা খোঁজা
+    console.log("Fetching worker data for:", wa);
     const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
+    console.log("Query successful! Documents found:", snap.size);
+    
     if(snap.empty) {
       msg.style.color = "#ef4444";
-      return msg.textContent = "Worker পাওয়া যায়নি";
+      return msg.textContent = "Worker পাওয়া যায়নি (এই নাম্বারে কোনো ওয়ার্কার নেই)";
     }
+    
     const w = snap.docs[0].data();
     if(w.pin !== pin) {
       msg.style.color = "#ef4444";
@@ -176,8 +177,17 @@ async function workerLogin(){
     window.location.href = "worker.html";
     
   } catch (e) {
+    // বিস্তারিত এরর কনসোল এবং স্ক্রিনে দেখানো
+    console.error("Firebase Error:", e);
     msg.style.color = "#ef4444";
-    msg.textContent = e.message;
+    
+    if(e.code === 'permission-denied') {
+      msg.textContent = "Firestore Permission Denied! Firebase Console এ Rules চেক করুন।";
+    } else if(e.code === 'auth/admin-restricted-operation') {
+      msg.textContent = "Anonymous Login Disabled! Firebase Console এ Anonymous Sign-in চালু করুন।";
+    } else {
+      msg.textContent = "Error: " + e.message;
+    }
   }
 }
 </script>
