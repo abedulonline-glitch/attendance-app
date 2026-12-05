@@ -154,7 +154,41 @@
     </div>
   </div>
 
-<!-- Payment History -->
+<!-- Worker Salary Report Modal -->
+<div id="workerReportModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
+  <div style="background: #1e293b; width: 100%; max-width: 400px; padding: 20px; border-radius: 12px; text-align: center; max-height: 90vh; overflow-y: auto;">
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+      <button onclick="closeWorkerReport()" style="background: #475569; padding: 5px 10px; width: auto; font-size: 12px;">✖ Close</button>
+      <h3 style="color: #60a5fa; margin: 0; font-size: 16px;">Salary Slip</h3>
+      <div style="width: 50px;"></div> <!-- Spacer -->
+    </div>
+    
+    <!-- Printable Area -->
+    <div id="workerPrintableArea" style="background: white; color: black; padding: 20px; border-radius: 8px; text-align: left;">
+      <h2 id="wRepName" style="text-align: center; margin-bottom: 5px; font-size: 20px;">Worker Name</h2>
+      <p id="wRepMonth" style="text-align: center; font-size: 12px; margin-bottom: 20px; color: #555;">Month</p>
+      
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+        <tr><td style="padding: 5px 0;">Present Days:</td> <td style="text-align: right; font-weight: bold;" id="wRepPresent">0</td></tr>
+        <tr><td style="padding: 5px 0;">Half / Quarter:</td> <td style="text-align: right; font-weight: bold;" id="wRepHalf">0 / 0</td></tr>
+        <tr><td style="padding: 5px 0;">Overtime Hours:</td> <td style="text-align: right; font-weight: bold;" id="wRepOt">0h</td></tr>
+        <tr><td style="padding: 5px 0; border-bottom: 1px solid #ccc;">Base Salary:</td> <td style="text-align: right; font-weight: bold; border-bottom: 1px solid #ccc;" id="wRepBase">₹0</td></tr>
+        <tr><td style="padding: 5px 0;">Bonus:</td> <td style="text-align: right; color: green;" id="wRepBonus">+₹0</td></tr>
+        <tr><td style="padding: 5px 0;">Advance Taken:</td> <td style="text-align: right; color: red;" id="wRepAdvance">-₹0</td></tr>
+        <tr><td style="padding: 5px 0; border-bottom: 1px solid #ccc;">Paid Amount:</td> <td style="text-align: right; color: red; border-bottom: 1px solid #ccc;" id="wRepPaid">-₹0</td></tr>
+        <tr><td style="padding: 10px 0; font-size: 18px; font-weight: bold;">Net Payable:</td> <td style="text-align: right; font-size: 18px; font-weight: bold; color: #10b981;" id="wRepNet">₹0</td></tr>
+      </table>
+    </div>
+    
+    <div style="display: flex; gap: 10px; margin-top: 15px;">
+      <button onclick="printWorkerReport()" style="background: #3b82f6; width: 50%; padding: 10px; font-size: 14px;">🖨️ Print / PDF</button>
+      <button onclick="shareWorkerReport()" style="background: #8b5cf6; width: 50%; padding: 10px; font-size: 14px;">📤 Share</button>
+    </div>
+  </div>
+</div>
+  
+  <!-- Payment History -->
 <div class="card" style="margin-bottom: 15px;">
   <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">💸 Payment History</h3>
   <div id="paymentHistoryList"></div>
