@@ -1078,21 +1078,84 @@ function startTimer() {
   }, 1000);
 }
 
+// গ্লোবাল ভেরিয়েবল
+let pendingStopData = null;
+
 async function stopWork() {
   if(!currentAttendanceDocId) return;
-  if(timerInterval) clearInterval(timerInterval);
-  
+
   const endTime = Date.now();
   const diffMins = Math.floor((endTime - startTime) / 60000);
-  
-  await firebase.firestore().collection("attendance").doc(currentAttendanceDocId).update({
+  const diffHrs = diffMins / 60;
+
+  // অ্যাডমিনের সেট করা রুলস (না থাকলে ডিফল্ট)
+  const fullHr = parseFloat(currentWorkerData.fullHr) || 8;
+  const halfHr = parseFloat(currentWorkerData.halfHr) || 4;
+  const quarterHr = parseFloat(currentWorkerData.quarterHr) || 2;
+
+  let statusMsg = "";
+  let finalStatus = "absent";
+
+  // সময় দেখে স্ট্যাটাস ক্যালকুলেশন
+  if (diffHrs >= fullHr) {
+    finalStatus = "present";
+    statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Full Present হিসেবে গণ্য হবে। আপনি কি কাজ বন্ধ করতে চান?`;
+  } else if (diffHrs >= halfHr) {
+    finalStatus = "half";
+    statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Half Present হিসেবে গণ্য হবে। আপনি কি কাজ বন্ধ করতে চান?`;
+  } else if (diffHrs >= quarterHr) {
+    finalStatus = "quarter";
+    statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Quarter Present হিসেবে গণ্য হবে। আপনি কি কাজ বন্ধ করতে চান?`;
+  } else {
+    finalStatus = "absent";
+    statusMsg = `আপনি মাত্র ${diffMins} মিনিট কাজ করেছেন। এটি Absent হিসেবে রেকর্ড হবে। আপনি কি কাজ বন্ধ করতে চান?`;
+  }
+
+  // পেন্ডিং ডেটা সেভ করে রাখা
+  pendingStopData = {
     endTime: endTime,
-    durationMin: diffMins
-  });
+    diffMins: diffMins,
+    finalStatus: finalStatus
+  };
+
+  // কাস্টম মডাল দেখানো
+  document.getElementById('modalMessage').textContent = statusMsg;
+  document.getElementById('confirmModal').style.display = 'flex';
+}
+
+// ক্যানসেল করলে
+function cancelStopWork() {
+  document.getElementById('confirmModal').style.display = 'none';
+  pendingStopData = null; // ডেটা মুছে ফেলা
+}
+
+// কনফার্ম করলে (হ্যাঁ)
+async function confirmStopWork() {
+  if(!pendingStopData) return;
   
-  document.getElementById("stopBtn").style.display = "none";
-  document.getElementById("statusText").textContent = "Work Completed for Today";
-  alert("Work stopped! Total Duration: " + diffMins + " minutes");
+  document.getElementById('confirmModal').style.display = 'none';
+  const { endTime, diffMins, finalStatus } = pendingStopData;
+  
+  if(timerInterval) clearInterval(timerInterval);
+  
+  try {
+    await firebase.firestore().collection("attendance").doc(currentAttendanceDocId).update({
+      endTime: endTime,
+      durationMin: diffMins,
+      status: finalStatus
+    });
+    
+    document.getElementById("stopBtn").style.display = "none";
+    document.getElementById("statusText").textContent = "Work Completed for Today (" + finalStatus.toUpperCase() + ")";
+    
+    // সফলভাবে সেভ হলে পেজ রিফ্রেশ করে দেওয়া ভালো
+    setTimeout(() => location.reload(), 1500);
+    
+  } catch(e) {
+    alert("Error saving attendance: " + e.message);
+  }
+  
+  pendingStopData = null;
 }
 
 // ============ SHARE APP (Admin) ============
