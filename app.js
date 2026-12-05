@@ -338,6 +338,7 @@ async function loadWorkers(){
       <div>
         <!-- এখানে editWorker-এ সব প্যারামিটার পাস করা হলো -->
         <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}', ${x.fullHr||8}, ${x.halfHr||4}, ${x.quarterHr||2}, ${x.otHr||8}, '${x.shiftTime||"09:00"}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
+        <button onclick="openRateModal('${d.id}', '${x.name}', '${x.rate}')" style="background:#f59e0b; margin-right:5px;">💵 Rate</button>
         <button onclick="deleteWorker('${d.id}')" style="background:#ef4444;">🗑</button>
       </div>
     </div>`;
@@ -1370,38 +1371,71 @@ async function loadCalendarAndSalary(workerId) {
     }
   });
 
+   // ==========================================
+  // ৪. বেতন হিসাব (রেট হিস্ট্রি সহ)
   // ==========================================
-  // ৪. বেতন হিসাব
-  // ==========================================
-  let dailyRate = 0;
-  let estSalary = 0;
   
-  if (currentWorkerData.salaryType === "monthly") {
-    dailyRate = currentWorkerData.rate / daysInMonth;
-  } else if (currentWorkerData.salaryType === "daily") {
-    dailyRate = currentWorkerData.rate;
-  } else if (currentWorkerData.salaryType === "hourly") {
-    dailyRate = currentWorkerData.rate * 8; 
+  // ওয়ার্কারের রেট হিস্ট্রি আনা
+  const rateHistSnap = await firebase.firestore().collection("rate_history")
+    .where("workerId", "==", workerId).orderBy("effectiveDate", "asc").get();
+    
+  let rateHistory = [];
+  rateHistSnap.docs.forEach(d => {
+    rateHistory.push(d.data());
+  });
+
+  // যদি কোনো রেট হিস্ট্রি না থাকে, তবে বর্তমান রেটকেই ডিফল্ট ধরা হবে
+  if(rateHistory.length === 0) {
+    rateHistory.push({ effectiveDate: monthStart, newRate: currentWorkerData.rate });
   }
 
-  // মোট কাজের দিন (Full + Half/2 + Quarter/4)
-  const effectivePresentDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
-  estSalary = effectivePresentDays * dailyRate;
+  // প্রতিদিনের রেট বের করার ফাংশন
+  function getRateForDate(dateStr) {
+    let activeRate = rateHistory[0].newRate;
+    for(let i = 0; i < rateHistory.length; i++) {
+      if(dateStr >= rateHistory[i].effectiveDate) {
+        activeRate = rateHistory[i].newRate;
+      }
+    }
+    return activeRate;
+  }
 
-  // ==========================================
-  // ৫. ড্যাশবোর্ডে ডেটা দেখানো
-  // ==========================================
+  let totalEarned = 0;
+
+  // ক্যালেন্ডারের প্রতিটি দিনের জন্য আয় হিসাব করা (শুধুমাত্র present/half/quarter এর জন্য)
+  for(let i = 1; i <= daysInMonth; i++) {
+    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
+    const status = attendanceMap[dayStr];
+    
+    if(status) {
+      const dayRate = getRateForDate(dayStr); // ওই দিনের সঠিক রেট
+      let dayDailyRate = dayRate;
+
+      if (currentWorkerData.salaryType === "monthly") {
+        dayDailyRate = dayRate / daysInMonth;
+      } else if (currentWorkerData.salaryType === "hourly") {
+        dayDailyRate = dayRate * 8; // ১ দিন = ৮ ঘণ্টা
+      }
+
+      if(status === "present") totalEarned += dayDailyRate;
+      else if(status === "half") totalEarned += (dayDailyRate * 0.5);
+      else if(status === "quarter") totalEarned += (dayDailyRate * 0.25);
+    }
+  }
+
+  // ড্যাশবোর্ডে দেখানো
   if(document.getElementById("presentDaysDisplay")) {
-    document.getElementById("presentDaysDisplay").textContent = `${effectivePresentDays.toFixed(1)} Days`;
+    const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
+    document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
   }
   if(document.getElementById("totalEarned")) {
-    document.getElementById("totalEarned").textContent = "₹" + estSalary.toFixed(0);
+    document.getElementById("totalEarned").textContent = "₹" + totalEarned.toFixed(0);
   }
   if(document.getElementById("advanceTaken")) {
     document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
   }
   
-  const closingBal = estSalary + bonusTotal - advanceTotal - paidTotal;
+  const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
   if(document.getElementById("closingBalance")) {
     document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
   }
@@ -1710,5 +1744,47 @@ async function loadPaymentHistory(workerId) {
   // অ্যাডভান্সের টাকা সরাসরি স্যালারি সামারিতে আপডেট
   if(document.getElementById("advanceTaken")) {
      document.getElementById("advanceTaken").textContent = "₹" + totalAdv;
+  }
+}
+
+// ============ RATE HISTORY LOGIC ============
+function openRateModal(id, name, currentRate) {
+  document.getElementById('rateWorkerId').value = id;
+  document.getElementById('rateWorkerName').textContent = "Worker: " + name;
+  document.getElementById('rateNewAmount').value = currentRate;
+  document.getElementById('rateEffectiveDate').value = new Date().toISOString().slice(0, 10); // আজকের তারিখ
+  document.getElementById('rateModal').style.display = 'flex';
+}
+
+function closeRateModal() {
+  document.getElementById('rateModal').style.display = 'none';
+}
+
+async function saveNewRate() {
+  const workerId = document.getElementById('rateWorkerId').value;
+  const date = document.getElementById('rateEffectiveDate').value;
+  const newRate = parseFloat(document.getElementById('rateNewAmount').value);
+  
+  if(!date || !newRate) return alert("Please enter date and new rate!");
+
+  try {
+    // ১. ওয়ার্কারের মেইন ডকুমেন্টে বর্তমান রেট আপডেট করা
+    await firebase.firestore().collection("workers").doc(workerId).update({
+      rate: newRate
+    });
+
+    // ২. রেট হিস্ট্রি কালেকশনে নতুন রেকর্ড সেভ করা
+    await firebase.firestore().collection("rate_history").add({
+      workerId: workerId,
+      effectiveDate: date,
+      newRate: newRate,
+      createdAt: Date.now()
+    });
+
+    alert("✅ নতুন রেট সফলভাবে সেভ হয়েছে! তারিখ: " + date);
+    closeRateModal();
+    loadWorkers();
+  } catch(e) {
+    alert("Error: " + e.message);
   }
 }
