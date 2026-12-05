@@ -1300,40 +1300,41 @@ if(attSnap.empty && currentWorkerData) {
     else if(data.status === "quarter") quarterCount++;
   });
   
-  // ২. ক্যালেন্ডার গ্রিড তৈরি (নতুন ডিজাইন)
-  let calHtml = "";
-  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  const currentDay = today.getDate(); // আজকের তারিখ
+  // ২. ক্যালেন্ডার গ্রিড তৈরি
+let calHtml = "";
+const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+const currentDay = today.getDate(); 
+
+for(let i = 1; i <= daysInMonth; i++) {
+  const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
+  let statusClass = "cal-default"; // ডিফল্ট ব্যাকগ্রাউন্ড
+  let icon = "";
   
-  for(let i = 1; i <= daysInMonth; i++) {
-    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
-    let statusClass = "";
-    let icon = "";
-    
-    if(attendanceMap[dayStr]) {
-      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
-      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
-      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
-      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
-    } 
-    else if (i > currentDay) {
-      statusClass = ""; 
-    }
-    else if (i < currentDay) {
-      statusClass = "cal-absent"; icon = "✗";
-    }
-    else if (i === currentDay) {
-      statusClass = "cal-holiday"; 
-    }
-
-    calHtml += `<div class="cal-day ${statusClass}" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px;">
-                  <span>${i}</span>
-                  <span style="font-size: 10px; font-weight: bold;">${icon}</span>
-                </div>`;
+  if(attendanceMap[dayStr]) {
+    if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+    else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+    else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+    else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
+    else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
+  } 
+  else if (i > currentDay) {
+    statusClass = "cal-future"; // ভবিষ্যতের দিন
   }
-  document.getElementById("calendarGrid").innerHTML = calHtml;
+  else if (i < currentDay) {
+    statusClass = "cal-absent"; icon = "✗"; // আগের দিন অনুপস্থিত
+  }
+  else if (i === currentDay) {
+    statusClass = "cal-today"; // আজকের দিন
+    icon = "●";
+  }
 
+  // প্যাডিং বা মার্জিন না নিয়ে সরাসরি স্টাইল দেওয়া হলো
+  calHtml += `<div class="${statusClass}" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155;">
+                <span>${i}</span>
+                <span style="font-size: 10px; font-weight: bold; color: #fff;">${icon}</span>
+              </div>`;
+}
+document.getElementById("calendarGrid").innerHTML = calHtml;
   // ৩. লেজার (অ্যাডভান্স/বোনাস/পেমেন্ট) ডেটা আনা
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("workerId", "==", workerId)
