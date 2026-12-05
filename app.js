@@ -1270,11 +1270,27 @@ async function loadCalendarAndSalary(workerId) {
   const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0'); // লোকাল টাইম
   
   // ১. অ্যাটেনডেন্স ডেটা আনা
-  let attSnap = await firebase.firestore().collection("attendance")
-    .where("workerId", "==", workerId)
-    .where("date", ">=", monthStr + "-01")
-    .where("date", "<=", monthStr + "-31").get();
+  // ১. অ্যাটেনডেন্স ডেটা আনা
+let attSnap = await firebase.firestore().collection("attendance")
+  .where("workerId", "==", workerId)
+  .where("date", ">=", monthStr + "-01")
+  .where("date", "<=", monthStr + "-31").get();
 
+// ⚠️ নতুন ফিক্স: যদি অ্যাটেনডেন্স খালি আসে, তবে নাম্বার দিয়ে ওয়ার্কার আইডি খোঁজা হবে
+if(attSnap.empty && currentWorkerData) {
+  // workers কালেকশনে ওই নাম্বারে যত ওয়ার্কার আছে সবাইকে খোঁজা
+  const wSnap = await firebase.firestore().collection("workers")
+    .where("whatsapp", "==", currentWorkerData.whatsapp).get();
+    
+  if(!wSnap.empty) {
+    // ওই নাম্বারের প্রথম ওয়ার্কারের আইডি দিয়ে আবার চেষ্টা করা
+    const matchedWorkerId = wSnap.docs[0].id;
+    attSnap = await firebase.firestore().collection("attendance")
+      .where("workerId", "==", matchedWorkerId)
+      .where("date", ">=", monthStr + "-01")
+      .where("date", "<=", monthStr + "-31").get();
+  }
+}
   // Fallback: আইডি না মিললে নাম্বার দিয়ে খোঁজা
   if(attSnap.empty && currentWorkerData) {
     const wSnap = await firebase.firestore().collection("workers").where("whatsapp", "==", currentWorkerData.whatsapp).get();
