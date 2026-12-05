@@ -1801,7 +1801,6 @@ async function loadAdminCalendar() {
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const currentDay = today.getDate();
   
-  // ডেটাবেস থেকে এই ওয়ার্কারের এই মাসের অ্যাটেনডেন্স আনা
   let attSnap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId)
     .where("date", ">=", monthStr + "-01")
@@ -1819,6 +1818,7 @@ async function loadAdminCalendar() {
     let statusClass = "cal-future";
     let icon = "";
     
+    // কালার অনুযায়ী স্ট্যাটাস
     if(attendanceMap[dayStr]) {
       if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
       else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
@@ -1832,9 +1832,9 @@ async function loadAdminCalendar() {
     }
 
     // ক্লিক করলে এডিট মডাল ওপেন হবে
-    html += `<div class="${statusClass}" onclick="openAttendanceEditor('${workerId}', '${dayStr}')" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155; cursor: pointer;">
+    html += `<div class="${statusClass}" onclick="openAttendanceEditor('${workerId}', '${dayStr}')" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155; cursor: pointer; color: white;">
               <span>${i}</span>
-              <span style="font-size: 10px; font-weight: bold; color: #fff;">${icon}</span>
+              <span style="font-size: 10px; font-weight: bold;">${icon}</span>
             </div>`;
   }
   document.getElementById('adminCalendarGrid').innerHTML = html;
