@@ -262,7 +262,17 @@ async function addWorker(){
   const rate = parseFloat(document.getElementById('wRate').value);
   const imgUrl = document.getElementById('wImgPreview').dataset.url || "";
   
+ 
   if(!name || !wa || !rate) return alert("Fill all fields!");
+
+  // ⚠️ নতুন চেক: একই নাম্বার আগে থেকে আছে কি না
+  if(!editingWorkerId) {
+    const existing = await firebase.firestore().collection("workers")
+      .where("whatsapp", "==", wa).get();
+    if(!existing.empty) {
+      return alert("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন! ভিন্ন নাম্বার ব্যবহার করুন।");
+    }
+  }
   
   // নতুন ফিল্ডসহ workerData তৈরি
   const workerData = {
