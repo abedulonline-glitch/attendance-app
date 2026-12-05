@@ -26,10 +26,12 @@ function showTab(id){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
   document.getElementById("tab-"+id).classList.add("active");
   
-  // লেজার ট্যাবে ঢুকলে ডেট ও লোড করে নেবে
-  if(id === 'ledger') {
-    document.getElementById('ledgerDate').value = new Date().toISOString().slice(0,10);
-    loadLedger();
+  if(id === 'ledger') { 
+    document.getElementById('ledgerDate').value = new Date().toISOString().slice(0,10); 
+    loadLedger(); 
+  }
+  if(id === 'attendance') {
+    loadAdminCalendar(); // নতুন লাইন
   }
 }
 
@@ -1787,4 +1789,98 @@ async function saveNewRate() {
   } catch(e) {
     alert("Error: " + e.message);
   }
+}
+
+// ============ ADMIN CALENDAR ============
+async function loadAdminCalendar() {
+  const workerId = document.getElementById('attWorker').value;
+  if(!workerId) return;
+  
+  const today = new Date();
+  const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const currentDay = today.getDate();
+  
+  // ডেটাবেস থেকে এই ওয়ার্কারের এই মাসের অ্যাটেনডেন্স আনা
+  let attSnap = await firebase.firestore().collection("attendance")
+    .where("workerId", "==", workerId)
+    .where("date", ">=", monthStr + "-01")
+    .where("date", "<=", monthStr + "-31").get();
+    
+  let attendanceMap = {};
+  attSnap.docs.forEach(doc => {
+    const data = doc.data();
+    attendanceMap[data.date] = data.status;
+  });
+  
+  let html = "";
+  for(let i=1; i<=daysInMonth; i++) {
+    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
+    let statusClass = "cal-future";
+    let icon = "";
+    
+    if(attendanceMap[dayStr]) {
+      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
+      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
+    } else if (i < currentDay) {
+      statusClass = "cal-absent"; icon = "✗";
+    } else if (i === currentDay) {
+      statusClass = "cal-today"; icon = "●";
+    }
+
+    // ক্লিক করলে এডিট মডাল ওপেন হবে
+    html += `<div class="${statusClass}" onclick="openAttendanceEditor('${workerId}', '${dayStr}')" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155; cursor: pointer;">
+              <span>${i}</span>
+              <span style="font-size: 10px; font-weight: bold; color: #fff;">${icon}</span>
+            </div>`;
+  }
+  document.getElementById('adminCalendarGrid').innerHTML = html;
+}
+
+// ক্যালেন্ডারে ক্লিক করলে এডিট পপ-আপ ওপেন হবে
+async function openAttendanceEditor(workerId, dateStr) {
+  // ডেটাবেসে এই দিনের অ্যাটেনডেন্স আছে কি না খোঁজা
+  const snap = await firebase.firestore().collection("attendance")
+    .where("workerId", "==", workerId).where("date", "==", dateStr).get();
+    
+  let currentStatus = "absent";
+  let docId = "";
+  
+  if(!snap.empty) {
+    currentStatus = snap.docs[0].data().status;
+    docId = snap.docs[0].id;
+  }
+  
+  // এডিট মডাল ওপেন করা
+  document.getElementById('editAttId').value = docId;
+  document.getElementById('editAttWorkerName').textContent = `Date: ${dateStr}`;
+  document.getElementById('editAttStatus').value = currentStatus;
+  document.getElementById('editAttModal').style.display = 'flex';
+  
+  // মডালের আপডেট ফাংশন সাময়িকভাবে ওভাররাইড করা (নতুন ডেট হলে)
+  window.updateAttendance = async function() {
+    const newStatus = document.getElementById('editAttStatus').value;
+    const id = document.getElementById('editAttId').value;
+    
+    if(id) {
+      // আগের ডেটা আপডেট
+      await firebase.firestore().collection("attendance").doc(id).update({
+        status: newStatus, updatedAt: Date.now(), manual: true
+      });
+    } else {
+      // নতুন ডেটা তৈরি
+      await firebase.firestore().collection("attendance").add({
+        workerId: workerId, siteId: document.getElementById('attSite').value,
+        date: dateStr, status: newStatus, manual: true, createdAt: Date.now()
+      });
+    }
+    
+    alert("Attendance updated for " + dateStr);
+    closeEditAttModal();
+    loadAdminCalendar(); // ক্যালেন্ডার রিফ্রেশ
+    loadAttendance(); // লিস্ট রিফ্রেশ
+  };
 }
