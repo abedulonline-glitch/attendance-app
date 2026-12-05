@@ -1288,17 +1288,27 @@ if(attSnap.empty && currentWorkerData) {
   }
 }
   let presentCount = 0;
-  let halfCount = 0;
-  let quarterCount = 0;
-  let attendanceMap = {};
+let halfCount = 0;
+let quarterCount = 0;
+let attendanceMap = {};
+
+attSnap.docs.forEach(doc => {
+  const data = doc.data();
+  attendanceMap[data.date] = data.status; // ক্যালেন্ডারের জন্য
   
-  attSnap.docs.forEach(doc => {
-    const data = doc.data();
-    attendanceMap[data.date] = data.status;
-    if(data.status === "present") presentCount++;
-    else if(data.status === "half") halfCount++;
-    else if(data.status === "quarter") quarterCount++;
-  });
+  // হিসাবের জন্য কাউন্ট করা
+  if(data.status === "present") presentCount++;
+  else if(data.status === "half") halfCount++;
+  else if(data.status === "quarter") quarterCount++;
+});
+
+// মোট কাজের দিন (Full + Half/2 + Quarter/4)
+const effectivePresentDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
+
+// ড্যাশবোর্ডে Present Days দেখানো
+if(document.getElementById("presentDaysDisplay")) {
+  document.getElementById("presentDaysDisplay").textContent = `${effectivePresentDays.toFixed(1)} Days`;
+}
   
   // ২. ক্যালেন্ডার গ্রিড তৈরি
 let calHtml = "";
