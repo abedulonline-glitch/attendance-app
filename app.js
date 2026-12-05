@@ -1267,91 +1267,83 @@ async function triggerPanic() {
 
 async function loadCalendarAndSalary(workerId) {
   const today = new Date();
-  // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
-const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
-  // ১. ক্যালেন্ডারের জন্য ডেটা আনা
-  // ১. ক্যালেন্ডারের জন্য ডেটা আনা
-let attSnap = await firebase.firestore().collection("attendance")
-  .where("workerId", "==", workerId)
-  .where("date", ">=", monthStr + "-01")
-  .where("date", "<=", monthStr + "-31").get();
+  const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0'); // লোকাল টাইম
+  
+  // ১. অ্যাটেনডেন্স ডেটা আনা
+  let attSnap = await firebase.firestore().collection("attendance")
+    .where("workerId", "==", workerId)
+    .where("date", ">=", monthStr + "-01")
+    .where("date", "<=", monthStr + "-31").get();
 
-// Fallback: যদি অ্যাটেনডেন্স খালি আসে, তবে নাম্বার দিয়ে ওয়ার্কারের পুরনো আইডি খুঁজবে
-if(attSnap.empty && currentWorkerData) {
-  const wSnap = await firebase.firestore().collection("workers").where("whatsapp", "==", currentWorkerData.whatsapp).get();
-  if(!wSnap.empty) {
-    const oldWorkerId = wSnap.docs[0].id;
-    attSnap = await firebase.firestore().collection("attendance")
-      .where("workerId", "==", oldWorkerId)
-      .where("date", ">=", monthStr + "-01")
-      .where("date", "<=", monthStr + "-31").get();
+  // Fallback: আইডি না মিললে নাম্বার দিয়ে খোঁজা
+  if(attSnap.empty && currentWorkerData) {
+    const wSnap = await firebase.firestore().collection("workers").where("whatsapp", "==", currentWorkerData.whatsapp).get();
+    if(!wSnap.empty) {
+      attSnap = await firebase.firestore().collection("attendance")
+        .where("workerId", "==", wSnap.docs[0].id)
+        .where("date", ">=", monthStr + "-01")
+        .where("date", "<=", monthStr + "-31").get();
+    }
   }
-}
+
   let presentCount = 0;
-let halfCount = 0;
-let quarterCount = 0;
-let attendanceMap = {};
-
-attSnap.docs.forEach(doc => {
-  const data = doc.data();
-  attendanceMap[data.date] = data.status; // ক্যালেন্ডারের জন্য
+  let halfCount = 0;
+  let quarterCount = 0;
+  let attendanceMap = {};
   
-  // হিসাবের জন্য কাউন্ট করা
-  if(data.status === "present") presentCount++;
-  else if(data.status === "half") halfCount++;
-  else if(data.status === "quarter") quarterCount++;
-});
+  attSnap.docs.forEach(doc => {
+    const data = doc.data();
+    attendanceMap[data.date] = data.status;
+    if(data.status === "present") presentCount++;
+    else if(data.status === "half") halfCount++;
+    else if(data.status === "quarter") quarterCount++;
+  });
 
-// মোট কাজের দিন (Full + Half/2 + Quarter/4)
-const effectivePresentDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
-
-// ড্যাশবোর্ডে Present Days দেখানো
-if(document.getElementById("presentDaysDisplay")) {
-  document.getElementById("presentDaysDisplay").textContent = `${effectivePresentDays.toFixed(1)} Days`;
-}
-  
   // ২. ক্যালেন্ডার গ্রিড তৈরি
-let calHtml = "";
-const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-const currentDay = today.getDate(); 
-
-for(let i = 1; i <= daysInMonth; i++) {
-  const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
-  let statusClass = "cal-default"; // ডিফল্ট ব্যাকগ্রাউন্ড
-  let icon = "";
+  let calHtml = "";
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const currentDay = today.getDate(); 
   
-  if(attendanceMap[dayStr]) {
-    if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
-    else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
-    else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-    else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
-    else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
-  } 
-  else if (i > currentDay) {
-    statusClass = "cal-future"; // ভবিষ্যতের দিন
-  }
-  else if (i < currentDay) {
-    statusClass = "cal-absent"; icon = "✗"; // আগের দিন অনুপস্থিত
-  }
-  else if (i === currentDay) {
-    statusClass = "cal-today"; // আজকের দিন
-    icon = "●";
-  }
+  for(let i = 1; i <= daysInMonth; i++) {
+    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
+    let statusClass = "cal-future"; 
+    let icon = "";
+    
+    // আজকের দিন (সবার আগে চেক হবে)
+    if (i === currentDay) {
+      statusClass = "cal-today"; 
+      icon = "●";
+    } 
+    // ভবিষ্যতের দিন
+    else if (i > currentDay) {
+      statusClass = "cal-future"; 
+    } 
+    // অতীতের দিনের ডেটা
+    else if (attendanceMap[dayStr]) {
+      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
+      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
+    } 
+    // আগের দিনে ডেটা না থাকলে
+    else if (i < currentDay) {
+      statusClass = "cal-absent"; icon = "✗";
+    }
 
-  // প্যাডিং বা মার্জিন না নিয়ে সরাসরি স্টাইল দেওয়া হলো
-  calHtml += `<div class="${statusClass}" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155;">
-                <span>${i}</span>
-                <span style="font-size: 10px; font-weight: bold; color: #fff;">${icon}</span>
-              </div>`;
-}
-document.getElementById("calendarGrid").innerHTML = calHtml;
-  // ৩. লেজার (অ্যাডভান্স/বোনাস/পেমেন্ট) ডেটা আনা
+    calHtml += `<div class="${statusClass}" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155;">
+                  <span>${i}</span>
+                  <span style="font-size: 10px; font-weight: bold; color: #fff;">${icon}</span>
+                </div>`;
+  }
+  document.getElementById("calendarGrid").innerHTML = calHtml;
+
+  // ৩. লেজার ডেটা আনা
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("workerId", "==", workerId)
     .where("status", "==", "verified")
     .where("date", ">=", monthStr + "-01").get();
     
-  // Fallback: আইডি না মিললে নাম্বার দিয়ে খোঁজা
   if(ledSnap.empty && currentWorkerData) {
     const wSnap = await firebase.firestore().collection("workers").where("whatsapp", "==", currentWorkerData.whatsapp).get();
     if(!wSnap.empty) {
@@ -1373,7 +1365,7 @@ document.getElementById("calendarGrid").innerHTML = calHtml;
     if(data.type === "payment") paidTotal += data.amount;
   });
 
-  // ৪. বেতন হিসাব (salaryType অনুযায়ী)
+  // ৪. বেতন হিসাব
   let dailyRate = 0;
   let estSalary = 0;
   
@@ -1382,34 +1374,30 @@ document.getElementById("calendarGrid").innerHTML = calHtml;
   } else if (currentWorkerData.salaryType === "daily") {
     dailyRate = currentWorkerData.rate;
   } else if (currentWorkerData.salaryType === "hourly") {
-    dailyRate = currentWorkerData.rate * 8; // ধরে নিচ্ছি ১ দিন = ৮ ঘণ্টা
+    dailyRate = currentWorkerData.rate * 8; 
   }
 
   // মোট কাজের দিন (Full + Half/2 + Quarter/4)
   const effectivePresentDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
   estSalary = effectivePresentDays * dailyRate;
 
-  // ড্যাশবোর্ডে দেখানো
+  // ৫. ড্যাশবোর্ডে ডেটা দেখানো
   if(document.getElementById("presentDaysDisplay")) {
     document.getElementById("presentDaysDisplay").textContent = `${effectivePresentDays.toFixed(1)} Days`;
   }
   if(document.getElementById("totalEarned")) {
     document.getElementById("totalEarned").textContent = "₹" + estSalary.toFixed(0);
   }
-  
-  // অ্যাডভান্স টেকেন এবং ক্লোজিং ব্যালেন্স
   if(document.getElementById("advanceTaken")) {
     document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
   }
-
-  // ক্লোজিং ব্যালেন্স = (মোট বেতন + বোনাস) - (অ্যাডভান্স + পরিশোধিত)
-  const closingBal = estSalary + bonusTotal - advanceTotal - paidTotal;
   
+  const closingBal = estSalary + bonusTotal - advanceTotal - paidTotal;
   if(document.getElementById("closingBalance")) {
     document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
   }
 }
-
+  
 let qrScanner = null;
 let isQrVerified = false;
 let isSelfieVerified = false;
