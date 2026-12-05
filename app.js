@@ -488,18 +488,70 @@ async function manualAttendance(){
   
   if(!date || !workerId) return alert("Select date and worker");
   
-  await firebase.firestore().collection("attendance").add({
-    workerId, siteId, date, status, manual: true, createdAt: Date.now()
-  });
-  alert("Attendance saved!"); loadAttendance();
+  try {
+    // চেক করা হচ্ছে এই ওয়ার্কারের এই দিনের অ্যাটেনডেন্স আগে থেকেই আছে কি না
+    const existing = await firebase.firestore().collection("attendance")
+      .where("workerId", "==", workerId)
+      .where("date", "==", date).get();
+
+    if(!existing.empty) {
+      // আগের রেকর্ড থাকলে সেটি আপডেট করা
+      const docId = existing.docs[0].id;
+      await firebase.firestore().collection("attendance").doc(docId).update({
+        siteId: siteId,
+        status: status,
+        updatedAt: Date.now(),
+        manual: true
+      });
+      alert("Attendance Updated successfully!");
+    } else {
+      // নতুন রেকর্ড তৈরি করা
+      await firebase.firestore().collection("attendance").add({
+        workerId, siteId, date, status, 
+        manual: true, createdAt: Date.now()
+      });
+      alert("Attendance saved!");
+    }
+    
+    loadAttendance();
+    
+  } catch(e) {
+    alert("Error: " + e.message);
+  }
 }
 
 async function loadAttendance(){
   const s = await firebase.firestore().collection("attendance").orderBy("createdAt","desc").limit(20).get();
-  document.getElementById('attList').innerHTML = s.docs.map(d=>{
+  
+  if(s.empty) {
+    document.getElementById('attList').innerHTML = "<p>No recent attendance records.</p>";
+    return;
+  }
+  
+  const workersSnap = await firebase.firestore().collection("workers").get();
+  const workers = {};
+  workersSnap.docs.forEach(d => workers[d.id] = d.data().name);
+
+  let html = "";
+  s.docs.forEach(d => {
     const x = d.data();
-    return `<div class="row">${x.date} — ${x.status.toUpperCase()}</div>`;
-  }).join("");
+    const wName = workers[x.workerId] || "Unknown";
+    const color = x.status === "present" ? "#10b981" : (x.status === "absent" ? "#ef4444" : (x.status === "holiday" ? "#3b82f6" : "#f59e0b"));
+    
+    html += `
+      <div class="row" style="display: flex; justify-content: space-between; padding: 10px; margin-bottom: 5px; background: #1e293b; border-radius: 6px;">
+        <div>
+          <b>${wName}</b> <br>
+          <span style="font-size: 12px; color: #94a3b8;">${x.date}</span>
+        </div>
+        <div style="text-align: right; font-weight: bold; color: ${color};">
+          ${x.status.toUpperCase()}
+        </div>
+      </div>
+    `;
+  });
+  
+  document.getElementById('attList').innerHTML = html;
 }
 
 async function addHoliday(){
