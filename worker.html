@@ -33,11 +33,18 @@
   .stat-box h4 { margin: 5px 0 0 0; font-size: 16px; }
 
   /* Calendar Styles */
-  .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
-  .cal-day { text-align: center; padding: 8px 0; border-radius: 5px; font-size: 12px; background: #334155; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 40px; }
-  .cal-present { background: #10b981; color: white; }
-  .cal-absent { background: #ef4444; color: white; }
-  .cal-holiday { background: #3b82f6; color: white; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+.cal-day { text-align: center; padding: 8px 0; border-radius: 5px; font-size: 12px; background: #334155; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 40px; }
+.cal-present { background: #10b981; color: white; }
+.cal-absent { background: #ef4444; color: white; }
+.cal-holiday { background: #3b82f6; color: white; }
+
+/* নতুন কালার যোগ করা হলো */
+.cal-present { background: #10b981 !important; border-color: #10b981 !important; }
+.cal-absent { background: #ef4444 !important; border-color: #ef4444 !important; }
+.cal-holiday { background: #3b82f6 !important; border-color: #3b82f6 !important; }
+.cal-future { background: #334155 !important; opacity: 0.5; }
+.cal-today { background: #f59e0b !important; border-color: #f59e0b !important; }
 </style>
 </head>
 <body>
