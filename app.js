@@ -1462,6 +1462,23 @@ async function loadCalendarAndSalary(workerId) {
   if(document.getElementById("closingBalance")) {
     document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
   }
+
+  // ⬇️ নিচের অংশটুকু এখানে যোগ করুন ⬇️
+  // ডেটা রিপোর্টের জন্য সেভ করে রাখা
+  wReportData = {
+    name: currentWorkerData.name,
+    month: monthStr,
+    present: presentCount,
+    half: halfCount,
+    quarter: quarterCount,
+    base: totalEarned || 0, 
+    bonus: bonusTotal || 0,
+    advance: advanceTotal || 0,
+    paid: paidTotal || 0,
+    net: closingBal || 0
+  };
+  // ⬆️ এখান পর্যন্ত ⬆️
+
 }
   
 let qrScanner = null;
@@ -1904,4 +1921,62 @@ async function openAttendanceEditor(workerId, dateStr) {
     loadAdminCalendar(); // ক্যালেন্ডার রিফ্রেশ
     loadAttendance(); // লিস্ট রিফ্রেশ
   };
+}
+
+// ============ WORKER SALARY REPORT ============
+// এই ভেরিয়েবলগুলোতে কারেন্ট ডেটা সেভ থাকবে যাতে মডালে পাঠানো যায়
+let wReportData = {}; 
+
+// loadCalendarAndSalary ফাংশনের শেষে ডেটা সেভ করা
+// (আপনার loadCalendarAndSalary ফাংশনে যেখানে totalEarned বের করেছেন, তার ঠিক নিচে নিচের লাইনগুলো যোগ করুন)
+/* 
+  wReportData = {
+    name: currentWorkerData.name,
+    month: monthStr,
+    present: presentCount,
+    half: halfCount,
+    quarter: quarterCount,
+    base: totalEarned,
+    bonus: bonusTotal,
+    advance: advanceTotal,
+    paid: paidTotal,
+    net: (totalEarned + bonusTotal - advanceTotal - paidTotal)
+  };
+*/
+
+function openWorkerReport() {
+  if(!wReportData.name) return alert("Data loading... please wait.");
+  
+  document.getElementById('wRepName').textContent = wReportData.name;
+  document.getElementById('wRepMonth').textContent = "Month: " + wReportData.month + " | " + currentWorkerData.salaryType.toUpperCase();
+  
+  document.getElementById('wRepPresent').textContent = wReportData.present;
+  document.getElementById('wRepHalf').textContent = wReportData.half + " / " + wReportData.quarter;
+  document.getElementById('wRepOt').textContent = "0h"; // আপনি চাইলে OT ডেটাও এখানে পাস করতে পারেন
+  document.getElementById('wRepBase').textContent = "₹" + wReportData.base.toFixed(0);
+  document.getElementById('wRepBonus').textContent = "+₹" + wReportData.bonus;
+  document.getElementById('wRepAdvance').textContent = "-₹" + wReportData.advance;
+  document.getElementById('wRepPaid').textContent = "-₹" + wReportData.paid;
+  document.getElementById('wRepNet').textContent = "₹" + wReportData.net.toFixed(0);
+  
+  document.getElementById('workerReportModal').style.display = 'flex';
+}
+
+function closeWorkerReport() {
+  document.getElementById('workerReportModal').style.display = 'none';
+}
+
+function printWorkerReport() {
+  window.print();
+}
+
+function shareWorkerReport() {
+  const text = `Salary Slip (${wReportData.month})\nName: ${wReportData.name}\nNet Payable: ₹${wReportData.net.toFixed(0)}`;
+  
+  if (navigator.share) {
+    navigator.share({ title: 'Salary Slip', text: text }).catch(console.error);
+  } else {
+    navigator.clipboard.writeText(text);
+    alert("Salary details copied! You can paste it on WhatsApp.");
+  }
 }
