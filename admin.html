@@ -171,11 +171,42 @@
   </section>
 
   <!-- Salary Tab -->
+  <!-- Salary Tab -->
   <section id="tab-salary" class="tab">
     <h3>💰 Salary Report</h3>
-    <input type="month" id="salMonth">
-    <button onclick="loadSalary()">Calculate Salary</button>
-    <div id="salList" style="margin-top: 20px;"></div>
+    <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+      <input type="month" id="salMonth" style="width: 60%;">
+      <button onclick="loadSalarySummary()" style="width: 40%; background: #10b981;">Calculate</button>
+    </div>
+    
+    <!-- সামারি লিস্ট -->
+    <div id="salarySummaryList"></div>
+    
+    <!-- ডিটেইলস ভিউ (প্রথমে হাইড থাকবে) -->
+    <div id="salaryDetailView" style="display: none; background: #0f172a; padding: 15px; border-radius: 8px; margin-top: 20px;">
+      <button onclick="closeSalaryDetail()" style="background: #475569; margin-bottom: 15px; width: auto;">← Back to List</button>
+      
+      <div id="printableArea" style="background: white; color: black; padding: 20px; border-radius: 8px;">
+        <h2 id="detName" style="text-align: center; margin-bottom: 5px;">Worker Name</h2>
+        <p id="detMonth" style="text-align: center; font-size: 14px; margin-bottom: 20px;">Month</p>
+        
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 5px 0;">Present Days:</td> <td style="text-align: right; font-weight: bold;" id="detPresent">0</td></tr>
+          <tr><td style="padding: 5px 0;">Half / Quarter:</td> <td style="text-align: right; font-weight: bold;" id="detHalf">0 / 0</td></tr>
+          <tr><td style="padding: 5px 0;">Overtime Hours:</td> <td style="text-align: right; font-weight: bold;" id="detOt">0h</td></tr>
+          <tr><td style="padding: 5px 0; border-bottom: 1px solid #ccc;">Base Salary:</td> <td style="text-align: right; font-weight: bold; border-bottom: 1px solid #ccc;" id="detBase">₹0</td></tr>
+          <tr><td style="padding: 5px 0;">Bonus:</td> <td style="text-align: right; color: green;" id="detBonus">+₹0</td></tr>
+          <tr><td style="padding: 5px 0;">Advance Taken:</td> <td style="text-align: right; color: red;" id="detAdvance">-₹0</td></tr>
+          <tr><td style="padding: 5px 0; border-bottom: 1px solid #ccc;">Paid Amount:</td> <td style="text-align: right; color: red; border-bottom: 1px solid #ccc;" id="detPaid">-₹0</td></tr>
+          <tr><td style="padding: 10px 0; font-size: 18px; font-weight: bold;">Net Payable:</td> <td style="text-align: right; font-size: 18px; font-weight: bold; color: #10b981;" id="detNet">₹0</td></tr>
+        </table>
+      </div>
+      
+      <div style="display: flex; gap: 10px; margin-top: 15px;">
+        <button onclick="window.print()" style="background: #3b82f6; width: 50%;">🖨️ Print / Download PDF</button>
+        <button onclick="shareSalaryDetails()" style="background: #8b5cf6; width: 50%;">📤 Share</button>
+      </div>
+    </div>
   </section>
 
   <!-- Holidays Tab -->
