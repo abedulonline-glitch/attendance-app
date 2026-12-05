@@ -691,62 +691,50 @@ async function generateQR(){
   }
 }
 
-async function loadSalary(){
-  const month = document.getElementById('salMonth').value; // e.g. "2023-12"
+// গ্লোবাল ভেরিয়েবল
+let currentSalaryData = []; 
+
+async function loadSalarySummary() {
+  const month = document.getElementById('salMonth').value;
   if(!month) return alert("Select month");
   
-  document.getElementById('salList').innerHTML = "Calculating...";
+  document.getElementById('salarySummaryList').innerHTML = "Calculating...";
+  document.getElementById('salaryDetailView').style.display = 'none';
   
-  // ১. মাসের মোট দিন বের করা
   const [year, monthNum] = month.split('-');
   const daysInMonth = new Date(year, monthNum, 0).getDate();
   
-  // ২. সেটিংস থেকে OT Rate আনা
   const setDoc = await firebase.firestore().collection("settings").doc("global").get();
   const globalOtRate = setDoc.exists ? (setDoc.data().otRate || 0) : 0;
 
-  // ৩. ডেটা ফেচ করা (Workers, Attendance, Ledger, Holidays)
   const workersSnap = await firebase.firestore().collection("workers").get();
   const attSnap = await firebase.firestore().collection("attendance")
     .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
   const ledSnap = await firebase.firestore().collection("ledger")
     .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
-  const holSnap = await firebase.firestore().collection("holidays")
-    .where("date", ">=", month + "-01").where("date", "<=", month + "-31").get();
 
-  const holidays = holSnap.docs.map(d=>d.data());
+  currentSalaryData = [];
   let html = "";
 
   workersSnap.docs.forEach(w => {
     const wd = w.data();
     const wId = w.id;
     
-    // এই ওয়ার্কারের অ্যাটেনডেন্স ফিল্টার
     const myAtt = attSnap.docs.map(d=>d.data()).filter(a=>a.workerId === wId);
     
-    let presentDays = 0, halfDays = 0, quarterDays = 0, absentDays = 0, otMins = 0;
-    
+    let presentDays = 0, halfDays = 0, quarterDays = 0, otMins = 0;
     myAtt.forEach(a => {
       if(a.status === "present") presentDays++;
       else if(a.status === "half") halfDays++;
       else if(a.status === "quarter") quarterDays++;
-      else if(a.status === "absent") absentDays++;
       
       if(a.durationMin && wd.otHr) {
         const workedHrs = a.durationMin / 60;
-        if(workedHrs > wd.otHr) {
-           otMins += (workedHrs - wd.otHr) * 60; // অতিরিক্ত সময়
-        }
+        if(workedHrs > wd.otHr) otMins += (workedHrs - wd.otHr) * 60;
       }
     });
 
-    // পেইড হলিডে যোগ করা
-    const paidHolidays = holidays.filter(h => h.paid).length;
-    presentDays += paidHolidays;
-
-    // এই ওয়ার্কারের লেজার ফিল্টার
     const myLedger = ledSnap.docs.map(d=>d.data()).filter(l=>l.workerId === wId && l.status === "verified");
-    
     let totalAdvance = 0, totalBonus = 0, totalPaid = 0;
     myLedger.forEach(l => {
       if(l.type === "advance") totalAdvance += l.amount;
@@ -754,61 +742,94 @@ async function loadSalary(){
       if(l.type === "payment") totalPaid += l.amount;
     });
 
-    // 💰 স্যালারি ক্যালকুলেশন
     let baseRate = wd.rate;
     let dailyRate = 0;
     let gross = 0;
     
     if(wd.salaryType === "monthly") {
       dailyRate = baseRate / daysInMonth;
-      
-      // Gross = (Full Days * dailyRate) + (Half Days * dailyRate/2) + (Quarter * dailyRate/4)
       gross = (presentDays * dailyRate) + (halfDays * (dailyRate/2)) + (quarterDays * (dailyRate/4));
-      
     } else if(wd.salaryType === "daily") {
       dailyRate = baseRate;
       gross = (presentDays * dailyRate) + (halfDays * (dailyRate/2)) + (quarterDays * (dailyRate/4));
-      
     } else if(wd.salaryType === "hourly") {
-      // যদি ঘণ্টাপ্রতি রেট হয়
       const totalHrs = (presentDays * 8) + (halfDays * 4) + (quarterDays * 2);
       gross = totalHrs * baseRate;
     }
 
-    // ওভারটাইম বোনাস
     const otHours = otMins / 60;
-    const otRate = globalOtRate > 0 ? globalOtRate : baseRate; // যদি গ্লোবাল OT রেট না থাকে তবে বেস রেট
+    const otRate = globalOtRate > 0 ? globalOtRate : baseRate;
     const otAmount = otHours * otRate;
-
-    // ফাইনাল পে
     const netPayable = gross + totalBonus + otAmount - totalAdvance - totalPaid;
 
-    // ডিজাইন
+    // ডেটা সেভ করে রাখা যাতে ডিটেইলসে দেখানো যায়
+    currentSalaryData.push({
+      id: wId, name: wd.name, salaryType: wd.salaryType, 
+      presentDays, halfDays, quarterDays, otHours, 
+      gross, otAmount, totalBonus, totalAdvance, totalPaid, netPayable
+    });
+
+    // সামারি কার্ড তৈরি
     html += `
-      <div class="row" style="flex-direction: column; align-items: flex-start; padding: 15px; background: #1e293b; border-radius: 8px; margin-bottom: 10px;">
-        <h4 style="margin: 0 0 5px 0; color: #60a5fa;">${wd.name} <span style="font-size:12px; font-weight:normal;">(${wd.salaryType})</span></h4>
-        <p style="margin: 0 0 10px 0; font-size: 12px; color: #94a3b8;">
-          Present: ${presentDays} | Half: ${halfDays} | Qtr: ${quarterDays} | OT: ${otHours.toFixed(1)}h
-        </p>
-        
-        <div style="display: grid; grid-template-columns: 1fr 1fr; width: 100%; font-size: 13px;">
-          <p style="margin:2px 0;">Base Salary:</p> <p style="margin:2px 0; text-align:right;">₹${gross.toFixed(0)}</p>
-          <p style="margin:2px 0;">Overtime:</p> <p style="margin:2px 0; text-align:right; color:#f59e0b;">+₹${otAmount.toFixed(0)}</p>
-          <p style="margin:2px 0;">Bonus:</p> <p style="margin:2px 0; text-align:right; color:#10b981;">+₹${totalBonus}</p>
-          <p style="margin:2px 0;">Advance:</p> <p style="margin:2px 0; text-align:right; color:#ef4444;">-₹${totalAdvance}</p>
-          <p style="margin:2px 0;">Paid:</p> <p style="margin:2px 0; text-align:right; color:#ef4444;">-₹${totalPaid}</p>
+      <div class="row" style="display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #1e293b; margin-bottom: 10px; border-radius: 8px; border-left: 4px solid #3b82f6;">
+        <div>
+          <h4 style="margin: 0 0 5px 0; color: #60a5fa;">${wd.name}</h4>
+          <span style="font-size: 12px; color: #94a3b8;">Net Payable:</span>
+          <span style="font-size: 16px; font-weight: bold; color: #10b981;">₹${netPayable.toFixed(0)}</span>
         </div>
-        
-        <hr style="width: 100%; border-color: #334155; margin: 10px 0;">
-        <div style="display: flex; justify-content: space-between; width: 100%; font-weight: bold;">
-          <span>Net Payable:</span>
-          <span style="color: #10b981; font-size: 16px;">₹${netPayable.toFixed(0)}</span>
-        </div>
+        <button onclick="viewSalaryDetail('${wId}')" style="background: #3b82f6; padding: 8px 15px; width: auto;">Details</button>
       </div>
     `;
   });
   
-  document.getElementById('salList').innerHTML = html || "No data for this month";
+  document.getElementById('salarySummaryList').innerHTML = html || "No data for this month";
+}
+
+// ডিটেইলস দেখানোর ফাংশন
+function viewSalaryDetail(workerId) {
+  const data = currentSalaryData.find(d => d.id === workerId);
+  if(!data) return;
+  
+  const monthVal = document.getElementById('salMonth').value;
+  
+  document.getElementById('detName').textContent = data.name;
+  document.getElementById('detMonth').textContent = "Month: " + monthVal + " | Type: " + data.salaryType;
+  document.getElementById('detPresent').textContent = data.presentDays;
+  document.getElementById('detHalf').textContent = data.halfDays + " / " + data.quarterDays;
+  document.getElementById('detOt').textContent = data.otHours.toFixed(1) + "h";
+  document.getElementById('detBase').textContent = "₹" + data.gross.toFixed(0);
+  document.getElementById('detBonus').textContent = "+₹" + data.totalBonus;
+  document.getElementById('detAdvance').textContent = "-₹" + data.totalAdvance;
+  document.getElementById('detPaid').textContent = "-₹" + data.totalPaid;
+  document.getElementById('detNet').textContent = "₹" + data.netPayable.toFixed(0);
+  
+  // ডিটেইল ভিউ দেখানো এবং সামারি লুকানো
+  document.getElementById('salarySummaryList').style.display = 'none';
+  document.getElementById('salaryDetailView').style.display = 'block';
+}
+
+function closeSalaryDetail() {
+  document.getElementById('salaryDetailView').style.display = 'none';
+  document.getElementById('salarySummaryList').style.display = 'block';
+}
+
+// শেয়ার ফাংশন
+function shareSalaryDetails() {
+  const name = document.getElementById('detName').textContent;
+  const net = document.getElementById('detNet').textContent;
+  const month = document.getElementById('detMonth').textContent;
+  
+  const text = `Salary Slip for ${name}\n${month}\nNet Payable: ${net}`;
+  
+  if (navigator.share) {
+    navigator.share({
+      title: 'Salary Slip',
+      text: text
+    }).catch(console.error);
+  } else {
+    navigator.clipboard.writeText(text);
+    alert("Salary details copied to clipboard!");
+  }
 }
 
 // Quick Assign ফাংশন
