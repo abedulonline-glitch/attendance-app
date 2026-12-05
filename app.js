@@ -1276,15 +1276,17 @@ async function loadCalendarAndSalary(workerId) {
     .where("date", "<=", monthStr + "-31").get();
 
   let presentCount = 0;
+  let halfCount = 0;
+  let quarterCount = 0;
   let attendanceMap = {};
   
   attSnap.docs.forEach(doc => {
     const data = doc.data();
     attendanceMap[data.date] = data.status;
     if(data.status === "present") presentCount++;
+    else if(data.status === "half") halfCount++;
+    else if(data.status === "quarter") quarterCount++;
   });
-
-  document.getElementById("totalPresent").textContent = `${presentCount} Days`;
   
   // ২. ক্যালেন্ডার গ্রিড তৈরি (নতুন ডিজাইন)
   let calHtml = "";
@@ -1296,7 +1298,6 @@ async function loadCalendarAndSalary(workerId) {
     let statusClass = "";
     let icon = "";
     
-    // যদি ওই দিনের অ্যাটেনডেন্স ডেটা থাকে
     if(attendanceMap[dayStr]) {
       if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
       else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
@@ -1304,17 +1305,14 @@ async function loadCalendarAndSalary(workerId) {
       else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
       else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
     } 
-    // যদি ভবিষ্যতের তারিখ হয় (এখনো আসেনি)
     else if (i > currentDay) {
-      statusClass = ""; // ধূসর বা ডিফল্ট
+      statusClass = ""; 
     }
-    // যদি আজকের আগের কোনো দিনের ডেটা না থাকে (মানে অনুপস্থিত)
     else if (i < currentDay) {
       statusClass = "cal-absent"; icon = "✗";
     }
-    // আজকের দিন (যদি এখনো কাজ শুরু না করে থাকে)
     else if (i === currentDay) {
-      statusClass = "cal-holiday"; // আজকের দিনটি হাইলাইট করার জন্য
+      statusClass = "cal-holiday"; 
     }
 
     calHtml += `<div class="cal-day ${statusClass}" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px;">
@@ -1324,7 +1322,7 @@ async function loadCalendarAndSalary(workerId) {
   }
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
-  // ৩. স্যালারি ও অ্যাডভান্স সামারি ক্যালকুলেশন (বর্তমান মাসের)
+  // ৩. লেজার (অ্যাডভান্স/বোনাস/পেমেন্ট) ডেটা আনা
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("workerId", "==", workerId)
     .where("status", "==", "verified")
@@ -1352,28 +1350,41 @@ async function loadCalendarAndSalary(workerId) {
     if(data.type === "payment") paidTotal += data.amount;
   });
 
-  // অ্যাডভান্স টেকেন এবং ক্লোজিং ব্যালেন্স
-  document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
-  
   // ৪. বেতন হিসাব (salaryType অনুযায়ী)
   let dailyRate = 0;
   let estSalary = 0;
   
   if (currentWorkerData.salaryType === "monthly") {
     dailyRate = currentWorkerData.rate / daysInMonth;
-    estSalary = presentCount * dailyRate;
   } else if (currentWorkerData.salaryType === "daily") {
     dailyRate = currentWorkerData.rate;
-    estSalary = presentCount * dailyRate;
   } else if (currentWorkerData.salaryType === "hourly") {
     dailyRate = currentWorkerData.rate * 8; // ধরে নিচ্ছি ১ দিন = ৮ ঘণ্টা
-    estSalary = presentCount * dailyRate;
+  }
+
+  // মোট কাজের দিন (Full + Half/2 + Quarter/4)
+  const effectivePresentDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
+  estSalary = effectivePresentDays * dailyRate;
+
+  // ড্যাশবোর্ডে দেখানো
+  if(document.getElementById("presentDaysDisplay")) {
+    document.getElementById("presentDaysDisplay").textContent = `${effectivePresentDays.toFixed(1)} Days`;
+  }
+  if(document.getElementById("totalEarned")) {
+    document.getElementById("totalEarned").textContent = "₹" + estSalary.toFixed(0);
+  }
+  
+  // অ্যাডভান্স টেকেন এবং ক্লোজিং ব্যালেন্স
+  if(document.getElementById("advanceTaken")) {
+    document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
   }
 
   // ক্লোজিং ব্যালেন্স = (মোট বেতন + বোনাস) - (অ্যাডভান্স + পরিশোধিত)
   const closingBal = estSalary + bonusTotal - advanceTotal - paidTotal;
   
-  document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
+  if(document.getElementById("closingBalance")) {
+    document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
+  }
 }
 
 let qrScanner = null;
