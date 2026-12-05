@@ -153,11 +153,14 @@
   <option value="holiday">Holiday (Paid)</option>
 </select>
     <button onclick="manualAttendance()">Save Attendance</button>
-    <div id="attList" style="margin-top: 20px;"></div>
-   <div style="margin-top: 20px; background: #1e293b; padding: 15px; border-radius: 8px;">
-      <h4 style="margin-top: 0; font-size: 14px; color: #60a5fa;">📅 Monthly Calendar (Click to Edit)</h4>
-      <div id="adminCalendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;"></div>
-    </div>
+<!-- পুরনো লিস্ট হাইড করা হলো -->
+<div id="attList" style="display: none;"></div>
+
+<!-- নতুন ক্যালেন্ডার -->
+<div style="margin-top: 20px; background: #1e293b; padding: 15px; border-radius: 8px;">
+  <h4 style="margin-top: 0; font-size: 14px; color: #60a5fa;">📅 Monthly Calendar (Click to Edit)</h4>
+  <div id="adminCalendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;"></div>
+</div>
   </section>
 
   <!-- Salary Tab -->
