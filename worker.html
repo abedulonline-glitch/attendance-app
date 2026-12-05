@@ -45,6 +45,13 @@
 .cal-holiday { background: #3b82f6 !important; border-color: #3b82f6 !important; }
 .cal-future { background: #334155 !important; opacity: 0.5; }
 .cal-today { background: #f59e0b !important; border-color: #f59e0b !important; }
+
+@media print {
+  body * { visibility: hidden; }
+  #workerPrintableArea, #workerPrintableArea * { visibility: visible; }
+  #workerPrintableArea { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; border: none; }
+}
+
 </style>
 </head>
 <body>
