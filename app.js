@@ -1301,39 +1301,46 @@ async function triggerPanic() {
 
 async function loadCalendarAndSalary(workerId) {
   const today = new Date();
-  // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
-  const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
-  const monthStart = monthStr + "-01";
-  const monthEnd = monthStr + "-31";
-  
-  // ==========================================
-  // ১. অ্যাটেনডেন্স ডেটা আনা (স্মার্ট ফিল্টার)
-  // ==========================================
-  // শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে, যাতে ইনডেক্স এরর না আসে
-  let attSnap = await firebase.firestore().collection("attendance")
-    .where("date", ">=", monthStart)
-    .where("date", "<=", monthEnd).get();
+// লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
+const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
+const monthStart = monthStr + "-01";
+const monthEnd = monthStr + "-31";
 
-  let presentCount = 0;
-  let halfCount = 0;
-  let quarterCount = 0;
-  let attendanceMap = {};
+// ==========================================
+// ১. অ্যাটেনডেন্স ডেটা আনা (স্মার্ট ফিল্টার)
+// ==========================================
+
+// ওয়ার্কারের নাম্বারের শেষ ১০ ডিজিট বের করা
+const myWa = currentWorkerData.whatsapp ? currentWorkerData.whatsapp.replace(/\D/g, '').slice(-10) : "";
+
+// শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে, যাতে ইনডেক্স এরর না আসে
+let attSnap = await firebase.firestore().collection("attendance")
+  .where("date", ">=", monthStart)
+  .where("date", "<=", monthEnd).get();
+
+let presentCount = 0;
+let halfCount = 0;
+let quarterCount = 0;
+let attendanceMap = {};
+
+// ওয়ার্কারের আইডি অথবা WhatsApp নাম্বার (শেষ ১০ ডিজিট) দিয়ে ডেটা ফিল্টার করা
+attSnap.docs.forEach(doc => {
+  const data = doc.data();
+  const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
   
-  // ওয়ার্কারের আইডি অথবা WhatsApp নাম্বার দিয়ে ডেটা ফিল্টার করা
-  attSnap.docs.forEach(doc => {
-    const data = doc.data();
-    const isMyData = (data.workerId === workerId) || 
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp) ||
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp.replace(/\D/g,'')); // নাম্বার ক্লিন করে ম্যাচ
+  // 🔥 নিনজা ফিল্টার: আইডি মিললেই হবে, অথবা শেষ ১০ ডিজিটের নাম্বার মিললেই হবে
+  const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
+  
+  if(isMyData) {
+    // ক্যালেন্ডারে রঙ দেখানোর জন্য ম্যাপে সেভ করা
+    attendanceMap[data.date] = data.status;
     
-    if(isMyData) {
-      attendanceMap[data.date] = data.status;
-      if(data.status === "present") presentCount++;
-      else if(status === "half") { statusClass = "cal-half"; icon = "½"; halfCount++; }
-      else if(status === "quarter") { statusClass = "cal-quarter"; icon = "¼"; quarterCount++; }
-    }
-  });
-
+    // কাউন্ট করা (এখানে data.status ব্যবহার করা হয়েছে, যা আগে ভুল ছিল)
+    if(data.status === "present") presentCount++;
+    else if(data.status === "half") halfCount++;
+    else if(data.status === "quarter") quarterCount++;
+  }
+});
   // ==========================================
   // ২. ক্যালেন্ডার গ্রিড তৈরি
   // ==========================================
