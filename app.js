@@ -514,6 +514,10 @@ async function manualAttendance(){
   const status = document.getElementById('attStatus').value;
   
   if(!date || !workerId) return alert("Select date and worker");
+
+  // ⚠️ ওয়ার্কারের নাম্বার ড্রপডাউন থেকে বের করা
+  const selectedOptionText = document.getElementById('attWorker').options[document.getElementById('attWorker').selectedIndex].text;
+  const workerWa = selectedOptionText.match(/\(([^)]+)\)/)[1]; // ব্র্যাকেটের ভেতরের নাম্বার
   
   try {
     // চেক করা হচ্ছে এই ওয়ার্কারের এই দিনের অ্যাটেনডেন্স আগে থেকেই আছে কি না
@@ -527,17 +531,21 @@ async function manualAttendance(){
       await firebase.firestore().collection("attendance").doc(docId).update({
         siteId: siteId,
         status: status,
+        whatsapp: workerWa, // ⚠️ আপডেটের সময়ও নাম্বার যুক্ত করা
         updatedAt: Date.now(),
         manual: true
       });
       alert("Attendance Updated successfully!");
     } else {
       // নতুন রেকর্ড তৈরি করা
-          await firebase.firestore().collection("attendance").add({
+      await firebase.firestore().collection("attendance").add({
         workerId: workerId,
-        whatsapp: document.getElementById('attWorker').options[document.getElementById('attWorker').selectedIndex].text.split('(')[1].replace(')',''), // নাম্বার বের করে নেওয়া
-        siteId: siteId, date: date, status: status, 
-        manual: true, createdAt: Date.now()
+        whatsapp: workerWa, // ⚠️ নতুন রেকর্ডে নাম্বার যুক্ত করা
+        siteId: siteId, 
+        date: date, 
+        status: status, 
+        manual: true, 
+        createdAt: Date.now()
       });
       alert("Attendance saved!");
     }
