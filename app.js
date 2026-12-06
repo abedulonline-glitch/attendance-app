@@ -198,7 +198,8 @@ async function loadSites(){
     html += `<div class="row">
       🏗 <b>${x.name}</b> — ${x.radius}m
       <div>
-        <button onclick="editSite('${d.id}', ${x.lat}, ${x.lng}, '${x.name.replace(/'/g, "\\'")}', '${(x.address||'').replace(/'/g, "\\'")}', ${x.radius||100}, '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
+        <button onclick="editSite('${d.id}', ${x.lat}, ${x.lng}, '${x.name}', '${x.address}', '${x.radius}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
+        <button onclick="deleteSite('${d.id}')" style="background:#ef4444;">🗑</button>
       </div>
     </div>`;
     options += `<option value="${d.id}">${x.name}</option>`;
@@ -212,17 +213,14 @@ async function loadSites(){
 }
 
 function editSite(id, lat, lng, name, address, radius, imgUrl) {
-  editingSiteId = id; // এডিট মোড অন করা
-  
-  // ১. ইনপুট ফিল্ডগুলোতে ডেটা বসানো
+  editingSiteId = id;
   document.getElementById('siteName').value = name;
   document.getElementById('siteAddr').value = address;
   document.getElementById('siteRadius').value = radius;
   document.getElementById('siteLat').value = lat;
   document.getElementById('siteLng').value = lng;
   
-  // ২. ছবি থাকলে প্রিভিউ দেখানো
-  if(imgUrl && imgUrl !== "undefined") {
+  if(imgUrl) {
     document.getElementById('siteImgPreview').src = imgUrl;
     document.getElementById('siteImgPreview').style.display = 'block';
     document.getElementById('siteImgPreview').dataset.url = imgUrl;
@@ -231,25 +229,13 @@ function editSite(id, lat, lng, name, address, radius, imgUrl) {
     document.getElementById('siteImgPreview').dataset.url = '';
   }
 
-  // ৩. ম্যাপে পিন বসানো
-  if (map && marker) {
-    map.setView([lat, lng], 17);
-    marker.setLatLng([lat, lng]);
-  }
+  map.setView([lat, lng], 17);
+  marker.setLatLng([lat, lng]);
   
-  // ৪. বাটনগুলো পরিবর্তন করা
-  const saveBtn = document.getElementById('saveSiteBtn');
-  if(saveBtn) {
-    saveBtn.textContent = "Update Site";
-    saveBtn.style.background = "#3b82f6";
-  }
+  document.getElementById('saveSiteBtn').textContent = "Update Site";
+  document.getElementById('saveSiteBtn').style.background = "#3b82f6";
+  document.getElementById('cancelSiteBtn').style.display = "block";
   
-  const cancelBtn = document.getElementById('cancelSiteBtn');
-  if(cancelBtn) {
-    cancelBtn.style.display = "block";
-  }
-  
-  // ৫. স্ক্রল করে উপরে আনা যাতে ইউজার ফর্মটি দেখতে পায়
   document.getElementById('tab-sites').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -514,10 +500,6 @@ async function manualAttendance(){
   const status = document.getElementById('attStatus').value;
   
   if(!date || !workerId) return alert("Select date and worker");
-
-  // ⚠️ ওয়ার্কারের নাম্বার ড্রপডাউন থেকে বের করা
-  const selectedOptionText = document.getElementById('attWorker').options[document.getElementById('attWorker').selectedIndex].text;
-  const workerWa = selectedOptionText.match(/\(([^)]+)\)/)[1]; // ব্র্যাকেটের ভেতরের নাম্বার
   
   try {
     // চেক করা হচ্ছে এই ওয়ার্কারের এই দিনের অ্যাটেনডেন্স আগে থেকেই আছে কি না
@@ -531,7 +513,6 @@ async function manualAttendance(){
       await firebase.firestore().collection("attendance").doc(docId).update({
         siteId: siteId,
         status: status,
-        whatsapp: workerWa, // ⚠️ আপডেটের সময়ও নাম্বার যুক্ত করা
         updatedAt: Date.now(),
         manual: true
       });
@@ -539,13 +520,8 @@ async function manualAttendance(){
     } else {
       // নতুন রেকর্ড তৈরি করা
       await firebase.firestore().collection("attendance").add({
-        workerId: workerId,
-        whatsapp: workerWa, // ⚠️ নতুন রেকর্ডে নাম্বার যুক্ত করা
-        siteId: siteId, 
-        date: date, 
-        status: status, 
-        manual: true, 
-        createdAt: Date.now()
+        workerId, siteId, date, status, 
+        manual: true, createdAt: Date.now()
       });
       alert("Attendance saved!");
     }
@@ -1325,47 +1301,46 @@ async function triggerPanic() {
 
 async function loadCalendarAndSalary(workerId) {
   const today = new Date();
+  // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
   const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
   const monthStart = monthStr + "-01";
   const monthEnd = monthStr + "-31";
   
   // ==========================================
-  // ১. সব অ্যাটেনডেন্স ডেটা আনা (ফিল্টার ছাড়া)
+  // ১. অ্যাটেনডেন্স ডেটা আনা (স্মার্ট ফিল্টার)
   // ==========================================
+  // শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে, যাতে ইনডেক্স এরর না আসে
   let attSnap = await firebase.firestore().collection("attendance")
     .where("date", ">=", monthStart)
     .where("date", "<=", monthEnd).get();
 
+  let presentCount = 0;
+  let halfCount = 0;
+  let quarterCount = 0;
   let attendanceMap = {};
   
-  // ওয়ার্কারের নাম্বারের শেষ ১০ ডিজিট বের করা (নিরাপত্তার জন্য)
-  const myWa = currentWorkerData.whatsapp ? currentWorkerData.whatsapp.replace(/\D/g, '').slice(-10) : "";
-
+  // ওয়ার্কারের আইডি অথবা WhatsApp নাম্বার দিয়ে ডেটা ফিল্টার করা
   attSnap.docs.forEach(doc => {
     const data = doc.data();
-    const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
-    
-    // 🔥 নিনজা টেকনিক: আইডি মিলুক বা না মিলুক, নাম্বারের শেষ ১০ ডিজিট মিললেই সেটি এই ওয়ার্কারের ডেটা
-    const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
+    const isMyData = (data.workerId === workerId) || 
+                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp) ||
+                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp.replace(/\D/g,'')); // নাম্বার ক্লিন করে ম্যাচ
     
     if(isMyData) {
-      // যদি একই দিনে একাধিক রেকর্ড থাকে, তবে স্ট্যাটাসটি ওভাররাইট হবে
       attendanceMap[data.date] = data.status;
+      if(data.status === "present") presentCount++;
+      else if(data.status === "half") halfCount++;
+      else if(data.status === "quarter") quarterCount++;
     }
   });
 
   // ==========================================
-  // ২. ক্যালেন্ডার গ্রিড তৈরি (এখানেই কাউন্ট করব)
+  // ২. ক্যালেন্ডার গ্রিড তৈরি
   // ==========================================
   let calHtml = "";
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const currentDay = today.getDate(); 
   
-  // কাউন্ট ভেরিয়েবল
-  let presentCount = 0;
-  let halfCount = 0;
-  let quarterCount = 0;
-
   for(let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     let statusClass = "cal-future"; 
@@ -1379,24 +1354,11 @@ async function loadCalendarAndSalary(workerId) {
       statusClass = "cal-future"; 
     } 
     else if (attendanceMap[dayStr]) {
-      const status = attendanceMap[dayStr];
-      if(status === "present") { 
-        statusClass = "cal-present"; 
-        icon = "✓"; 
-        presentCount++; // 🔥 ক্যালেন্ডারে দেখাচ্ছে, তাই কাউন্ট হচ্ছে
-      }
-      else if(status === "absent") { statusClass = "cal-absent"; icon = "✗"; }
-      else if(status === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-      else if(status === "half") { 
-        statusClass = "cal-present"; 
-        icon = "½"; 
-        halfCount++; // 🔥 কাউন্ট হচ্ছে
-      }
-      else if(status === "quarter") { 
-        statusClass = "cal-present"; 
-        icon = "¼"; 
-        quarterCount++; // 🔥 কাউন্ট হচ্ছে
-      }
+      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
+      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
     } 
     else if (i < currentDay) {
       statusClass = "cal-absent"; icon = "✗";
@@ -1410,8 +1372,9 @@ async function loadCalendarAndSalary(workerId) {
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
   // ==========================================
-  // ৩. লেজার ডেটা আনা
+  // ৩. লেজার ডেটা আনা (স্মার্ট ফিল্টার)
   // ==========================================
+  // এখানেও শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("date", ">=", monthStart).get();
     
@@ -1421,8 +1384,8 @@ async function loadCalendarAndSalary(workerId) {
   
   ledSnap.docs.forEach(d => {
     const data = d.data();
-    const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
-    const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
+    const isMyData = (data.workerId === workerId) || 
+                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp);
                      
     if(isMyData && data.status === "verified") {
       if(data.type === "advance") advanceTotal += data.amount;
@@ -1431,9 +1394,11 @@ async function loadCalendarAndSalary(workerId) {
     }
   });
 
-  // ==========================================
+   // ==========================================
   // ৪. বেতন হিসাব (রেট হিস্ট্রি সহ)
   // ==========================================
+  
+  // ওয়ার্কারের রেট হিস্ট্রি আনা
   const rateHistSnap = await firebase.firestore().collection("rate_history")
     .where("workerId", "==", workerId).orderBy("effectiveDate", "asc").get();
     
@@ -1442,10 +1407,12 @@ async function loadCalendarAndSalary(workerId) {
     rateHistory.push(d.data());
   });
 
+  // যদি কোনো রেট হিস্ট্রি না থাকে, তবে বর্তমান রেটকেই ডিফল্ট ধরা হবে
   if(rateHistory.length === 0) {
     rateHistory.push({ effectiveDate: monthStart, newRate: currentWorkerData.rate });
   }
 
+  // প্রতিদিনের রেট বের করার ফাংশন
   function getRateForDate(dateStr) {
     let activeRate = rateHistory[0].newRate;
     for(let i = 0; i < rateHistory.length; i++) {
@@ -1458,18 +1425,19 @@ async function loadCalendarAndSalary(workerId) {
 
   let totalEarned = 0;
 
+  // ক্যালেন্ডারের প্রতিটি দিনের জন্য আয় হিসাব করা (শুধুমাত্র present/half/quarter এর জন্য)
   for(let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     const status = attendanceMap[dayStr];
     
     if(status) {
-      const dayRate = getRateForDate(dayStr); 
+      const dayRate = getRateForDate(dayStr); // ওই দিনের সঠিক রেট
       let dayDailyRate = dayRate;
 
       if (currentWorkerData.salaryType === "monthly") {
         dayDailyRate = dayRate / daysInMonth;
       } else if (currentWorkerData.salaryType === "hourly") {
-        dayDailyRate = dayRate * 8; 
+        dayDailyRate = dayRate * 8; // ১ দিন = ৮ ঘণ্টা
       }
 
       if(status === "present") totalEarned += dayDailyRate;
@@ -1478,9 +1446,7 @@ async function loadCalendarAndSalary(workerId) {
     }
   }
 
-  // ==========================================
-  // ৫. ড্যাশবোর্ডে ডেটা দেখানো
-  // ==========================================
+  // ড্যাশবোর্ডে দেখানো
   if(document.getElementById("presentDaysDisplay")) {
     const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
     document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
@@ -1497,7 +1463,8 @@ async function loadCalendarAndSalary(workerId) {
     document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
   }
 
-  // ডেটা রিপোর্টের জন্য সেভ
+  // ⬇️ নিচের অংশটুকু এখানে যোগ করুন ⬇️
+  // ডেটা রিপোর্টের জন্য সেভ করে রাখা
   wReportData = {
     name: currentWorkerData.name,
     month: monthStr,
@@ -1510,6 +1477,8 @@ async function loadCalendarAndSalary(workerId) {
     paid: paidTotal || 0,
     net: closingBal || 0
   };
+  // ⬆️ এখান পর্যন্ত ⬆️
+
 }
   
 let qrScanner = null;
@@ -1725,12 +1694,8 @@ document.addEventListener("DOMContentLoaded", () => {
 // ============ WORKER PAYMENT VERIFICATION ============
 async function loadPendingPayments(workerId) {
   try {
-    // ১. প্রথমে ওয়ার্কারের নাম্বার বের করা
-    const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
-    const wData = wDoc.data();
-    
-    // ২. সব পেন্ডিং লেজার ডেটা আনা
     const snap = await firebase.firestore().collection("ledger")
+      .where("workerId", "==", workerId)
       .where("status", "==", "pending").get();
       
     const section = document.getElementById('pendingPaymentSection');
@@ -1744,29 +1709,23 @@ async function loadPendingPayments(workerId) {
     section.style.display = 'block';
     let html = "";
     
-    // ৩. শুধু এই ওয়ার্কারের ডেটা ফিল্টার করা (আইডি বা নাম্বার দিয়ে)
-    snap.docs.forEach(doc => {
+    // ডেটগুলো সর্ট করা
+    const docs = snap.docs.sort((a,b) => b.data().createdAt - a.data().createdAt);
+    
+    docs.forEach(doc => {
       const x = doc.data();
-      const isMine = (x.workerId === workerId) || (x.whatsapp === wData.whatsapp);
-      
-      if(isMine) {
-        html += `
-          <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #f59e0b;">
-            <p style="margin: 0 0 5px 0; font-size: 14px;">
-              <b>${x.type.toUpperCase()}</b>: ₹${x.amount} <br>
-              <span style="font-size: 12px; color: #94a3b8;">${x.date} | Note: ${x.note || 'N/A'}</span>
-            </p>
-            <button onclick="acceptPayment('${doc.id}', ${x.amount})" style="background: #10b981; padding: 8px; font-size: 13px; border-radius: 5px; width: 100%; font-weight: bold; color: white;">✅ Accept Payment</button>
-          </div>
-        `;
-      }
+      html += `
+        <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #f59e0b;">
+          <p style="margin: 0 0 5px 0; font-size: 14px;">
+            <b>${x.type.toUpperCase()}</b>: ₹${x.amount} <br>
+            <span style="font-size: 12px; color: #94a3b8;">${x.date} | Note: ${x.note || 'N/A'}</span>
+          </p>
+          <button onclick="acceptPayment('${doc.id}', ${x.amount})" style="background: #10b981; padding: 8px; font-size: 13px; border-radius: 5px; width: 100%;">✅ Accept Payment</button>
+        </div>
+      `;
     });
     
-    if(!html) {
-      section.style.display = 'none';
-    } else {
-      list.innerHTML = html;
-    }
+    list.innerHTML = html;
   } catch(e) {
     console.log("Error loading pending payments", e);
   }
