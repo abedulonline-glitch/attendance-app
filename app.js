@@ -1441,8 +1441,8 @@ async function loadCalendarAndSalary(workerId) {
       }
 
       if(status === "present") totalEarned += dayDailyRate;
-      else if(status === "half") totalEarned += (dayDailyRate * 0.5);
-      else if(status === "quarter") totalEarned += (dayDailyRate * 0.25);
+      else if(status === "half") { statusClass = "cal-half"; icon = "½"; halfCount++; }
+      else if(status === "quarter") { statusClass = "cal-quarter"; icon = "¼"; quarterCount++; }
     }
   }
 
