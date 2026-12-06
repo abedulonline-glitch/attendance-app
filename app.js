@@ -1317,50 +1317,47 @@ async function triggerPanic() {
 
 async function loadCalendarAndSalary(workerId) {
   const today = new Date();
-  // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
   const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
   const monthStart = monthStr + "-01";
   const monthEnd = monthStr + "-31";
   
   // ==========================================
-  // ১. অ্যাটেনডেন্স ডেটা আনা (স্মার্ট ফিল্টার)
+  // ১. সব অ্যাটেনডেন্স ডেটা আনা (ফিল্টার ছাড়া)
   // ==========================================
-  // শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে, যাতে ইনডেক্স এরর না আসে
   let attSnap = await firebase.firestore().collection("attendance")
     .where("date", ">=", monthStart)
     .where("date", "<=", monthEnd).get();
 
-  let presentCount = 0;
-  let halfCount = 0;
-  let quarterCount = 0;
   let attendanceMap = {};
   
-  
-  // ওয়ার্কারের নাম্বারের শুধু শেষ ১০ ডিজিট বের করা
+  // ওয়ার্কারের নাম্বারের শেষ ১০ ডিজিট বের করা (নিরাপত্তার জন্য)
   const myWa = currentWorkerData.whatsapp ? currentWorkerData.whatsapp.replace(/\D/g, '').slice(-10) : "";
 
   attSnap.docs.forEach(doc => {
     const data = doc.data();
     const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
     
-    // আইডি মিললে অথবা শেষ ১০ ডিজিট মিললে সেটি এই ওয়ার্কারের ডেটা
+    // 🔥 নিনজা টেকনিক: আইডি মিলুক বা না মিলুক, নাম্বারের শেষ ১০ ডিজিট মিললেই সেটি এই ওয়ার্কারের ডেটা
     const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
     
     if(isMyData) {
+      // যদি একই দিনে একাধিক রেকর্ড থাকে, তবে স্ট্যাটাসটি ওভাররাইট হবে
       attendanceMap[data.date] = data.status;
-      if(data.status === "present") presentCount++;
-      else if(data.status === "half") halfCount++;
-      else if(data.status === "quarter") quarterCount++;
     }
   });
 
   // ==========================================
-  // ২. ক্যালেন্ডার গ্রিড তৈরি
+  // ২. ক্যালেন্ডার গ্রিড তৈরি (এখানেই কাউন্ট করব)
   // ==========================================
   let calHtml = "";
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const currentDay = today.getDate(); 
   
+  // কাউন্ট ভেরিয়েবল
+  let presentCount = 0;
+  let halfCount = 0;
+  let quarterCount = 0;
+
   for(let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     let statusClass = "cal-future"; 
@@ -1374,11 +1371,24 @@ async function loadCalendarAndSalary(workerId) {
       statusClass = "cal-future"; 
     } 
     else if (attendanceMap[dayStr]) {
-      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
-      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
-      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
-      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
+      const status = attendanceMap[dayStr];
+      if(status === "present") { 
+        statusClass = "cal-present"; 
+        icon = "✓"; 
+        presentCount++; // 🔥 ক্যালেন্ডারে দেখাচ্ছে, তাই কাউন্ট হচ্ছে
+      }
+      else if(status === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+      else if(status === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+      else if(status === "half") { 
+        statusClass = "cal-present"; 
+        icon = "½"; 
+        halfCount++; // 🔥 কাউন্ট হচ্ছে
+      }
+      else if(status === "quarter") { 
+        statusClass = "cal-present"; 
+        icon = "¼"; 
+        quarterCount++; // 🔥 কাউন্ট হচ্ছে
+      }
     } 
     else if (i < currentDay) {
       statusClass = "cal-absent"; icon = "✗";
@@ -1392,9 +1402,8 @@ async function loadCalendarAndSalary(workerId) {
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
   // ==========================================
-  // ৩. লেজার ডেটা আনা (স্মার্ট ফিল্টার)
+  // ৩. লেজার ডেটা আনা
   // ==========================================
-  // এখানেও শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("date", ">=", monthStart).get();
     
@@ -1405,7 +1414,6 @@ async function loadCalendarAndSalary(workerId) {
   ledSnap.docs.forEach(d => {
     const data = d.data();
     const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
-    
     const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
                      
     if(isMyData && data.status === "verified") {
@@ -1415,11 +1423,9 @@ async function loadCalendarAndSalary(workerId) {
     }
   });
 
-   // ==========================================
+  // ==========================================
   // ৪. বেতন হিসাব (রেট হিস্ট্রি সহ)
   // ==========================================
-  
-  // ওয়ার্কারের রেট হিস্ট্রি আনা
   const rateHistSnap = await firebase.firestore().collection("rate_history")
     .where("workerId", "==", workerId).orderBy("effectiveDate", "asc").get();
     
@@ -1428,12 +1434,10 @@ async function loadCalendarAndSalary(workerId) {
     rateHistory.push(d.data());
   });
 
-  // যদি কোনো রেট হিস্ট্রি না থাকে, তবে বর্তমান রেটকেই ডিফল্ট ধরা হবে
   if(rateHistory.length === 0) {
     rateHistory.push({ effectiveDate: monthStart, newRate: currentWorkerData.rate });
   }
 
-  // প্রতিদিনের রেট বের করার ফাংশন
   function getRateForDate(dateStr) {
     let activeRate = rateHistory[0].newRate;
     for(let i = 0; i < rateHistory.length; i++) {
@@ -1446,19 +1450,18 @@ async function loadCalendarAndSalary(workerId) {
 
   let totalEarned = 0;
 
-  // ক্যালেন্ডারের প্রতিটি দিনের জন্য আয় হিসাব করা (শুধুমাত্র present/half/quarter এর জন্য)
   for(let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     const status = attendanceMap[dayStr];
     
     if(status) {
-      const dayRate = getRateForDate(dayStr); // ওই দিনের সঠিক রেট
+      const dayRate = getRateForDate(dayStr); 
       let dayDailyRate = dayRate;
 
       if (currentWorkerData.salaryType === "monthly") {
         dayDailyRate = dayRate / daysInMonth;
       } else if (currentWorkerData.salaryType === "hourly") {
-        dayDailyRate = dayRate * 8; // ১ দিন = ৮ ঘণ্টা
+        dayDailyRate = dayRate * 8; 
       }
 
       if(status === "present") totalEarned += dayDailyRate;
@@ -1467,7 +1470,9 @@ async function loadCalendarAndSalary(workerId) {
     }
   }
 
-  // ড্যাশবোর্ডে দেখানো
+  // ==========================================
+  // ৫. ড্যাশবোর্ডে ডেটা দেখানো
+  // ==========================================
   if(document.getElementById("presentDaysDisplay")) {
     const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
     document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
@@ -1484,8 +1489,7 @@ async function loadCalendarAndSalary(workerId) {
     document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
   }
 
-  // ⬇️ নিচের অংশটুকু এখানে যোগ করুন ⬇️
-  // ডেটা রিপোর্টের জন্য সেভ করে রাখা
+  // ডেটা রিপোর্টের জন্য সেভ
   wReportData = {
     name: currentWorkerData.name,
     month: monthStr,
@@ -1498,8 +1502,6 @@ async function loadCalendarAndSalary(workerId) {
     paid: paidTotal || 0,
     net: closingBal || 0
   };
-  // ⬆️ এখান পর্যন্ত ⬆️
-
 }
   
 let qrScanner = null;
