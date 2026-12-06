@@ -198,8 +198,7 @@ async function loadSites(){
     html += `<div class="row">
       🏗 <b>${x.name}</b> — ${x.radius}m
       <div>
-        <button onclick="editSite('${d.id}', ${x.lat}, ${x.lng}, '${x.name}', '${x.address}', '${x.radius}', '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
-        <button onclick="deleteSite('${d.id}')" style="background:#ef4444;">🗑</button>
+        <button onclick="editSite('${d.id}', ${x.lat}, ${x.lng}, '${x.name.replace(/'/g, "\\'")}', '${(x.address||'').replace(/'/g, "\\'")}', ${x.radius||100}, '${x.imageUrl||''}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
       </div>
     </div>`;
     options += `<option value="${d.id}">${x.name}</option>`;
@@ -213,14 +212,17 @@ async function loadSites(){
 }
 
 function editSite(id, lat, lng, name, address, radius, imgUrl) {
-  editingSiteId = id;
+  editingSiteId = id; // এডিট মোড অন করা
+  
+  // ১. ইনপুট ফিল্ডগুলোতে ডেটা বসানো
   document.getElementById('siteName').value = name;
   document.getElementById('siteAddr').value = address;
   document.getElementById('siteRadius').value = radius;
   document.getElementById('siteLat').value = lat;
   document.getElementById('siteLng').value = lng;
   
-  if(imgUrl) {
+  // ২. ছবি থাকলে প্রিভিউ দেখানো
+  if(imgUrl && imgUrl !== "undefined") {
     document.getElementById('siteImgPreview').src = imgUrl;
     document.getElementById('siteImgPreview').style.display = 'block';
     document.getElementById('siteImgPreview').dataset.url = imgUrl;
@@ -229,13 +231,25 @@ function editSite(id, lat, lng, name, address, radius, imgUrl) {
     document.getElementById('siteImgPreview').dataset.url = '';
   }
 
-  map.setView([lat, lng], 17);
-  marker.setLatLng([lat, lng]);
+  // ৩. ম্যাপে পিন বসানো
+  if (map && marker) {
+    map.setView([lat, lng], 17);
+    marker.setLatLng([lat, lng]);
+  }
   
-  document.getElementById('saveSiteBtn').textContent = "Update Site";
-  document.getElementById('saveSiteBtn').style.background = "#3b82f6";
-  document.getElementById('cancelSiteBtn').style.display = "block";
+  // ৪. বাটনগুলো পরিবর্তন করা
+  const saveBtn = document.getElementById('saveSiteBtn');
+  if(saveBtn) {
+    saveBtn.textContent = "Update Site";
+    saveBtn.style.background = "#3b82f6";
+  }
   
+  const cancelBtn = document.getElementById('cancelSiteBtn');
+  if(cancelBtn) {
+    cancelBtn.style.display = "block";
+  }
+  
+  // ৫. স্ক্রল করে উপরে আনা যাতে ইউজার ফর্মটি দেখতে পায়
   document.getElementById('tab-sites').scrollIntoView({ behavior: 'smooth' });
 }
 
