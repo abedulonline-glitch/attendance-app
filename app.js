@@ -533,8 +533,10 @@ async function manualAttendance(){
       alert("Attendance Updated successfully!");
     } else {
       // নতুন রেকর্ড তৈরি করা
-      await firebase.firestore().collection("attendance").add({
-        workerId, siteId, date, status, 
+          await firebase.firestore().collection("attendance").add({
+        workerId: workerId,
+        whatsapp: document.getElementById('attWorker').options[document.getElementById('attWorker').selectedIndex].text.split('(')[1].replace(')',''), // নাম্বার বের করে নেওয়া
+        siteId: siteId, date: date, status: status, 
         manual: true, createdAt: Date.now()
       });
       alert("Attendance saved!");
