@@ -1335,12 +1335,16 @@ async function loadCalendarAndSalary(workerId) {
   let quarterCount = 0;
   let attendanceMap = {};
   
-  // ওয়ার্কারের আইডি অথবা WhatsApp নাম্বার দিয়ে ডেটা ফিল্টার করা
+  
+  // ওয়ার্কারের নাম্বারের শুধু শেষ ১০ ডিজিট বের করা
+  const myWa = currentWorkerData.whatsapp ? currentWorkerData.whatsapp.replace(/\D/g, '').slice(-10) : "";
+
   attSnap.docs.forEach(doc => {
     const data = doc.data();
-    const isMyData = (data.workerId === workerId) || 
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp) ||
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp.replace(/\D/g,'')); // নাম্বার ক্লিন করে ম্যাচ
+    const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
+    
+    // আইডি মিললে অথবা শেষ ১০ ডিজিট মিললে সেটি এই ওয়ার্কারের ডেটা
+    const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
     
     if(isMyData) {
       attendanceMap[data.date] = data.status;
@@ -1400,8 +1404,9 @@ async function loadCalendarAndSalary(workerId) {
   
   ledSnap.docs.forEach(d => {
     const data = d.data();
-    const isMyData = (data.workerId === workerId) || 
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp);
+    const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
+    
+    const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
                      
     if(isMyData && data.status === "verified") {
       if(data.type === "advance") advanceTotal += data.amount;
