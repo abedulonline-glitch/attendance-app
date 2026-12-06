@@ -1694,8 +1694,12 @@ document.addEventListener("DOMContentLoaded", () => {
 // ============ WORKER PAYMENT VERIFICATION ============
 async function loadPendingPayments(workerId) {
   try {
+    // ১. প্রথমে ওয়ার্কারের নাম্বার বের করা
+    const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+    const wData = wDoc.data();
+    
+    // ২. সব পেন্ডিং লেজার ডেটা আনা
     const snap = await firebase.firestore().collection("ledger")
-      .where("workerId", "==", workerId)
       .where("status", "==", "pending").get();
       
     const section = document.getElementById('pendingPaymentSection');
@@ -1709,23 +1713,29 @@ async function loadPendingPayments(workerId) {
     section.style.display = 'block';
     let html = "";
     
-    // ডেটগুলো সর্ট করা
-    const docs = snap.docs.sort((a,b) => b.data().createdAt - a.data().createdAt);
-    
-    docs.forEach(doc => {
+    // ৩. শুধু এই ওয়ার্কারের ডেটা ফিল্টার করা (আইডি বা নাম্বার দিয়ে)
+    snap.docs.forEach(doc => {
       const x = doc.data();
-      html += `
-        <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #f59e0b;">
-          <p style="margin: 0 0 5px 0; font-size: 14px;">
-            <b>${x.type.toUpperCase()}</b>: ₹${x.amount} <br>
-            <span style="font-size: 12px; color: #94a3b8;">${x.date} | Note: ${x.note || 'N/A'}</span>
-          </p>
-          <button onclick="acceptPayment('${doc.id}', ${x.amount})" style="background: #10b981; padding: 8px; font-size: 13px; border-radius: 5px; width: 100%;">✅ Accept Payment</button>
-        </div>
-      `;
+      const isMine = (x.workerId === workerId) || (x.whatsapp === wData.whatsapp);
+      
+      if(isMine) {
+        html += `
+          <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #f59e0b;">
+            <p style="margin: 0 0 5px 0; font-size: 14px;">
+              <b>${x.type.toUpperCase()}</b>: ₹${x.amount} <br>
+              <span style="font-size: 12px; color: #94a3b8;">${x.date} | Note: ${x.note || 'N/A'}</span>
+            </p>
+            <button onclick="acceptPayment('${doc.id}', ${x.amount})" style="background: #10b981; padding: 8px; font-size: 13px; border-radius: 5px; width: 100%; font-weight: bold; color: white;">✅ Accept Payment</button>
+          </div>
+        `;
+      }
     });
     
-    list.innerHTML = html;
+    if(!html) {
+      section.style.display = 'none';
+    } else {
+      list.innerHTML = html;
+    }
   } catch(e) {
     console.log("Error loading pending payments", e);
   }
