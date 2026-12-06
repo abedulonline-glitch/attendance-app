@@ -1329,8 +1329,8 @@ async function loadCalendarAndSalary(workerId) {
     if(isMyData) {
       attendanceMap[data.date] = data.status;
       if(data.status === "present") presentCount++;
-      else if(data.status === "half") halfCount++;
-      else if(data.status === "quarter") quarterCount++;
+      else if(status === "half") { statusClass = "cal-half"; icon = "½"; halfCount++; }
+      else if(status === "quarter") { statusClass = "cal-quarter"; icon = "¼"; quarterCount++; }
     }
   });
 
