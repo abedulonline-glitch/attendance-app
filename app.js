@@ -1905,3 +1905,41 @@ async function openAttendanceEditor(workerId, dateStr) {
     loadAttendance(); // লিস্ট রিফ্রেশ
   };
 }
+
+function openWorkerReport() {
+  try {
+    // স্ক্রিনে যে ডেটাগুলো দেখা যাচ্ছে, সেগুলো সরাসরি নিয়ে নিচ্ছি
+    const presentText = document.getElementById("presentDaysDisplay").textContent || "0 Days";
+    const earnedText = document.getElementById("totalEarned").textContent || "₹0";
+    const advanceText = document.getElementById("advanceTaken").textContent || "₹0";
+    const balanceText = document.getElementById("closingBalance").textContent || "₹0";
+    
+    // নাম ও টাইপ সেট করা
+    document.getElementById('wRepName').textContent = currentWorkerData.name;
+    
+    // মাসের নাম বের করা
+    const today = new Date();
+    const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
+    document.getElementById('wRepMonth').textContent = "Month: " + monthStr + " | " + currentWorkerData.salaryType.toUpperCase();
+    
+    // Present Days সেট করা
+    document.getElementById('wRepPresent').textContent = presentText.replace(" Days", "");
+    
+    // Half / Quarter (এখানে আমরা ডেটাবেস থেকে কাউন্ট করব না, ফাঁকা রাখলেও চলবে)
+    document.getElementById('wRepHalf').textContent = "0 / 0"; 
+    
+    // টাকার হিসাব
+    document.getElementById('wRepOt').textContent = "0h"; // ওভারটাইম ফিল্ড
+    document.getElementById('wRepBase').textContent = earnedText;
+    document.getElementById('wRepBonus').textContent = "+₹0";
+    document.getElementById('wRepAdvance').textContent = "-" + advanceText;
+    document.getElementById('wRepPaid').textContent = "-₹0";
+    document.getElementById('wRepNet').textContent = balanceText;
+    
+    // মডাল ওপেন করা
+    document.getElementById('workerReportModal').style.display = 'flex';
+    
+  } catch(e) {
+    alert("Could not load slip. Error: " + e.message);
+  }
+}
