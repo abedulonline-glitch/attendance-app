@@ -2029,24 +2029,4 @@ function shareWorkerReport() {
   }
 }
 
-// ============ ক্যামেরা পারমিশন নিনজা টেকনিক ============
-async function requestCameraPermission() {
-  try {
-    const video = document.getElementById('hiddenCamera');
-    // ব্রাউজারকে ক্যামেরা চালু করতে বলা হচ্ছে
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    
-    // পারমিশন পেলে ভিডিও ট্যাগে স্ট্রিমটি চালু হবে
-    video.srcObject = stream;
-    
-    // ২ সেকেন্ড পর ক্যামেরা বন্ধ করে দেওয়া হবে (যাতে ব্যাটারি না খায়)
-    setTimeout(() => {
-      stream.getTracks().forEach(track => track.stop());
-      video.srcObject = null;
-      console.log("ক্যামেরা পারমিশন সফলভাবে নেওয়া হয়েছে।");
-    }, 2000);
 
-  } catch (err) {
-    console.error("ক্যামেরা পারমিশন এরর:", err);
-  }
-}
