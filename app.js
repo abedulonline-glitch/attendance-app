@@ -1338,14 +1338,11 @@ attSnap.docs.forEach(doc => {
   const data = doc.data();
   const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
   
-  // 🔥 নিনজা ফিল্টার: আইডি মিললেই হবে, অথবা শেষ ১০ ডিজিটের নাম্বার মিললেই হবে
-  const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
-  
-  if(isMyData) {
-    // ক্যালেন্ডারে রঙ দেখানোর জন্য ম্যাপে সেভ করা
+  // আইডি বা নাম্বার মিললেই ডেটা নেওয়া হবে
+  if (data.workerId === workerId || (myWa !== "" && dataWa === myWa)) {
     attendanceMap[data.date] = data.status;
     
-    // কাউন্ট করা (এখানে data.status ব্যবহার করা হয়েছে, যা আগে ভুল ছিল)
+    // 🔥 কাউন্ট করা (আগে এখানে status ভেরিয়েবলের কারণে এরর হচ্ছিল)
     if(data.status === "present") presentCount++;
     else if(data.status === "half") halfCount++;
     else if(data.status === "quarter") quarterCount++;
@@ -2003,20 +2000,29 @@ let wReportData = {};
 */
 
 function openWorkerReport() {
-  if(!wReportData.name) return alert("Data loading... please wait.");
+  // যদি ডেটা এখনো লোড না হয়ে থাকে, তবে সাথে সাথে বর্তমান ডেটা থেকে রিপোর্ট তৈরি করার চেষ্টা করবে
+  if(!wReportData || !wReportData.name) {
+    alert("Data is still loading! Please wait 2 seconds and try again.");
+    return;
+  }
   
+  // নাম ও মাস সেট করা
   document.getElementById('wRepName').textContent = wReportData.name;
   document.getElementById('wRepMonth').textContent = "Month: " + wReportData.month + " | " + currentWorkerData.salaryType.toUpperCase();
   
-  document.getElementById('wRepPresent').textContent = wReportData.present;
-  document.getElementById('wRepHalf').textContent = wReportData.half + " / " + wReportData.quarter;
-  document.getElementById('wRepOt').textContent = "0h"; // আপনি চাইলে OT ডেটাও এখানে পাস করতে পারেন
-  document.getElementById('wRepBase').textContent = "₹" + wReportData.base.toFixed(0);
-  document.getElementById('wRepBonus').textContent = "+₹" + wReportData.bonus;
-  document.getElementById('wRepAdvance').textContent = "-₹" + wReportData.advance;
-  document.getElementById('wRepPaid').textContent = "-₹" + wReportData.paid;
-  document.getElementById('wRepNet').textContent = "₹" + wReportData.net.toFixed(0);
+  // ড্যাশবোর্ড থেকে সরাসরি মান নিয়ে রিপোর্টে বসানো (যাতে ডেটা মিস না হয়)
+  document.getElementById('wRepPresent').textContent = document.getElementById("presentDaysDisplay").textContent.replace(" Days", "");
+  document.getElementById('wRepHalf').textContent = (wReportData.half || 0) + " / " + (wReportData.quarter || 0);
   
+  document.getElementById('wRepBase').textContent = document.getElementById("totalEarned").textContent;
+  document.getElementById('wRepBonus').textContent = "+" + document.getElementById("advanceTaken").textContent; // বোনাস না থাকলে ০ দেখাবে
+  document.getElementById('wRepAdvance').textContent = "-" + document.getElementById("advanceTaken").textContent;
+  
+  // নেট পে
+  const netTxt = document.getElementById("closingBalance").textContent;
+  document.getElementById('wRepNet').textContent = netTxt;
+  
+  // মডাল ওপেন করা
   document.getElementById('workerReportModal').style.display = 'flex';
 }
 
