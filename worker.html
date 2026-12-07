@@ -255,13 +255,6 @@
     else initWorker();
   });
 
-firebase.auth().onAuthStateChanged(u => {
-  if(!u) location.href="index.html";
-  else {
-    initWorker();
-    requestCameraPermission(); // ⬅️ এই লাইনটি যোগ করুন
-  }
-});
 </script>
 </body>
 </html>
