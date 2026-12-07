@@ -1943,3 +1943,37 @@ function openWorkerReport() {
     alert("Could not load slip. Error: " + e.message);
   }
 }
+
+// ১. স্লিপ বন্ধ করার ফাংশন
+function closeWorkerReport() {
+  document.getElementById('workerReportModal').style.display = 'none';
+}
+
+// ২. প্রিন্ট বা PDF ডাউনলোড করার ফাংশন
+function printWorkerReport() {
+  window.print();
+}
+
+// ৩. শেয়ার করার ফাংশন
+function shareWorkerReport() {
+  try {
+    const name = document.getElementById('wRepName').textContent;
+    const net = document.getElementById('wRepNet').textContent;
+    const month = document.getElementById('wRepMonth').textContent;
+    
+    const shareText = `Salary Slip (${month})\nName: ${name}\nNet Payable: ${net}`;
+    
+    if (navigator.share) {
+      navigator.share({
+        title: 'Salary Slip',
+        text: shareText
+      }).catch(err => console.log("Share failed", err));
+    } else {
+      // যদি ফোনে সরাসরি শেয়ার সাপোর্ট না করে, তবে কপি করে দেবে
+      navigator.clipboard.writeText(shareText);
+      alert("স্যালারি স্লিপ কপি করা হয়েছে! আপনি এটি WhatsApp-এ পেস্ট করতে পারেন।");
+    }
+  } catch(e) {
+    alert("Share not supported in this browser.");
+  }
+}
