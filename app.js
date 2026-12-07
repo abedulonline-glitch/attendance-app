@@ -1495,28 +1495,33 @@ let isSelfieVerified = false;
 function scanQR() {
   if(qrScanner) return;
   document.getElementById("reader").style.display = "block";
-  qrScanner = new Html5Qrcode("reader");
   
-  qrScanner.start(
-    { facingMode: "environment" },
-    { fps: 10, qrbox: 250 },
-    async (decodedText) => {
-      // QR স্ক্যান সফল হলে
-      await qrScanner.stop();
-      qrScanner = null;
+  // ⚠️ ক্যামেরা কনফ্লিক্ট এড়াতে ৫০০ মিলিসেকেন্ড দেরি করে স্ক্যানার চালু করা হচ্ছে
+  setTimeout(() => {
+    qrScanner = new Html5Qrcode("reader");
+    qrScanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 250 },
+      async (decodedText) => {
+        await qrScanner.stop();
+        qrScanner = null;
+        document.getElementById("reader").style.display = "none";
+        
+        const snap = await firebase.firestore().collection("qr_codes").where("code", "==", decodedText).get();
+        if(!snap.empty) {
+          isQrVerified = true;
+          document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981;'>✅ QR Verified!</p>";
+        } else {
+          alert("Invalid QR Code!");
+        }
+      },
+      (error) => { console.log(error); }
+    ).catch(err => {
+      alert("Camera error: " + err);
       document.getElementById("reader").style.display = "none";
-      
-      // এখানে ডেটাবেসের সাথে QR কোড মিলানো হবে
-      const snap = await firebase.firestore().collection("qr_codes").where("code", "==", decodedText).get();
-      if(!snap.empty) {
-        isQrVerified = true;
-        document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981;'>✅ QR Verified!</p>";
-      } else {
-        alert("Invalid QR Code!");
-      }
-    },
-    (error) => { console.log(error); }
-  ).catch(err => alert("Camera error: " + err));
+      qrScanner = null;
+    });
+  }, 500);
 }
 
 async function uploadSelfie(event) {
