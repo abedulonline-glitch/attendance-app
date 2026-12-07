@@ -1493,33 +1493,69 @@ let isQrVerified = false;
 let isSelfieVerified = false;
 
 function scanQR() {
-  if(qrScanner) return;
-  document.getElementById("reader").style.display = "block";
+  const readerDiv = document.getElementById("reader");
+  const errMsg = document.getElementById("qrErrorMsg");
   
-  // ⚠️ ক্যামেরা কনফ্লিক্ট এড়াতে ৫০০ মিলিসেকেন্ড দেরি করে স্ক্যানার চালু করা হচ্ছে
+  errMsg.textContent = ""; // আগের এরর মুছে ফেলা
+  
+  if(qrScanner) {
+    console.log("Scanner already running.");
+    return;
+  }
+
+  // ক্যামেরা পারমিশন চেক করা
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    errMsg.textContent = "Error: আপনার ব্রাউজার বা ক্যামেরা এই ফিচার সাপোর্ট করছে না।";
+    return;
+  }
+
+  readerDiv.style.display = "block";
+  errMsg.textContent = "ক্যামেরা চালু হচ্ছে... (অনুমতি দিন)";
+
+  console.log("Starting QR Scanner...");
+
+  // কনফ্লিক্ট এড়াতে দেরি করা
   setTimeout(() => {
     qrScanner = new Html5Qrcode("reader");
+    
     qrScanner.start(
-      { facingMode: "environment" },
+      { facingMode: "environment" }, // পেছনের ক্যামেরা
       { fps: 10, qrbox: 250 },
       async (decodedText) => {
+        // সফলভাবে স্ক্যান হলে
+        console.log("QR Scanned:", decodedText);
         await qrScanner.stop();
         qrScanner = null;
-        document.getElementById("reader").style.display = "none";
+        readerDiv.style.display = "none";
+        errMsg.textContent = "";
         
         const snap = await firebase.firestore().collection("qr_codes").where("code", "==", decodedText).get();
         if(!snap.empty) {
           isQrVerified = true;
-          document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981;'>✅ QR Verified!</p>";
+          document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981; font-weight:bold;'>✅ QR Verified!</p>";
         } else {
-          alert("Invalid QR Code!");
+          alert("❌ Invalid QR Code! কোডটি ডেটাবেসে নেই।");
         }
       },
-      (error) => { console.log(error); }
+      (errorMessage) => {
+        // স্ক্যানার চলাকালীন ত্রুটি (এটি উপেক্ষা করা যায়)
+      }
     ).catch(err => {
-      alert("Camera error: " + err);
-      document.getElementById("reader").style.display = "none";
+      // 🔥 এখানে আসল এররটি ধরা পড়বে
+      console.error("Camera Start Error:", err);
+      readerDiv.style.display = "none";
       qrScanner = null;
+      
+      // এরর টাইপ অনুযায়ী মেসেজ দেখানো
+      if (err.includes("NotAllowedError")) {
+        errMsg.textContent = "❌ ক্যামেরার অনুমতি দেওয়া হয়নি! ব্রাউজার সেটিংস থেকে ক্যামেরা Allow করুন।";
+      } else if (err.includes("NotFoundError")) {
+        errMsg.textContent = "❌ কোনো ক্যামেরা খুঁজে পাওয়া যায়নি।";
+      } else if (err.includes("NotReadableError")) {
+        errMsg.textContent = "❌ ক্যামেরা অন্য কোনো অ্যাপ ব্যবহার করছে (যেমন: সেলফি)। সব অ্যাপ বন্ধ করে আবার চেষ্টা করুন।";
+      } else {
+        errMsg.textContent = "❌ Error: " + err;
+      }
     });
   }, 500);
 }
