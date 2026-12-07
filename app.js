@@ -220,18 +220,14 @@ function editSite(id, lat, lng, name, address, radius, imgUrl) {
   document.getElementById('siteLat').value = lat;
   document.getElementById('siteLng').value = lng;
   
-  // ⚠️ চেক করা হচ্ছে ছবির লিংকটি আসলেই আছে কি না (undefined বা খালি স্ট্রিং নয়)
-if(imgUrl && imgUrl !== "undefined" && imgUrl !== "") {
-  const imgElement = document.getElementById('wImgPreview');
-  imgElement.src = imgUrl;
-  imgElement.style.display = 'block';
-  imgElement.dataset.url = imgUrl;
-} else {
-  const imgElement = document.getElementById('wImgPreview');
-  imgElement.src = "";
-  imgElement.style.display = 'none';
-  imgElement.dataset.url = '';
-}
+  if(imgUrl) {
+    document.getElementById('siteImgPreview').src = imgUrl;
+    document.getElementById('siteImgPreview').style.display = 'block';
+    document.getElementById('siteImgPreview').dataset.url = imgUrl;
+  } else {
+    document.getElementById('siteImgPreview').style.display = 'none';
+    document.getElementById('siteImgPreview').dataset.url = '';
+  }
 
   map.setView([lat, lng], 17);
   marker.setLatLng([lat, lng]);
@@ -950,12 +946,6 @@ async function initWorker() {
       return; 
     }
     
-    // ম্যাপ আগে থেকে থাকলে সেটি রিমুভ করুন
-if (typeof workerMap !== 'undefined' && workerMap !== null) {
-  workerMap.remove();
-  workerMap = null;
-}
-    
     // ৪. সাইটের তথ্য দেখানো
     document.getElementById("siteDetails").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address || 'No address'}`;
     document.getElementById("distanceText").textContent = "Distance: Calculating...";
@@ -1311,54 +1301,68 @@ async function triggerPanic() {
 
 async function loadCalendarAndSalary(workerId) {
   const today = new Date();
+  // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
   const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
   const monthStart = monthStr + "-01";
   const monthEnd = monthStr + "-31";
   
-  // ১. সব অ্যাটেনডেন্স ডেটা আনা
+  // ==========================================
+  // ১. অ্যাটেনডেন্স ডেটা আনা (স্মার্ট ফিল্টার)
+  // ==========================================
+  // শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে, যাতে ইনডেক্স এরর না আসে
   let attSnap = await firebase.firestore().collection("attendance")
     .where("date", ">=", monthStart)
     .where("date", "<=", monthEnd).get();
 
+  let presentCount = 0;
+  let halfCount = 0;
+  let quarterCount = 0;
   let attendanceMap = {};
-  const myWa = currentWorkerData.whatsapp ? currentWorkerData.whatsapp.replace(/\D/g, '').slice(-10) : "";
-
-  // ২. ডেটা ফিল্টার করে ম্যাপে রাখা
+  
+  // ওয়ার্কারের আইডি অথবা WhatsApp নাম্বার দিয়ে ডেটা ফিল্টার করা
   attSnap.docs.forEach(doc => {
     const data = doc.data();
-    const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
+    const isMyData = (data.workerId === workerId) || 
+                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp) ||
+                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp.replace(/\D/g,'')); // নাম্বার ক্লিন করে ম্যাচ
     
-    // 🔥 আইডি মিললেই হবে, অথবা নাম্বার মিললেই হবে
-    if (data.workerId === workerId || (myWa !== "" && dataWa === myWa)) {
+    if(isMyData) {
       attendanceMap[data.date] = data.status;
+      if(data.status === "present") presentCount++;
+      else if(data.status === "half") halfCount++;
+      else if(data.status === "quarter") quarterCount++;
     }
   });
 
-  // ৩. ক্যালেন্ডার তৈরি এবং একইসাথে কাউন্ট করা
+  // ==========================================
+  // ২. ক্যালেন্ডার গ্রিড তৈরি
+  // ==========================================
   let calHtml = "";
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const currentDay = today.getDate(); 
   
-  let presentCount = 0;
-  let halfCount = 0;
-  let quarterCount = 0;
-
   for(let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     let statusClass = "cal-future"; 
     let icon = "";
     
-    if (i === currentDay) { statusClass = "cal-today"; icon = "●"; } 
-    else if (i > currentDay) { statusClass = "cal-future"; } 
-    else if (attendanceMap[dayStr]) {
-      const status = attendanceMap[dayStr];
-      if(status === "present") { statusClass = "cal-present"; icon = "✓"; presentCount++; }
-      else if(status === "absent") { statusClass = "cal-absent"; icon = "✗"; }
-      else if(status === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-      else if(status === "half") { statusClass = "cal-half"; icon = "½"; halfCount++; }
-      else if(status === "quarter") { statusClass = "cal-quarter"; icon = "¼"; quarterCount++; }
+    if (i === currentDay) {
+      statusClass = "cal-today"; 
+      icon = "●";
     } 
-    else if (i < currentDay) { statusClass = "cal-absent"; icon = "✗"; }
+    else if (i > currentDay) {
+      statusClass = "cal-future"; 
+    } 
+    else if (attendanceMap[dayStr]) {
+      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
+      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
+    } 
+    else if (i < currentDay) {
+      statusClass = "cal-absent"; icon = "✗";
+    }
 
     calHtml += `<div class="${statusClass}" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155;">
                   <span>${i}</span>
@@ -1367,14 +1371,21 @@ async function loadCalendarAndSalary(workerId) {
   }
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
-  // ৪. লেজার ডেটা আনা
-  let ledSnap = await firebase.firestore().collection("ledger").where("date", ">=", monthStart).get();
-  let advanceTotal = 0, bonusTotal = 0, paidTotal = 0;
+  // ==========================================
+  // ৩. লেজার ডেটা আনা (স্মার্ট ফিল্টার)
+  // ==========================================
+  // এখানেও শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে
+  let ledSnap = await firebase.firestore().collection("ledger")
+    .where("date", ">=", monthStart).get();
+    
+  let advanceTotal = 0;
+  let bonusTotal = 0;
+  let paidTotal = 0;
   
   ledSnap.docs.forEach(d => {
     const data = d.data();
-    const dataWa = data.whatsapp ? data.whatsapp.replace(/\D/g, '').slice(-10) : "";
-    const isMyData = (data.workerId === workerId) || (myWa !== "" && dataWa === myWa);
+    const isMyData = (data.workerId === workerId) || 
+                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp);
                      
     if(isMyData && data.status === "verified") {
       if(data.type === "advance") advanceTotal += data.amount;
@@ -1383,53 +1394,23 @@ async function loadCalendarAndSalary(workerId) {
     }
   });
 
-  // ৫. বেতন হিসাব
-  let totalEarned = 0;
-  for(let i = 1; i <= daysInMonth; i++) {
-    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
-    const status = attendanceMap[dayStr];
-    if(status) {
-      let dayDailyRate = currentWorkerData.rate;
-      if (currentWorkerData.salaryType === "monthly") dayDailyRate = currentWorkerData.rate / daysInMonth;
-      else if (currentWorkerData.salaryType === "hourly") dayDailyRate = currentWorkerData.rate * 8;
-
-      if(status === "present") totalEarned += dayDailyRate;
-      else if(status === "half") totalEarned += (dayDailyRate * 0.5);
-      else if(status === "quarter") totalEarned += (dayDailyRate * 0.25);
-    }
-  }
-
-  // ৬. UI আপডেট
-  if(document.getElementById("presentDaysDisplay")) {
-    const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
-    document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
-  }
-  if(document.getElementById("totalEarned")) {
-    document.getElementById("totalEarned").textContent = "₹" + totalEarned.toFixed(0);
-  }
-  if(document.getElementById("advanceTaken")) {
-    document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
-  }
+   // ==========================================
+  // ৪. বেতন হিসাব (রেট হিস্ট্রি সহ)
+  // ==========================================
   
-  const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
-  if(document.getElementById("closingBalance")) {
-    document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
-  }
+  // ওয়ার্কারের রেট হিস্ট্রি আনা
+  const rateHistSnap = await firebase.firestore().collection("rate_history")
+    .where("workerId", "==", workerId).orderBy("effectiveDate", "asc").get();
+    
+  let rateHistory = [];
+  rateHistSnap.docs.forEach(d => {
+    rateHistory.push(d.data());
+  });
 
-  // ৭. রিপোর্ট ডেটা সেভ
-  wReportData = {
-    name: currentWorkerData.name,
-    month: monthStr,
-    present: presentCount,
-    half: halfCount,
-    quarter: quarterCount,
-    base: totalEarned,
-    bonus: bonusTotal,
-    advance: advanceTotal,
-    paid: paidTotal,
-    net: closingBal
-  };
-}
+  // যদি কোনো রেট হিস্ট্রি না থাকে, তবে বর্তমান রেটকেই ডিফল্ট ধরা হবে
+  if(rateHistory.length === 0) {
+    rateHistory.push({ effectiveDate: monthStart, newRate: currentWorkerData.rate });
+  }
 
   // প্রতিদিনের রেট বের করার ফাংশন
   function getRateForDate(dateStr) {
@@ -1460,8 +1441,8 @@ async function loadCalendarAndSalary(workerId) {
       }
 
       if(status === "present") totalEarned += dayDailyRate;
-      else if(status === "half") { statusClass = "cal-half"; icon = "½"; halfCount++; }
-      else if(status === "quarter") { statusClass = "cal-quarter"; icon = "¼"; quarterCount++; }
+      else if(status === "half") totalEarned += (dayDailyRate * 0.5);
+      else if(status === "quarter") totalEarned += (dayDailyRate * 0.25);
     }
   }
 
@@ -1481,23 +1462,6 @@ async function loadCalendarAndSalary(workerId) {
   if(document.getElementById("closingBalance")) {
     document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
   }
-
-  // ⬇️ নিচের অংশটুকু এখানে যোগ করুন ⬇️
-  // ডেটা রিপোর্টের জন্য সেভ করে রাখা
-  wReportData = {
-    name: currentWorkerData.name,
-    month: monthStr,
-    present: presentCount,
-    half: halfCount,
-    quarter: quarterCount,
-    base: totalEarned || 0, 
-    bonus: bonusTotal || 0,
-    advance: advanceTotal || 0,
-    paid: paidTotal || 0,
-    net: closingBal || 0
-  };
-  // ⬆️ এখান পর্যন্ত ⬆️
-
 }
   
 let qrScanner = null;
@@ -1505,71 +1469,30 @@ let isQrVerified = false;
 let isSelfieVerified = false;
 
 function scanQR() {
-  const readerDiv = document.getElementById("reader");
-  const errMsg = document.getElementById("qrErrorMsg");
+  if(qrScanner) return;
+  document.getElementById("reader").style.display = "block";
+  qrScanner = new Html5Qrcode("reader");
   
-  errMsg.textContent = ""; // আগের এরর মুছে ফেলা
-  
-  if(qrScanner) {
-    console.log("Scanner already running.");
-    return;
-  }
-
-  // ক্যামেরা পারমিশন চেক করা
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    errMsg.textContent = "Error: আপনার ব্রাউজার বা ক্যামেরা এই ফিচার সাপোর্ট করছে না।";
-    return;
-  }
-
-  readerDiv.style.display = "block";
-  errMsg.textContent = "ক্যামেরা চালু হচ্ছে... (অনুমতি দিন)";
-
-  console.log("Starting QR Scanner...");
-
-  // কনফ্লিক্ট এড়াতে দেরি করা
-  setTimeout(() => {
-    qrScanner = new Html5Qrcode("reader");
-    
-    qrScanner.start(
-      { facingMode: "environment" }, // পেছনের ক্যামেরা
-      { fps: 10, qrbox: 250 },
-      async (decodedText) => {
-        // সফলভাবে স্ক্যান হলে
-        console.log("QR Scanned:", decodedText);
-        await qrScanner.stop();
-        qrScanner = null;
-        readerDiv.style.display = "none";
-        errMsg.textContent = "";
-        
-        const snap = await firebase.firestore().collection("qr_codes").where("code", "==", decodedText).get();
-        if(!snap.empty) {
-          isQrVerified = true;
-          document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981; font-weight:bold;'>✅ QR Verified!</p>";
-        } else {
-          alert("❌ Invalid QR Code! কোডটি ডেটাবেসে নেই।");
-        }
-      },
-      (errorMessage) => {
-        // স্ক্যানার চলাকালীন ত্রুটি (এটি উপেক্ষা করা যায়)
-      }
-    ).catch(err => {
-      // 🔥 এখানে আসল এররটি ধরা পড়বে
-      console.error("Camera Start Error:", err);
-      readerDiv.style.display = "none";
+  qrScanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: 250 },
+    async (decodedText) => {
+      // QR স্ক্যান সফল হলে
+      await qrScanner.stop();
       qrScanner = null;
+      document.getElementById("reader").style.display = "none";
       
-      // এরর টাইপ অনুযায়ী মেসেজ দেখানো
-      if (err.includes("NotAllowedError")) {
-        errMsg.textContent = "❌ ক্যামেরার অনুমতি দেওয়া হয়নি! ব্রাউজার সেটিংস থেকে ক্যামেরা Allow করুন।";
-      } else if (err.includes("NotFoundError")) {
-        errMsg.textContent = "❌ কোনো ক্যামেরা খুঁজে পাওয়া যায়নি।";
-      } else if (err.includes("NotReadableError")) {
-        errMsg.textContent = "❌ ক্যামেরা অন্য কোনো অ্যাপ ব্যবহার করছে (যেমন: সেলফি)। সব অ্যাপ বন্ধ করে আবার চেষ্টা করুন।";
+      // এখানে ডেটাবেসের সাথে QR কোড মিলানো হবে
+      const snap = await firebase.firestore().collection("qr_codes").where("code", "==", decodedText).get();
+      if(!snap.empty) {
+        isQrVerified = true;
+        document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981;'>✅ QR Verified!</p>";
       } else {
-        errMsg.textContent = "❌ Error: " + err;
+        alert("Invalid QR Code!");
       }
-    });
-  }, 500);
+    },
+    (error) => { console.log(error); }
+  ).catch(err => alert("Camera error: " + err));
 }
 
 async function uploadSelfie(event) {
@@ -1982,71 +1905,3 @@ async function openAttendanceEditor(workerId, dateStr) {
     loadAttendance(); // লিস্ট রিফ্রেশ
   };
 }
-
-// ============ WORKER SALARY REPORT ============
-// এই ভেরিয়েবলগুলোতে কারেন্ট ডেটা সেভ থাকবে যাতে মডালে পাঠানো যায়
-let wReportData = {}; 
-
-// loadCalendarAndSalary ফাংশনের শেষে ডেটা সেভ করা
-// (আপনার loadCalendarAndSalary ফাংশনে যেখানে totalEarned বের করেছেন, তার ঠিক নিচে নিচের লাইনগুলো যোগ করুন)
-/* 
-  wReportData = {
-    name: currentWorkerData.name,
-    month: monthStr,
-    present: presentCount,
-    half: halfCount,
-    quarter: quarterCount,
-    base: totalEarned,
-    bonus: bonusTotal,
-    advance: advanceTotal,
-    paid: paidTotal,
-    net: (totalEarned + bonusTotal - advanceTotal - paidTotal)
-  };
-*/
-
-function openWorkerReport() {
-  // যদি ডেটা এখনো লোড না হয়ে থাকে, তবে সাথে সাথে বর্তমান ডেটা থেকে রিপোর্ট তৈরি করার চেষ্টা করবে
-  if(!wReportData || !wReportData.name) {
-    alert("Data is still loading! Please wait 2 seconds and try again.");
-    return;
-  }
-  
-  // নাম ও মাস সেট করা
-  document.getElementById('wRepName').textContent = wReportData.name;
-  document.getElementById('wRepMonth').textContent = "Month: " + wReportData.month + " | " + currentWorkerData.salaryType.toUpperCase();
-  
-  // ড্যাশবোর্ড থেকে সরাসরি মান নিয়ে রিপোর্টে বসানো (যাতে ডেটা মিস না হয়)
-  document.getElementById('wRepPresent').textContent = document.getElementById("presentDaysDisplay").textContent.replace(" Days", "");
-  document.getElementById('wRepHalf').textContent = (wReportData.half || 0) + " / " + (wReportData.quarter || 0);
-  
-  document.getElementById('wRepBase').textContent = document.getElementById("totalEarned").textContent;
-  document.getElementById('wRepBonus').textContent = "+" + document.getElementById("advanceTaken").textContent; // বোনাস না থাকলে ০ দেখাবে
-  document.getElementById('wRepAdvance').textContent = "-" + document.getElementById("advanceTaken").textContent;
-  
-  // নেট পে
-  const netTxt = document.getElementById("closingBalance").textContent;
-  document.getElementById('wRepNet').textContent = netTxt;
-  
-  // মডাল ওপেন করা
-  document.getElementById('workerReportModal').style.display = 'flex';
-}
-
-function closeWorkerReport() {
-  document.getElementById('workerReportModal').style.display = 'none';
-}
-
-function printWorkerReport() {
-  window.print();
-}
-
-function shareWorkerReport() {
-  const text = `Salary Slip (${wReportData.month})\nName: ${wReportData.name}\nNet Payable: ₹${wReportData.net.toFixed(0)}`;
-  
-  if (navigator.share) {
-    navigator.share({ title: 'Salary Slip', text: text }).catch(console.error);
-  } else {
-    navigator.clipboard.writeText(text);
-    alert("Salary details copied! You can paste it on WhatsApp.");
-  }
-}
-
