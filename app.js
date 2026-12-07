@@ -946,6 +946,12 @@ async function initWorker() {
       return; 
     }
     
+    // ম্যাপ আগে থেকে থাকলে সেটি রিমুভ করুন
+if (typeof workerMap !== 'undefined' && workerMap !== null) {
+  workerMap.remove();
+  workerMap = null;
+}
+    
     // ৪. সাইটের তথ্য দেখানো
     document.getElementById("siteDetails").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address || 'No address'}`;
     document.getElementById("distanceText").textContent = "Distance: Calculating...";
