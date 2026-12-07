@@ -1442,7 +1442,9 @@ async function loadCalendarAndSalary(workerId) {
     return activeRate;
   }
 
- // ক্যালেন্ডারের প্রতিটি দিনের জন্য আয় হিসাব করা (শুধুমাত্র present/half/quarter এর জন্য)
+  let totalEarned = 0;
+
+  // ক্যালেন্ডারের প্রতিটি দিনের জন্য আয় হিসাব করা (শুধুমাত্র present/half/quarter এর জন্য)
   for(let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     const status = attendanceMap[dayStr];
@@ -2047,5 +2049,4 @@ function shareWorkerReport() {
     alert("Salary details copied! You can paste it on WhatsApp.");
   }
 }
-
 
