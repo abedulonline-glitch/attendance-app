@@ -220,14 +220,18 @@ function editSite(id, lat, lng, name, address, radius, imgUrl) {
   document.getElementById('siteLat').value = lat;
   document.getElementById('siteLng').value = lng;
   
-  if(imgUrl) {
-    document.getElementById('siteImgPreview').src = imgUrl;
-    document.getElementById('siteImgPreview').style.display = 'block';
-    document.getElementById('siteImgPreview').dataset.url = imgUrl;
-  } else {
-    document.getElementById('siteImgPreview').style.display = 'none';
-    document.getElementById('siteImgPreview').dataset.url = '';
-  }
+  // ⚠️ চেক করা হচ্ছে ছবির লিংকটি আসলেই আছে কি না (undefined বা খালি স্ট্রিং নয়)
+if(imgUrl && imgUrl !== "undefined" && imgUrl !== "") {
+  const imgElement = document.getElementById('wImgPreview');
+  imgElement.src = imgUrl;
+  imgElement.style.display = 'block';
+  imgElement.dataset.url = imgUrl;
+} else {
+  const imgElement = document.getElementById('wImgPreview');
+  imgElement.src = "";
+  imgElement.style.display = 'none';
+  imgElement.dataset.url = '';
+}
 
   map.setView([lat, lng], 17);
   marker.setLatLng([lat, lng]);
