@@ -190,7 +190,6 @@
   </section>
 
   <!-- Salary Tab -->
-  <!-- Salary Tab -->
   <section id="tab-salary" class="tab">
     <h3>💰 Salary Report</h3>
     <div style="display: flex; gap: 10px; margin-bottom: 15px;">
@@ -226,7 +225,55 @@
         <button onclick="shareSalaryDetails()" style="background: #8b5cf6; width: 50%;">📤 Share</button>
       </div>
     </div>
-  </section>
+
+    <!-- ================= SMART REPORTS SECTION ================= -->
+    <div id="smartReportSection" style="background:#1e293b; padding:15px; border-radius:10px; margin-top:20px;">
+      <h3 style="color:#60a5fa; margin-top:0;">📊 Smart Reports</h3>
+      
+      <div style="display:flex; gap:10px; margin-bottom:10px;">
+        <div style="flex:1;">
+          <label style="font-size:12px; color:#94a3b8;">Period Type</label>
+          <select id="repPeriodType" onchange="toggleCustomDates()" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+            <option value="custom">Custom Range</option>
+          </select>
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12px; color:#94a3b8;">Worker</label>
+          <select id="repWorker" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+            <option value="all">All Workers</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="repMonthRow" style="margin-bottom:10px;">
+        <label style="font-size:12px; color:#94a3b8;">Month</label>
+        <input type="month" id="repMonth" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+      </div>
+
+      <div id="repYearRow" style="display:none; margin-bottom:10px;">
+        <label style="font-size:12px; color:#94a3b8;">Year</label>
+        <input type="number" id="repYear" value="2026" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+      </div>
+
+      <div id="repCustomRow" style="display:none; gap:10px; margin-bottom:10px;">
+        <div style="flex:1;">
+          <label style="font-size:12px; color:#94a3b8;">From</label>
+          <input type="date" id="repFrom" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12px; color:#94a3b8;">To</label>
+          <input type="date" id="repTo" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+        </div>
+      </div>
+
+      <button onclick="generateSmartReport()" style="width:100%; padding:10px; background:#10b981; border-radius:8px; font-weight:bold;">🔍 Generate Report</button>
+      
+      <div id="smartReportOutput" style="margin-top:15px;"></div>
+    </div>
+    <!-- ================= END SMART REPORTS ================= -->
+</section>
 
   <!-- Holidays Tab -->
   <section id="tab-holidays" class="tab">
