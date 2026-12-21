@@ -1412,6 +1412,29 @@ async function loadCalendarAndSalary(workerId) {
   
   if (rateHistory.length === 0) {
     rateHistory.push({ effectiveDate: monthStart, newRate: Number(currentWorkerData.rate) || 0 });
+  
+    // ===== সরাসরি ডমে আপডেট (নিশ্চিত সমাধান) =====
+  const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
+  const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
+
+  const elPresent = document.getElementById("presentDaysDisplay");
+  const elEarned  = document.getElementById("totalEarned");
+  const elAdvance = document.getElementById("advanceTaken");
+  const elClosing = document.getElementById("closingBalance");
+
+  if (elPresent) elPresent.textContent = `${effDays.toFixed(1)} Days`;
+  if (elEarned)  elEarned.textContent  = "₹" + totalEarned.toFixed(0);
+  if (elAdvance) elAdvance.textContent = "₹" + advanceTotal;
+  if (elClosing) elClosing.textContent = "₹" + closingBal.toFixed(0);
+
+  // একটু দেরিতে আবার সেট করা (যদি অন্য কোনো ফাংশন ওভাররাইট করে)
+  setTimeout(() => {
+    if (elPresent) elPresent.textContent = `${effDays.toFixed(1)} Days`;
+    if (elEarned)  elEarned.textContent  = "₹" + totalEarned.toFixed(0);
+    if (elAdvance) elAdvance.textContent = "₹" + advanceTotal;
+    if (elClosing) elClosing.textContent = "₹" + closingBal.toFixed(0);
+  },
+  800);
   }
 
   function getRateForDate(dateStr) {
