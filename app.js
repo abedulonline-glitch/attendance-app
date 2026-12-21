@@ -813,7 +813,17 @@ function viewSalaryDetail(workerId) {
   document.getElementById('detBonus').textContent = "+₹" + data.totalBonus;
   document.getElementById('detAdvance').textContent = "-₹" + data.totalAdvance;
   document.getElementById('detPaid').textContent = "-₹" + data.totalPaid;
-  document.getElementById('detNet').textContent = "₹" + data.netPayable.toFixed(0);
+
+  // স্মার্ট Net Payable (Recoverable / Payable) লজিক
+  const isDue = data.netPayable < 0;
+  const detNetEl = document.getElementById('detNet');
+  if (isDue) {
+    detNetEl.textContent = "₹" + Math.abs(data.netPayable).toFixed(0) + " Recoverable";
+    detNetEl.style.color = "#f59e0b"; // অ্যাডমিনের জন্য অ্যাম্বার (আদায় করতে হবে)
+  } else {
+    detNetEl.textContent = "₹" + data.netPayable.toFixed(0);
+    detNetEl.style.color = "#10b981"; // সবুজ (দিতে হবে/পাওনা)
+  }
   
   // ডিটেইল ভিউ দেখানো এবং সামারি লুকানো
   document.getElementById('salarySummaryList').style.display = 'none';
