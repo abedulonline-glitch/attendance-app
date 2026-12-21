@@ -142,6 +142,44 @@
   <div id="pendingPaymentsList"></div>
 </div>
   
+<!-- Month Navigator -->
+<div style="display:flex; justify-content:space-between; align-items:center; background:#1e293b; padding:10px; border-radius:8px; margin-bottom:12px;">
+  <button onclick="changeMonth(-1)" style="width:auto; padding:6px 14px; background:#3b82f6; border-radius:6px;">◀</button>
+  <div style="text-align:center;">
+    <div id="viewingMonthLabel" style="font-weight:bold; font-size:15px; color:#fff;">--</div>
+    <div id="viewingMonthSub" style="font-size:11px; color:#94a3b8;">Selected Period</div>
+  </div>
+  <button onclick="changeMonth(1)" style="width:auto; padding:6px 14px; background:#3b82f6; border-radius:6px;">▶</button>
+</div>
+<div style="text-align:center; margin-bottom:12px;">
+  <button onclick="goToCurrentMonth()" style="width:auto; padding:5px 12px; background:#10b981; font-size:12px; border-radius:6px;">📍 Current Month</button>
+</div>
+
+<!-- Total Outstanding & Monthly Net Box -->
+<div style="display:flex; gap:10px; margin-bottom:12px;">
+  <div style="flex:1; background:#0f172a; padding:10px; border-radius:8px; text-align:center;">
+    <div style="font-size:11px; color:#94a3b8;">Monthly Net</div>
+    <div id="monthlyNetBox" style="font-size:16px; font-weight:bold; color:#10b981;">₹0</div>
+  </div>
+  <div style="flex:1; background:#0f172a; padding:10px; border-radius:8px; text-align:center;">
+    <div style="font-size:11px; color:#94a3b8;">Total Outstanding</div>
+    <div id="totalOutstandingBox" style="font-size:16px; font-weight:bold; color:#ef4444;">₹0</div>
+  </div>
+</div>
+
+<!-- Recovery Progress Box (already suggested) -->
+<div id="recoveryProgressBox" style="display:none;"></div>
+
+<!-- Report Type Selector -->
+<div style="margin-top:12px; margin-bottom:12px; background:#1e293b; padding:10px; border-radius:8px;">
+  <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">📊 Report Period</div>
+  <select id="reportPeriodSelect" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+    <option value="monthly">Monthly Report (Selected Month)</option>
+    <option value="quarterly">Quarterly Report (Last 3 Months)</option>
+    <option value="yearly">Yearly Report (Current Year)</option>
+  </select>
+</div>
+  
   <!-- Salary Summary -->
   <div class="card" style="margin-bottom: 15px;">
     <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">💰 Salary Summary</h3>
