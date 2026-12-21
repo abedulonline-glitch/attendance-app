@@ -1379,13 +1379,18 @@ async function loadCalendarAndSalary(workerId, monthParam) {
       let statusClass = "cal-future";
       let icon = "";
 
-      if (runningDates.has(dayStr)) {
-        statusClass = "cal-today"; icon = "⏳";
-      } else if (isCurrentMonth && i === currentDay) {
-        statusClass = "cal-today"; icon = "●";
-      } else if (isCurrentMonth && i > currentDay) {
-        statusClass = "cal-future";
-      } else if (attendanceMap[dayStr]) {
+      if (attendanceMap[dayStr]) {
+  if (attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+  else if (attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+  else if (attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+  else if (attendanceMap[dayStr] === "half") { statusClass = "cal-half"; icon = "½"; }
+  else if (attendanceMap[dayStr] === "quarter") { statusClass = "cal-quarter"; icon = "¼"; }
+} else if (runningDates.has(dayStr)) {
+  statusClass = "cal-today"; icon = "⏳";
+} else if (isCurrentMonth && i === currentDay) {
+  statusClass = "cal-today"; icon = "●";
+} else if (i > currentDay) {
+  statusClass = "cal-future";
         if (attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
         else if (attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
         else if (attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
