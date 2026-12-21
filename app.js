@@ -1413,7 +1413,7 @@ async function loadCalendarAndSalary(workerId) {
   if (rateHistory.length === 0) {
     rateHistory.push({ effectiveDate: monthStart, newRate: Number(currentWorkerData.rate) || 0 });
   
-    // ===== সরাসরি ডমে আপডেট (নিশ্চিত সমাধান) =====
+  // ===== সরাসরি ডমে আপডেট (নিশ্চিত সমাধান) =====
   const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
   const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
 
@@ -1433,8 +1433,7 @@ async function loadCalendarAndSalary(workerId) {
     if (elEarned)  elEarned.textContent  = "₹" + totalEarned.toFixed(0);
     if (elAdvance) elAdvance.textContent = "₹" + advanceTotal;
     if (elClosing) elClosing.textContent = "₹" + closingBal.toFixed(0);
-  },
-  800);
+  }, 800);
   }
 
   function getRateForDate(dateStr) {
@@ -1493,8 +1492,6 @@ async function loadCalendarAndSalary(workerId) {
     earned: totalEarned, bonus: bonusTotal, advance: advanceTotal,
     paid: paidTotal, closing: closingBal
   };
-
-console.log("FINAL CHECK -> presentCount:", presentCount, "totalEarned:", totalEarned, "DOM present:", document.getElementById("presentDaysDisplay")?.textContent, "DOM earned:", document.getElementById("totalEarned")?.textContent);
 }
 
 let qrScanner = null;
