@@ -1317,10 +1317,13 @@ async function loadCalendarAndSalary(workerId) {
   const monthStart = monthStr + "-01";
   const monthEnd = monthStr + "-31";
 
-  // ১. অ্যাটেনডেন্স ডেটা আনা
-  let attSnap = await firebase.firestore().collection("attendance")
+  // ========== ১. সব অ্যাটেনডেন্স ডেটা আনা ==========
+  const attSnap = await firebase.firestore().collection("attendance")
     .where("date", ">=", monthStart)
     .where("date", "<=", monthEnd).get();
+
+  const myWa = currentWorkerData && currentWorkerData.whatsapp 
+    ? String(currentWorkerData.whatsapp).replace(/\D/g, '') : "";
 
   let presentCount = 0, halfCount = 0, quarterCount = 0;
   let attendanceMap = {};
@@ -1328,24 +1331,27 @@ async function loadCalendarAndSalary(workerId) {
 
   attSnap.docs.forEach(doc => {
     const data = doc.data();
-    const wWa = currentWorkerData ? String(currentWorkerData.whatsapp || "").replace(/\D/g, "") : "";
-    const dWa = String(data.whatsapp || "").replace(/\D/g, "");
-    const isMyData = (data.workerId === workerId) || (wWa && dWa && dWa === wWa);
+    const dataWa = data.whatsapp ? String(data.whatsapp).replace(/\D/g, '') : "";
+    
+    // ৩ ভাবে ম্যাচ করা হচ্ছে: workerId, whatsapp, অথবা ক্লিন whatsapp
+    const isMyData = (data.workerId === workerId) || 
+                     (myWa && dataWa && dataWa === myWa) ||
+                     (myWa && dataWa && dataWa.includes(myWa.slice(-10)));
 
     if (isMyData) {
       const isRunning = data.startTime && !data.endTime;
       if (isRunning) {
         runningDates.add(data.date);
-        return; // রানিং কাজ গণনায় নেব না
+      } else {
+        attendanceMap[data.date] = data.status;
+        if (data.status === "present") presentCount++;
+        else if (data.status === "half") halfCount++;
+        else if (data.status === "quarter") quarterCount++;
       }
-      attendanceMap[data.date] = data.status;
-      if (data.status === "present") presentCount++;
-      else if (data.status === "half") halfCount++;
-      else if (data.status === "quarter") quarterCount++;
     }
   });
 
-  // ২. ক্যালেন্ডার গ্রিড তৈরি
+  // ========== ২. ক্যালেন্ডার তৈরি ==========
   let calHtml = "";
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const currentDay = today.getDate();
@@ -1378,16 +1384,17 @@ async function loadCalendarAndSalary(workerId) {
   }
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
-  // ৩. লেজার ডেটা আনা
-  let ledSnap = await firebase.firestore().collection("ledger")
+  // ========== ৩. লেজার ডেটা আনা ==========
+  const ledSnap = await firebase.firestore().collection("ledger")
     .where("date", ">=", monthStart).get();
 
   let advanceTotal = 0, bonusTotal = 0, paidTotal = 0;
   ledSnap.docs.forEach(d => {
     const data = d.data();
-    const wWa = currentWorkerData ? String(currentWorkerData.whatsapp || "").replace(/\D/g, "") : "";
-    const dWa = String(data.whatsapp || "").replace(/\D/g, "");
-    const isMyData = (data.workerId === workerId) || (wWa && dWa && dWa === wWa);
+    const dataWa = data.whatsapp ? String(data.whatsapp).replace(/\D/g, '') : "";
+    const isMyData = (data.workerId === workerId) || 
+                     (myWa && dataWa && dataWa === myWa) ||
+                     (myWa && dataWa && dataWa.includes(myWa.slice(-10)));
 
     if (isMyData && data.status === "verified") {
       if (data.type === "advance") advanceTotal += data.amount;
@@ -1396,33 +1403,42 @@ async function loadCalendarAndSalary(workerId) {
     }
   });
 
-  // ৪. বেতন হিসাব
+  // ========== ৪. রেট হিস্ট্রি ==========
   const rateHistSnap = await firebase.firestore().collection("rate_history")
     .where("workerId", "==", workerId).orderBy("effectiveDate", "asc").get();
 
   let rateHistory = [];
   rateHistSnap.docs.forEach(d => rateHistory.push(d.data()));
+  
   if (rateHistory.length === 0) {
-    rateHistory.push({ effectiveDate: monthStart, newRate: currentWorkerData.rate });
+    rateHistory.push({ effectiveDate: monthStart, newRate: Number(currentWorkerData.rate) || 0 });
   }
 
   function getRateForDate(dateStr) {
-    let activeRate = rateHistory[0].newRate;
+    let activeRate = Number(rateHistory[0].newRate) || 0;
     for (let i = 0; i < rateHistory.length; i++) {
-      if (dateStr >= rateHistory[i].effectiveDate) activeRate = rateHistory[i].newRate;
+      if (dateStr >= rateHistory[i].effectiveDate) {
+        activeRate = Number(rateHistory[i].newRate) || 0;
+      }
     }
     return activeRate;
   }
 
+  // ========== ৫. মোট আয় হিসাব ==========
   let totalEarned = 0;
   for (let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     const status = attendanceMap[dayStr];
-    if (status && status !== "absent" && status !== "holiday") {
+    
+    if (status && (status === "present" || status === "half" || status === "quarter")) {
       const dayRate = getRateForDate(dayStr);
       let dayDailyRate = dayRate;
-      if (currentWorkerData.salaryType === "monthly") dayDailyRate = dayRate / daysInMonth;
-      else if (currentWorkerData.salaryType === "hourly") dayDailyRate = dayRate * 8;
+      
+      if (currentWorkerData.salaryType === "monthly") {
+        dayDailyRate = dayRate / daysInMonth;
+      } else if (currentWorkerData.salaryType === "hourly") {
+        dayDailyRate = dayRate * 8;
+      }
 
       if (status === "present") totalEarned += dayDailyRate;
       else if (status === "half") totalEarned += (dayDailyRate * 0.5);
@@ -1430,9 +1446,10 @@ async function loadCalendarAndSalary(workerId) {
     }
   }
 
-  // ৫. ড্যাশবোর্ড আপডেট
+  // ========== ৬. UI আপডেট ==========
+  const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
+  
   if (document.getElementById("presentDaysDisplay")) {
-    const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
     document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
   }
   if (document.getElementById("totalEarned")) {
@@ -1441,16 +1458,20 @@ async function loadCalendarAndSalary(workerId) {
   if (document.getElementById("advanceTaken")) {
     document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
   }
+  
   const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
   if (document.getElementById("closingBalance")) {
     document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
   }
 
-  // রিপোর্টের জন্য গ্লোবাল ডেটা সেভ
-  window._wReport = { present: presentCount, half: halfCount, quarter: quarterCount, earned: totalEarned, bonus: bonusTotal, advance: advanceTotal, paid: paidTotal, closing: closingBal };
+  // রিপোর্ট মডালের জন্য সেভ
+  window._wReport = { 
+    present: presentCount, half: halfCount, quarter: quarterCount,
+    earned: totalEarned, bonus: bonusTotal, advance: advanceTotal,
+    paid: paidTotal, closing: closingBal
+  };
 }
-  
-  
+
 let qrScanner = null;
 let isQrVerified = false;
 let isSelfieVerified = false;
@@ -1903,10 +1924,12 @@ async function openAttendanceEditor(workerId, dateStr) {
 function openWorkerReport() {
   try {
     const d = window._wReport || { present: 0, half: 0, quarter: 0, earned: 0, bonus: 0, advance: 0, paid: 0, closing: 0 };
+    
     document.getElementById('wRepName').textContent = currentWorkerData.name;
     const today = new Date();
     const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
-    document.getElementById('wRepMonth').textContent = "Month: " + monthStr + " | " + currentWorkerData.salaryType.toUpperCase();
+    document.getElementById('wRepMonth').textContent = "Month: " + monthStr + " | " + (currentWorkerData.salaryType || '').toUpperCase();
+    
     document.getElementById('wRepPresent').textContent = d.present;
     document.getElementById('wRepHalf').textContent = d.half + " / " + d.quarter;
     document.getElementById('wRepOt').textContent = "0h";
@@ -1915,6 +1938,7 @@ function openWorkerReport() {
     document.getElementById('wRepAdvance').textContent = "-₹" + d.advance;
     document.getElementById('wRepPaid').textContent = "-₹" + d.paid;
     document.getElementById('wRepNet').textContent = "₹" + d.closing.toFixed(0);
+    
     document.getElementById('workerReportModal').style.display = 'flex';
   } catch(e) {
     alert("Could not load slip. Error: " + e.message);
