@@ -1443,9 +1443,10 @@ async function loadCalendarAndSalary(workerId) {
       }
     }
 
-    // ========== ৬. UI আপডেট ==========
+    // ========== ৬. UI আপডেট (স্মার্ট ভার্সন) ==========
     const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
     const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
+    const isDue = closingBal < 0;
 
     const elPresent = document.getElementById("presentDaysDisplay");
     const elEarned  = document.getElementById("totalEarned");
@@ -1455,12 +1456,48 @@ async function loadCalendarAndSalary(workerId) {
     if (elPresent) elPresent.textContent = `${effDays.toFixed(1)} Days`;
     if (elEarned)  elEarned.textContent  = "₹" + totalEarned.toFixed(0);
     if (elAdvance) elAdvance.textContent = "₹" + advanceTotal;
-    if (elClosing) elClosing.textContent = "₹" + closingBal.toFixed(0);
 
+    if (elClosing) {
+      if (isDue) {
+        // ওয়ার্কারের কাছে এটি দায় (লাল)
+        elClosing.textContent = "₹" + Math.abs(closingBal).toFixed(0);
+        elClosing.style.color = "#ef4444";
+      } else {
+        // ওয়ার্কারের পাওনা (সবুজ)
+        elClosing.textContent = "₹" + closingBal.toFixed(0);
+        elClosing.style.color = "#10b981";
+      }
+    }
+
+    // ========== Recovery Progress Bar (ঐচ্ছিক, থাকলে আপডেট) ==========
+    const progressBox = document.getElementById("recoveryProgressBox");
+    if (progressBox) {
+      if (advanceTotal > 0) {
+        const recovered = Math.min(totalEarned + bonusTotal, advanceTotal);
+        const pct = Math.round((recovered / advanceTotal) * 100);
+        progressBox.style.display = "block";
+        progressBox.innerHTML = `
+          <div style="margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px; color:#94a3b8; margin-bottom:4px;">
+              <span>Advance Adjusted</span>
+              <span>₹${recovered.toFixed(0)} / ₹${advanceTotal} (${pct}%)</span>
+            </div>
+            <div style="background:#334155; border-radius:6px; height:10px; overflow:hidden;">
+              <div style="width:${pct}%; background:${pct < 100 ? '#f59e0b' : '#10b981'}; height:100%; transition:width 0.4s;"></div>
+            </div>
+            ${isDue ? `<p style="font-size:12px; color:#ef4444; margin-top:6px;">⚠️ Remaining to recover: ₹${Math.abs(closingBal).toFixed(0)}</p>` : `<p style="font-size:12px; color:#10b981; margin-top:6px;">✅ Advance fully adjusted</p>`}
+          </div>
+        `;
+      } else {
+        progressBox.style.display = "none";
+      }
+    }
+
+    // রিপোর্ট মডালের জন্য সেভ (স্মার্ট ফ্ল্যাগসহ)
     window._wReport = {
       present: presentCount, half: halfCount, quarter: quarterCount,
       earned: totalEarned, bonus: bonusTotal, advance: advanceTotal,
-      paid: paidTotal, closing: closingBal
+      paid: paidTotal, closing: closingBal, isDue: isDue
     };
 
   } catch (e) {
@@ -1919,13 +1956,14 @@ async function openAttendanceEditor(workerId, dateStr) {
 
 function openWorkerReport() {
   try {
-    const d = window._wReport || { present: 0, half: 0, quarter: 0, earned: 0, bonus: 0, advance: 0, paid: 0, closing: 0 };
-    
+    const d = window._wReport || { present: 0, half: 0, quarter: 0, earned: 0, bonus: 0, advance: 0, paid: 0, closing: 0, isDue: false };
+    const isDue = d.closing < 0;
+
     document.getElementById('wRepName').textContent = currentWorkerData.name;
     const today = new Date();
     const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
     document.getElementById('wRepMonth').textContent = "Month: " + monthStr + " | " + (currentWorkerData.salaryType || '').toUpperCase();
-    
+
     document.getElementById('wRepPresent').textContent = d.present;
     document.getElementById('wRepHalf').textContent = d.half + " / " + d.quarter;
     document.getElementById('wRepOt').textContent = "0h";
@@ -1933,8 +1971,37 @@ function openWorkerReport() {
     document.getElementById('wRepBonus').textContent = "+₹" + d.bonus;
     document.getElementById('wRepAdvance').textContent = "-₹" + d.advance;
     document.getElementById('wRepPaid').textContent = "-₹" + d.paid;
-    document.getElementById('wRepNet').textContent = "₹" + d.closing.toFixed(0);
-    
+
+    // স্মার্ট Net Payable লেবেল
+    const netEl = document.getElementById('wRepNet');
+    if (isDue) {
+      netEl.textContent = "₹" + Math.abs(d.closing).toFixed(0) + " Due";
+      netEl.style.color = "#ef4444";
+      netEl.previousElementSibling.textContent = "You Owe:"; // "Net Payable:" লেবেল বদল
+    } else {
+      netEl.textContent = "₹" + d.closing.toFixed(0);
+      netEl.style.color = "#10b981";
+      netEl.previousElementSibling.textContent = "Net Payable:";
+    }
+
+    // স্লিপের নিচে ডাইনামিক মেসেজ
+    let msgEl = document.getElementById('workerReportMsg');
+    if (!msgEl) {
+      msgEl = document.createElement('p');
+      msgEl.id = 'workerReportMsg';
+      msgEl.style.cssText = "margin-top:12px; padding:10px; border-radius:8px; font-size:13px; font-weight:bold; text-align:center;";
+      netEl.parentElement.parentElement.appendChild(msgEl);
+    }
+    if (isDue) {
+      msgEl.textContent = "⚠️ আপনি মালিককে ₹" + Math.abs(d.closing).toFixed(0) + " ফেরত দিতে বকেয়া (অগ্রিম সমন্বয়)";
+      msgEl.style.background = "#fee2e2";
+      msgEl.style.color = "#b91c1c";
+    } else {
+      msgEl.textContent = "✅ আপনার পাওনা ₹" + d.closing.toFixed(0);
+      msgEl.style.background = "#dcfce7";
+      msgEl.style.color = "#166534";
+    }
+
     document.getElementById('workerReportModal').style.display = 'flex';
   } catch(e) {
     alert("Could not load slip. Error: " + e.message);
