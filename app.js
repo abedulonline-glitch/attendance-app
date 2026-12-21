@@ -692,6 +692,8 @@ async function generateQR(){
 }
 
 // গ্লোবাল ভেরিয়েবল
+
+// গ্লোবাল ভেরিয়েবল
 let currentSalaryData = []; 
 
 async function loadSalarySummary() {
@@ -720,7 +722,15 @@ async function loadSalarySummary() {
     const wd = w.data();
     const wId = w.id;
     
-    const myAtt = attSnap.docs.map(d=>d.data()).filter(a=>a.workerId === wId);
+    // রানিং কাজ বাদ + workerId অথবা whatsapp দিয়ে ম্যাচ
+    const myAtt = attSnap.docs.map(d=>d.data()).filter(a => {
+      const isRunning = a.startTime && !a.endTime;
+      if(isRunning) return false;
+      const sameWorker = (a.workerId === wId) ||
+        (wd.whatsapp && a.whatsapp === wd.whatsapp) ||
+        (wd.whatsapp && a.whatsapp === wd.whatsapp.replace(/\D/g,''));
+      return sameWorker;
+    });
     
     let presentDays = 0, halfDays = 0, quarterDays = 0, otMins = 0;
     myAtt.forEach(a => {
@@ -734,7 +744,12 @@ async function loadSalarySummary() {
       }
     });
 
-    const myLedger = ledSnap.docs.map(d=>d.data()).filter(l=>l.workerId === wId && l.status === "verified");
+    const myLedger = ledSnap.docs.map(d=>d.data()).filter(l => {
+      const sameWorker = (l.workerId === wId) ||
+        (wd.whatsapp && l.whatsapp === wd.whatsapp) ||
+        (wd.whatsapp && l.whatsapp === wd.whatsapp.replace(/\D/g,''));
+      return sameWorker && l.status === "verified";
+    });
     let totalAdvance = 0, totalBonus = 0, totalPaid = 0;
     myLedger.forEach(l => {
       if(l.type === "advance") totalAdvance += l.amount;
@@ -762,14 +777,12 @@ async function loadSalarySummary() {
     const otAmount = otHours * otRate;
     const netPayable = gross + totalBonus + otAmount - totalAdvance - totalPaid;
 
-    // ডেটা সেভ করে রাখা যাতে ডিটেইলসে দেখানো যায়
     currentSalaryData.push({
       id: wId, name: wd.name, salaryType: wd.salaryType, 
       presentDays, halfDays, quarterDays, otHours, 
       gross, otAmount, totalBonus, totalAdvance, totalPaid, netPayable
     });
 
-    // সামারি কার্ড তৈরি
     html += `
       <div class="row" style="display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #1e293b; margin-bottom: 10px; border-radius: 8px; border-left: 4px solid #3b82f6;">
         <div>
@@ -784,7 +797,6 @@ async function loadSalarySummary() {
   
   document.getElementById('salarySummaryList').innerHTML = html || "No data for this month";
 }
-
 // ডিটেইলস দেখানোর ফাংশন
 function viewSalaryDetail(workerId) {
   const data = currentSalaryData.find(d => d.id === workerId);
@@ -1301,15 +1313,11 @@ async function triggerPanic() {
 
 async function loadCalendarAndSalary(workerId) {
   const today = new Date();
-  // লোকাল টাইম ব্যবহার করে মাস বের করা (ভারতীয় সময়ের জন্য)
   const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
   const monthStart = monthStr + "-01";
   const monthEnd = monthStr + "-31";
-  
-  // ==========================================
-  // ১. অ্যাটেনডেন্স ডেটা আনা (স্মার্ট ফিল্টার)
-  // ==========================================
-  // শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে, যাতে ইনডেক্স এরর না আসে
+
+  // ১. অ্যাটেনডেন্স ডেটা আনা
   let attSnap = await firebase.firestore().collection("attendance")
     .where("date", ">=", monthStart)
     .where("date", "<=", monthEnd).get();
@@ -1318,49 +1326,52 @@ async function loadCalendarAndSalary(workerId) {
   let halfCount = 0;
   let quarterCount = 0;
   let attendanceMap = {};
-  
-  // ওয়ার্কারের আইডি অথবা WhatsApp নাম্বার দিয়ে ডেটা ফিল্টার করা
+  let runningDates = new Set(); // রানিং দিনের তারিখ রাখার জন্য
+
   attSnap.docs.forEach(doc => {
     const data = doc.data();
-    const isMyData = (data.workerId === workerId) || 
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp) ||
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp.replace(/\D/g,'')); // নাম্বার ক্লিন করে ম্যাচ
-    
-    if(isMyData) {
+    const isMyData = (data.workerId === workerId) ||
+      (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp) ||
+      (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp.replace(/\D/g, ''));
+
+    if (isMyData) {
+      const isRunning = data.startTime && !data.endTime;
+      if (isRunning) {
+        runningDates.add(data.date);
+        return; // রানিং কাজ গণনায় নেব না
+      }
       attendanceMap[data.date] = data.status;
-      if(data.status === "present") presentCount++;
-      else if(data.status === "half") halfCount++;
-      else if(data.status === "quarter") quarterCount++;
+      if (data.status === "present") presentCount++;
+      else if (data.status === "half") halfCount++;
+      else if (data.status === "quarter") quarterCount++;
     }
   });
 
-  // ==========================================
   // ২. ক্যালেন্ডার গ্রিড তৈরি
-  // ==========================================
   let calHtml = "";
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  const currentDay = today.getDate(); 
-  
-  for(let i = 1; i <= daysInMonth; i++) {
+  const currentDay = today.getDate();
+
+  for (let i = 1; i <= daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
-    let statusClass = "cal-future"; 
+    let statusClass = "cal-future";
     let icon = "";
-    
-    if (i === currentDay) {
-      statusClass = "cal-today"; 
+
+    if (runningDates.has(dayStr)) {
+      statusClass = "cal-today"; // রানিং কাজ = হলুদ/চলমান
+      icon = "⏳";
+    } else if (i === currentDay) {
+      statusClass = "cal-today";
       icon = "●";
-    } 
-    else if (i > currentDay) {
-      statusClass = "cal-future"; 
-    } 
-    else if (attendanceMap[dayStr]) {
-      if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
-      else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
-      else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
-      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
-    } 
-    else if (i < currentDay) {
+    } else if (i > currentDay) {
+      statusClass = "cal-future";
+    } else if (attendanceMap[dayStr]) {
+      if (attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
+      else if (attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
+      else if (attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
+      else if (attendanceMap[dayStr] === "half") { statusClass = "cal-half"; icon = "½"; }
+      else if (attendanceMap[dayStr] === "quarter") { statusClass = "cal-quarter"; icon = "¼"; }
+    } else if (i < currentDay) {
       statusClass = "cal-absent"; icon = "✗";
     }
 
@@ -1371,48 +1382,40 @@ async function loadCalendarAndSalary(workerId) {
   }
   document.getElementById("calendarGrid").innerHTML = calHtml;
 
-  // ==========================================
-  // ৩. লেজার ডেটা আনা (স্মার্ট ফিল্টার)
-  // ==========================================
-  // এখানেও শুধু তারিখ দিয়ে ডেটা আনা হচ্ছে
+  // ৩. লেজার ডেটা আনা
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("date", ">=", monthStart).get();
-    
+
   let advanceTotal = 0;
   let bonusTotal = 0;
   let paidTotal = 0;
-  
+
   ledSnap.docs.forEach(d => {
     const data = d.data();
-    const isMyData = (data.workerId === workerId) || 
-                     (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp);
-                     
-    if(isMyData && data.status === "verified") {
-      if(data.type === "advance") advanceTotal += data.amount;
-      if(data.type === "bonus") bonusTotal += data.amount;
-      if(data.type === "payment") paidTotal += data.amount;
+    const isMyData = (data.workerId === workerId) ||
+      (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp);
+
+    if (isMyData && data.status === "verified") {
+      if (data.type === "advance") advanceTotal += data.amount;
+      if (data.type === "bonus") bonusTotal += data.amount;
+      if (data.type === "payment") paidTotal += data.amount;
     }
   });
 
-   // ==========================================
   // ৪. বেতন হিসাব (রেট হিস্ট্রি সহ)
-  // ==========================================
-  
-  // ওয়ার্কারের রেট হিস্ট্রি আনা
   const rateHistSnap = await firebase.firestore().collection("rate_history")
     .where("workerId", "==", workerId).orderBy("effectiveDate", "asc").get();
-    
+
   let rateHistory = [];
   rateHistSnap.docs.forEach(d => {
     rateHistory.push(d.data());
   });
 
-  // যদি কোনো রেট হিস্ট্রি না থাকে, তবে বর্তমান রেটকেই ডিফল্ট ধরা হবে
-  if(rateHistory.length === 0) {
+  if (rateHistory.length === 0) {
     rateHistory.push({ effectiveDate: monthStart, newRate: currentWorkerData.rate });
   }
 
-  // প্রতিদিনের রেট বের করার ফাংশন
+// প্রতিদিনের রেট বের করার ফাংশন
   function getRateForDate(dateStr) {
     let activeRate = rateHistory[0].newRate;
     for(let i = 0; i < rateHistory.length; i++) {
@@ -1816,43 +1819,50 @@ async function saveNewRate() {
 async function loadAdminCalendar() {
   const workerId = document.getElementById('attWorker').value;
   if(!workerId) return;
-  
+
   const today = new Date();
   const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
   const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const currentDay = today.getDate();
-  
+
   let attSnap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId)
     .where("date", ">=", monthStr + "-01")
     .where("date", "<=", monthStr + "-31").get();
-    
+
   let attendanceMap = {};
+  let runningDates = new Set();
+
   attSnap.docs.forEach(doc => {
     const data = doc.data();
-    attendanceMap[data.date] = data.status;
+    const isRunning = data.startTime && !data.endTime;
+    if(isRunning) {
+      runningDates.add(data.date);
+    } else {
+      attendanceMap[data.date] = data.status;
+    }
   });
-  
+
   let html = "";
   for(let i=1; i<=daysInMonth; i++) {
     const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
     let statusClass = "cal-future";
     let icon = "";
-    
-    // কালার অনুযায়ী স্ট্যাটাস
-    if(attendanceMap[dayStr]) {
+
+    if(runningDates.has(dayStr)) {
+      statusClass = "cal-today"; icon = "⏳"; // রানিং কাজ
+    } else if(attendanceMap[dayStr]) {
       if(attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
       else if(attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
       else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-present"; icon = "½"; }
-      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-present"; icon = "¼"; }
+      else if(attendanceMap[dayStr] === "half") { statusClass = "cal-half"; icon = "½"; }
+      else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-quarter"; icon = "¼"; }
     } else if (i < currentDay) {
       statusClass = "cal-absent"; icon = "✗";
     } else if (i === currentDay) {
       statusClass = "cal-today"; icon = "●";
     }
 
-    // ক্লিক করলে এডিট মডাল ওপেন হবে
     html += `<div class="${statusClass}" onclick="openAttendanceEditor('${workerId}', '${dayStr}')" style="display: flex; flex-direction: column; justify-content: center; align-items: center; height: 40px; border-radius: 5px; background: #1e293b; font-size: 12px; border: 1px solid #334155; cursor: pointer; color: white;">
               <span>${i}</span>
               <span style="font-size: 10px; font-weight: bold;">${icon}</span>
