@@ -1450,57 +1450,6 @@ async function loadCalendarAndSalary(workerId) {
   window._wReport = { present: presentCount, half: halfCount, quarter: quarterCount, earned: totalEarned, bonus: bonusTotal, advance: advanceTotal, paid: paidTotal, closing: closingBal };
 }
   
-  // প্রতিদিনের রেট বের করার ফাংশন
-  function getRateForDate(dateStr) {
-    let activeRate = rateHistory[0].newRate;
-    for(let i = 0; i < rateHistory.length; i++) {
-      if(dateStr >= rateHistory[i].effectiveDate) {
-        activeRate = rateHistory[i].newRate;
-      }
-    }
-    return activeRate;
-  }
-
-  let totalEarned = 0;
-
-  // ক্যালেন্ডারের প্রতিটি দিনের জন্য আয় হিসাব করা (শুধুমাত্র present/half/quarter এর জন্য)
-  for(let i = 1; i <= daysInMonth; i++) {
-    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
-    const status = attendanceMap[dayStr];
-    
-    if(status) {
-      const dayRate = getRateForDate(dayStr); // ওই দিনের সঠিক রেট
-      let dayDailyRate = dayRate;
-
-      if (currentWorkerData.salaryType === "monthly") {
-        dayDailyRate = dayRate / daysInMonth;
-      } else if (currentWorkerData.salaryType === "hourly") {
-        dayDailyRate = dayRate * 8; // ১ দিন = ৮ ঘণ্টা
-      }
-
-      if(status === "present") totalEarned += dayDailyRate;
-      else if(status === "half") totalEarned += (dayDailyRate * 0.5);
-      else if(status === "quarter") totalEarned += (dayDailyRate * 0.25);
-    }
-  }
-
-  // ড্যাশবোর্ডে দেখানো
-  if(document.getElementById("presentDaysDisplay")) {
-    const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
-    document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
-  }
-  if(document.getElementById("totalEarned")) {
-    document.getElementById("totalEarned").textContent = "₹" + totalEarned.toFixed(0);
-  }
-  if(document.getElementById("advanceTaken")) {
-    document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
-  }
-  
-  const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
-  if(document.getElementById("closingBalance")) {
-    document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
-  }
-}
   
 let qrScanner = null;
 let isQrVerified = false;
