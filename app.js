@@ -1322,17 +1322,15 @@ async function loadCalendarAndSalary(workerId) {
     .where("date", ">=", monthStart)
     .where("date", "<=", monthEnd).get();
 
-  let presentCount = 0;
-  let halfCount = 0;
-  let quarterCount = 0;
+  let presentCount = 0, halfCount = 0, quarterCount = 0;
   let attendanceMap = {};
-  let runningDates = new Set(); // রানিং দিনের তারিখ রাখার জন্য
+  let runningDates = new Set();
 
   attSnap.docs.forEach(doc => {
     const data = doc.data();
-    const isMyData = (data.workerId === workerId) ||
-      (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp) ||
-      (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp.replace(/\D/g, ''));
+    const wWa = currentWorkerData ? String(currentWorkerData.whatsapp || "").replace(/\D/g, "") : "";
+    const dWa = String(data.whatsapp || "").replace(/\D/g, "");
+    const isMyData = (data.workerId === workerId) || (wWa && dWa && dWa === wWa);
 
     if (isMyData) {
       const isRunning = data.startTime && !data.endTime;
@@ -1358,11 +1356,9 @@ async function loadCalendarAndSalary(workerId) {
     let icon = "";
 
     if (runningDates.has(dayStr)) {
-      statusClass = "cal-today"; // রানিং কাজ = হলুদ/চলমান
-      icon = "⏳";
+      statusClass = "cal-today"; icon = "⏳";
     } else if (i === currentDay) {
-      statusClass = "cal-today";
-      icon = "●";
+      statusClass = "cal-today"; icon = "●";
     } else if (i > currentDay) {
       statusClass = "cal-future";
     } else if (attendanceMap[dayStr]) {
@@ -1386,14 +1382,12 @@ async function loadCalendarAndSalary(workerId) {
   let ledSnap = await firebase.firestore().collection("ledger")
     .where("date", ">=", monthStart).get();
 
-  let advanceTotal = 0;
-  let bonusTotal = 0;
-  let paidTotal = 0;
-
+  let advanceTotal = 0, bonusTotal = 0, paidTotal = 0;
   ledSnap.docs.forEach(d => {
     const data = d.data();
-    const isMyData = (data.workerId === workerId) ||
-      (currentWorkerData && currentWorkerData.whatsapp && data.whatsapp === currentWorkerData.whatsapp);
+    const wWa = currentWorkerData ? String(currentWorkerData.whatsapp || "").replace(/\D/g, "") : "";
+    const dWa = String(data.whatsapp || "").replace(/\D/g, "");
+    const isMyData = (data.workerId === workerId) || (wWa && dWa && dWa === wWa);
 
     if (isMyData && data.status === "verified") {
       if (data.type === "advance") advanceTotal += data.amount;
@@ -1402,20 +1396,61 @@ async function loadCalendarAndSalary(workerId) {
     }
   });
 
-  // ৪. বেতন হিসাব (রেট হিস্ট্রি সহ)
+  // ৪. বেতন হিসাব
   const rateHistSnap = await firebase.firestore().collection("rate_history")
     .where("workerId", "==", workerId).orderBy("effectiveDate", "asc").get();
 
   let rateHistory = [];
-  rateHistSnap.docs.forEach(d => {
-    rateHistory.push(d.data());
-  });
-
+  rateHistSnap.docs.forEach(d => rateHistory.push(d.data()));
   if (rateHistory.length === 0) {
     rateHistory.push({ effectiveDate: monthStart, newRate: currentWorkerData.rate });
   }
 
-// প্রতিদিনের রেট বের করার ফাংশন
+  function getRateForDate(dateStr) {
+    let activeRate = rateHistory[0].newRate;
+    for (let i = 0; i < rateHistory.length; i++) {
+      if (dateStr >= rateHistory[i].effectiveDate) activeRate = rateHistory[i].newRate;
+    }
+    return activeRate;
+  }
+
+  let totalEarned = 0;
+  for (let i = 1; i <= daysInMonth; i++) {
+    const dayStr = `${monthStr}-${String(i).padStart(2, '0')}`;
+    const status = attendanceMap[dayStr];
+    if (status && status !== "absent" && status !== "holiday") {
+      const dayRate = getRateForDate(dayStr);
+      let dayDailyRate = dayRate;
+      if (currentWorkerData.salaryType === "monthly") dayDailyRate = dayRate / daysInMonth;
+      else if (currentWorkerData.salaryType === "hourly") dayDailyRate = dayRate * 8;
+
+      if (status === "present") totalEarned += dayDailyRate;
+      else if (status === "half") totalEarned += (dayDailyRate * 0.5);
+      else if (status === "quarter") totalEarned += (dayDailyRate * 0.25);
+    }
+  }
+
+  // ৫. ড্যাশবোর্ড আপডেট
+  if (document.getElementById("presentDaysDisplay")) {
+    const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
+    document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
+  }
+  if (document.getElementById("totalEarned")) {
+    document.getElementById("totalEarned").textContent = "₹" + totalEarned.toFixed(0);
+  }
+  if (document.getElementById("advanceTaken")) {
+    document.getElementById("advanceTaken").textContent = "₹" + advanceTotal;
+  }
+  const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
+  if (document.getElementById("closingBalance")) {
+    document.getElementById("closingBalance").textContent = "₹" + closingBal.toFixed(0);
+  }
+
+  // রিপোর্টের জন্য গ্লোবাল ডেটা সেভ
+  window._wReport = { present: presentCount, half: halfCount, quarter: quarterCount, earned: totalEarned, bonus: bonusTotal, advance: advanceTotal, paid: paidTotal, closing: closingBal };
+}
+  
+  // প্রতিদিনের রেট বের করার ফাংশন
   function getRateForDate(dateStr) {
     let activeRate = rateHistory[0].newRate;
     for(let i = 0; i < rateHistory.length; i++) {
@@ -1918,37 +1953,20 @@ async function openAttendanceEditor(workerId, dateStr) {
 
 function openWorkerReport() {
   try {
-    // ১. উপরের কার্ড থেকে সরাসরি ডেটা রিড করা (নিনজা টেকনিক)
-    const presentText = document.getElementById("presentDaysDisplay").textContent || "0 Days";
-    const earnedText = document.getElementById("totalEarned").textContent || "₹0";
-    const advanceText = document.getElementById("advanceTaken").textContent || "₹0";
-    const balanceText = document.getElementById("closingBalance").textContent || "₹0";
-    
-    // ২. নাম ও মাস সেট করা
+    const d = window._wReport || { present: 0, half: 0, quarter: 0, earned: 0, bonus: 0, advance: 0, paid: 0, closing: 0 };
     document.getElementById('wRepName').textContent = currentWorkerData.name;
     const today = new Date();
     const monthStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, '0');
     document.getElementById('wRepMonth').textContent = "Month: " + monthStr + " | " + currentWorkerData.salaryType.toUpperCase();
-    
-    // ৩. Present Days সেট করা
-    document.getElementById('wRepPresent').textContent = presentText.replace(" Days", "");
-    
-    // ৪. Half / Quarter সেট করা (আপনার ক্যালেন্ডারে যেভাবে আছে, সেটাই এখানে বসবে)
-    // আমরা যেহেতু সরাসরি স্ক্রিন থেকে ডেটা নিচ্ছি, তাই এখানে ডামি ডেটা বসালাম। 
-    // চাইলে আপনি wReportData থেকে half/quarter নিতে পারেন।
-    document.getElementById('wRepHalf').textContent = "0 / 0"; 
-    
-    // ৫. টাকার হিসাব
-    document.getElementById('wRepOt').textContent = "0h"; 
-    document.getElementById('wRepBase').textContent = earnedText;
-    document.getElementById('wRepBonus').textContent = "+₹0";
-    document.getElementById('wRepAdvance').textContent = "-" + advanceText;
-    document.getElementById('wRepPaid').textContent = "-₹0";
-    document.getElementById('wRepNet').textContent = balanceText;
-    
-    // ৬. মডাল ওপেন করা
+    document.getElementById('wRepPresent').textContent = d.present;
+    document.getElementById('wRepHalf').textContent = d.half + " / " + d.quarter;
+    document.getElementById('wRepOt').textContent = "0h";
+    document.getElementById('wRepBase').textContent = "₹" + d.earned.toFixed(0);
+    document.getElementById('wRepBonus').textContent = "+₹" + d.bonus;
+    document.getElementById('wRepAdvance').textContent = "-₹" + d.advance;
+    document.getElementById('wRepPaid').textContent = "-₹" + d.paid;
+    document.getElementById('wRepNet').textContent = "₹" + d.closing.toFixed(0);
     document.getElementById('workerReportModal').style.display = 'flex';
-    
   } catch(e) {
     alert("Could not load slip. Error: " + e.message);
   }
