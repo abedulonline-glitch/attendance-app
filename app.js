@@ -1470,6 +1470,8 @@ async function loadCalendarAndSalary(workerId) {
     earned: totalEarned, bonus: bonusTotal, advance: advanceTotal,
     paid: paidTotal, closing: closingBal
   };
+
+console.log("FINAL CHECK -> presentCount:", presentCount, "totalEarned:", totalEarned, "DOM present:", document.getElementById("presentDaysDisplay")?.textContent, "DOM earned:", document.getElementById("totalEarned")?.textContent);
 }
 
 let qrScanner = null;
