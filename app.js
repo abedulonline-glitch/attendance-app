@@ -323,6 +323,7 @@ function resetWorkerForm() {
   document.getElementById('wShiftTime').value = '';
 }
 
+
 async function loadWorkers(){
   const s = await firebase.firestore().collection("workers").get();
   let html = "";
@@ -339,7 +340,6 @@ async function loadWorkers(){
         <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
       </div>
       <div>
-        <!-- এখানে editWorker-এ সব প্যারামিটার পাস করা হলো -->
         <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}', ${x.fullHr||8}, ${x.halfHr||4}, ${x.quarterHr||2}, ${x.otHr||8}, '${x.shiftTime||"09:00"}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
         <button onclick="openRateModal('${d.id}', '${x.name}', '${x.rate}')" style="background:#f59e0b; margin-right:5px;">💵 Rate</button>
         <button onclick="deleteWorker('${d.id}')" style="background:#ef4444;">🗑</button>
@@ -353,13 +353,17 @@ async function loadWorkers(){
   document.getElementById('attWorker').innerHTML = options;
   document.getElementById('resetWorker').innerHTML = options;
   document.getElementById('assignWorker').innerHTML = options;
+
+  // Smart Report Worker ড্রপডাউন আপডেট
+  if(document.getElementById('repWorker')) {
+    document.getElementById('repWorker').innerHTML = '<option value="all">All Workers</option>' + options;
+  }
   
   // Datalist আপডেট করা
   let typeOptions = "";
   types.forEach(t => { typeOptions += `<option value="${t}">`; });
   document.getElementById('workerTypes').innerHTML = typeOptions;
 }
-
 // ============ ASSIGNMENT LOGIC ============
 async function assignWorkerToSite() {
   const workerId = document.getElementById('assignWorker').value;
@@ -2196,4 +2200,171 @@ function updateMonthLabel() {
   if(document.getElementById("viewingMonthLabel")) {
     document.getElementById("viewingMonthLabel").textContent = label;
   }
+}
+
+
+// Custom date রো টগল
+function toggleCustomDates() {
+  const type = document.getElementById('repPeriodType').value;
+  document.getElementById('repMonthRow').style.display = (type === 'monthly') ? 'block' : 'none';
+  document.getElementById('repYearRow').style.display = (type === 'yearly') ? 'block' : 'none';
+  document.getElementById('repCustomRow').style.display = (type === 'custom') ? 'flex' : 'none';
+}
+
+// মূল রিপোর্ট জেনারেটর
+async function generateSmartReport() {
+  const type = document.getElementById('repPeriodType').value;
+  const workerSel = document.getElementById('repWorker').value;
+  const out = document.getElementById('smartReportOutput');
+  out.innerHTML = "⏳ Calculating...";
+
+  let startDate, endDate, periodLabel;
+
+  if(type === 'monthly') {
+    const m = document.getElementById('repMonth').value;
+    if(!m) return alert("মাস সিলেক্ট করুন");
+    startDate = m + "-01"; endDate = m + "-31"; periodLabel = m;
+  } else if(type === 'yearly') {
+    const y = document.getElementById('repYear').value;
+    if(!y) return alert("বছর লিখুন");
+    startDate = y + "-01-01"; endDate = y + "-12-31"; periodLabel = y + " Year";
+  } else {
+    startDate = document.getElementById('repFrom').value;
+    endDate = document.getElementById('repTo').value;
+    if(!startDate || !endDate) return alert("তারিখ দিন");
+    periodLabel = startDate + " to " + endDate;
+  }
+
+  // সব ওয়ার্কার ও ডেটা আনা
+  const workersSnap = await firebase.firestore().collection("workers").get();
+  const attSnap = await firebase.firestore().collection("attendance")
+    .where("date", ">=", startDate).where("date", "<=", endDate).get();
+  const ledSnap = await firebase.firestore().collection("ledger")
+    .where("date", ">=", startDate).where("date", "<=", endDate).get();
+  const setDoc = await firebase.firestore().collection("settings").doc("global").get();
+  const globalOtRate = setDoc.exists ? (setDoc.data().otRate || 0) : 0;
+
+  const workers = workersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  // Helper: date অনুযায়ী মাসের দিন সংখ্যা
+  const daysInMonthOf = (dateStr) => {
+    const [y, m] = dateStr.split('-').map(Number);
+    return new Date(y, m, 0).getDate();
+  };
+
+  let rows = [];
+  let totalEarnedAll = 0, totalAdvanceAll = 0, totalBonusAll = 0, totalPaidAll = 0;
+
+  workers.forEach(wd => {
+    const wId = wd.id;
+    const myWa = wd.whatsapp ? String(wd.whatsapp).replace(/\D/g, '') : "";
+
+    const myAtt = attSnap.docs.map(d => d.data()).filter(a => {
+      if(a.startTime && !a.endTime) return false; // রানিং বাদ
+      const dWa = a.whatsapp ? String(a.whatsapp).replace(/\D/g, '') : "";
+      return (a.workerId === wId) || (myWa && dWa && dWa.includes(myWa.slice(-10)));
+    });
+
+    let present = 0, half = 0, quarter = 0, otMins = 0, earned = 0;
+    myAtt.forEach(a => {
+      const dInM = daysInMonthOf(a.date);
+      let dailyRate = Number(wd.rate) || 0;
+      if(wd.salaryType === "monthly") dailyRate = dailyRate / dInM;
+      else if(wd.salaryType === "hourly") dailyRate = dailyRate * 8;
+
+      if(a.status === "present") { present++; earned += dailyRate; }
+      else if(a.status === "half") { half++; earned += dailyRate * 0.5; }
+      else if(a.status === "quarter") { quarter++; earned += dailyRate * 0.25; }
+
+      if(a.durationMin && wd.otHr) {
+        const workedHrs = a.durationMin / 60;
+        if(workedHrs > wd.otHr) otMins += (workedHrs - wd.otHr) * 60;
+      }
+    });
+
+    const otHours = otMins / 60;
+    const otRate = globalOtRate > 0 ? globalOtRate : (Number(wd.rate) || 0);
+    const otAmount = otHours * otRate;
+
+    const myLed = ledSnap.docs.map(d => d.data()).filter(l => {
+      const dWa = l.whatsapp ? String(l.whatsapp).replace(/\D/g, '') : "";
+      return (l.workerId === wId) || (myWa && dWa && dWa.includes(myWa.slice(-10)));
+    }).filter(l => l.status === "verified");
+
+    let adv = 0, bon = 0, paid = 0;
+    myLed.forEach(l => {
+      if(l.type === "advance") adv += l.amount;
+      if(l.type === "bonus") bon += l.amount;
+      if(l.type === "payment") paid += l.amount;
+    });
+
+    const net = earned + bon + otAmount - adv - paid;
+    totalEarnedAll += earned; totalAdvanceAll += adv; totalBonusAll += bon; totalPaidAll += paid;
+
+    rows.push({ id: wId, name: wd.name, present, half, quarter, otHours, earned, bon, adv, paid, net });
+  });
+
+  // individual worker ফিল্টার
+  if(workerSel !== 'all') {
+    rows = rows.filter(r => r.id === workerSel);
+  }
+
+  // টেবিল তৈরি
+  let html = `<div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">📅 Period: <b>${periodLabel}</b></div>`;
+  html += `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:12px; color:#fff;">
+    <thead><tr style="background:#0f172a;">
+      <th style="padding:6px; border:1px solid #334155;">Name</th>
+      <th style="padding:6px; border:1px solid #334155;">Days</th>
+      <th style="padding:6px; border:1px solid #334155;">Earned</th>
+      <th style="padding:6px; border:1px solid #334155;">Adv</th>
+      <th style="padding:6px; border:1px solid #334155;">Bonus</th>
+      <th style="padding:6px; border:1px solid #334155;">Net</th>
+    </tr></thead><tbody>`;
+
+  rows.forEach(r => {
+    const effDays = r.present + (r.half * 0.5) + (r.quarter * 0.25);
+    const isDue = r.net < 0;
+    const netColor = isDue ? "#f59e0b" : "#10b981";
+    const netText = isDue ? "₹" + Math.abs(r.net).toFixed(0) + " Rec" : "₹" + r.net.toFixed(0);
+    html += `<tr>
+      <td style="padding:6px; border:1px solid #334155;">${r.name}</td>
+      <td style="padding:6px; border:1px solid #334155; text-align:center;">${effDays.toFixed(1)}</td>
+      <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.earned.toFixed(0)}</td>
+      <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.adv}</td>
+      <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.bon}</td>
+      <td style="padding:6px; border:1px solid #334155; text-align:right; color:${netColor}; font-weight:bold;">${netText}</td>
+    </tr>`;
+  });
+
+  const grandNet = totalEarnedAll + totalBonusAll - totalAdvanceAll - totalPaidAll;
+  html += `</tbody></table></div>`;
+  html += `<div style="margin-top:10px; padding:10px; background:#0f172a; border-radius:8px; font-size:13px;">
+    <b>Total:</b> Earned ₹${totalEarnedAll.toFixed(0)} | Advance ₹${totalAdvanceAll} | Bonus ₹${totalBonusAll} | 
+    <span style="color:${grandNet < 0 ? '#f59e0b' : '#10b981'}; font-weight:bold;">
+      ${grandNet < 0 ? 'Recoverable ₹' + Math.abs(grandNet).toFixed(0) : 'Payable ₹' + grandNet.toFixed(0)}
+    </span>
+  </div>`;
+
+  html += `<div style="margin-top:10px; display:flex; gap:8px;">
+    <button onclick="window.print()" style="flex:1; padding:8px; background:#3b82f6; border-radius:6px;">🖨 Print</button>
+    <button onclick="shareSmartReport()" style="flex:1; padding:8px; background:#8b5cf6; border-radius:6px;">📤 Share</button>
+  </div>`;
+
+  out.innerHTML = html;
+  window._smartReportData = { rows, periodLabel, grandNet };
+}
+
+// শেয়ার ফাংশন
+function shareSmartReport() {
+  const d = window._smartReportData;
+  if(!d) return alert("আগে রিপোর্ট তৈরি করুন");
+  let text = `📊 Smart Report (${d.periodLabel})\n\n`;
+  d.rows.forEach(r => {
+    const eff = r.present + r.half * 0.5 + r.quarter * 0.25;
+    text += `${r.name}: Days ${eff.toFixed(1)} | Earned ₹${r.earned.toFixed(0)} | Adv ₹${r.adv} | Net ₹${r.net.toFixed(0)}\n`;
+  });
+  text += `\nTotal: ${d.grandNet < 0 ? 'Recoverable ₹' + Math.abs(d.grandNet).toFixed(0) : 'Payable ₹' + d.grandNet.toFixed(0)}`;
+  
+  if(navigator.share) navigator.share({ title: 'Smart Report', text }).catch(console.error);
+  else { navigator.clipboard.writeText(text); alert("রিপোর্ট কপি হয়েছে!"); }
 }
