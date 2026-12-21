@@ -2311,16 +2311,15 @@ async function generateSmartReport() {
 
   // টেবিল তৈরি
   let html = `<div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">📅 Period: <b>${periodLabel}</b></div>`;
-  html += `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:12px; color:#fff;">
-    <thead><tr style="background:#0f172a;">
-      <th style="padding:6px; border:1px solid #334155;">Name</th>
-      <th style="padding:6px; border:1px solid #334155;">Days</th>
-      <th style="padding:6px; border:1px solid #334155;">Earned</th>
-      <th style="padding:6px; border:1px solid #334155;">Adv</th>
-      <th style="padding:6px; border:1px solid #334155;">Bonus</th>
-      <th style="padding:6px; border:1px solid #334155;">Net</th>
-    </tr></thead><tbody>`;
-
+html += `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;"><table style="width:100%; min-width:500px; border-collapse:collapse; font-size:11px; color:#fff;">
+  <thead><tr style="background:#0f172a;">
+    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Name</th>
+    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Days</th>
+    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Earned</th>
+    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Adv</th>
+    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Bonus</th>
+    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Net</th>
+  </tr></thead><tbody>`;
   rows.forEach(r => {
     const effDays = r.present + (r.half * 0.5) + (r.quarter * 0.25);
     const isDue = r.net < 0;
@@ -2345,13 +2344,15 @@ async function generateSmartReport() {
     </span>
   </div>`;
 
-  html += `<div style="margin-top:10px; display:flex; gap:8px;">
-    <button onclick="window.print()" style="flex:1; padding:8px; background:#3b82f6; border-radius:6px;">🖨 Print</button>
-    <button onclick="shareSmartReport()" style="flex:1; padding:8px; background:#8b5cf6; border-radius:6px;">📤 Share</button>
-  </div>`;
+html += `<div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+  <button onclick="printSmartReport()" style="flex:1; padding:8px; background:#3b82f6; border-radius:6px; min-width:100px;">🖨 Print</button>
+  <button onclick="downloadSmartReportPDF()" style="flex:1; padding:8px; background:#ef4444; border-radius:6px; min-width:100px;">📄 PDF</button>
+  <button onclick="downloadSmartReportCSV()" style="flex:1; padding:8px; background:#10b981; border-radius:6px; min-width:100px;">📊 CSV</button>
+  <button onclick="shareSmartReport()" style="flex:1; padding:8px; background:#8b5cf6; border-radius:6px; min-width:100px;">📤 Share</button>
+</div>`;
 
-  out.innerHTML = html;
-  window._smartReportData = { rows, periodLabel, grandNet };
+out.innerHTML = html;
+window._smartReportData = { rows, periodLabel, grandNet, totalEarnedAll, totalAdvanceAll, totalBonusAll, totalPaidAll };
 }
 
 // শেয়ার ফাংশন
@@ -2367,4 +2368,91 @@ function shareSmartReport() {
   
   if(navigator.share) navigator.share({ title: 'Smart Report', text }).catch(console.error);
   else { navigator.clipboard.writeText(text); alert("রিপোর্ট কপি হয়েছে!"); }
+}
+
+
+// ========== PRINT (সাদা ব্যাকগ্রাউন্ডে রিপোর্ট) ==========
+function printSmartReport() {
+  const d = window._smartReportData;
+  if(!d) return alert("আগে রিপোর্ট তৈরি করুন");
+
+  let rowsHtml = "";
+  d.rows.forEach(r => {
+    const effDays = r.present + (r.half * 0.5) + (r.quarter * 0.25);
+    const isDue = r.net < 0;
+    const netText = isDue ? "₹" + Math.abs(r.net).toFixed(0) + " Rec." : "₹" + r.net.toFixed(0);
+    rowsHtml += `<tr>
+      <td>${r.name}</td>
+      <td style="text-align:center;">${effDays.toFixed(1)}</td>
+      <td style="text-align:right;">₹${r.earned.toFixed(0)}</td>
+      <td style="text-align:right;">₹${r.adv}</td>
+      <td style="text-align:right;">₹${r.bon}</td>
+      <td style="text-align:right; color:${isDue ? '#b45309' : '#15803d'}; font-weight:bold;">${netText}</td>
+    </tr>`;
+  });
+
+  const grandNet = d.grandNet;
+  const totalRow = `<tr style="font-weight:bold; background:#f1f5f9;">
+    <td>Total</td>
+    <td></td>
+    <td style="text-align:right;">₹${d.totalEarnedAll.toFixed(0)}</td>
+    <td style="text-align:right;">₹${d.totalAdvanceAll}</td>
+    <td style="text-align:right;">₹${d.totalBonusAll}</td>
+    <td style="text-align:right; color:${grandNet < 0 ? '#b45309' : '#15803d'};">${grandNet < 0 ? 'Recoverable ₹' + Math.abs(grandNet).toFixed(0) : 'Payable ₹' + grandNet.toFixed(0)}</td>
+  </tr>`;
+
+  const printWindow = window.open('', '_blank');
+  printWindow.document.write(`
+    <html><head><title>Smart Report - ${d.periodLabel}</title>
+    <style>
+      body { font-family: Arial, sans-serif; padding: 20px; color: #000; }
+      h2 { text-align: center; margin-bottom: 5px; }
+      .sub { text-align: center; font-size: 13px; color: #555; margin-bottom: 20px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th, td { padding: 8px; border: 1px solid #ccc; }
+      th { background: #1e293b; color: #fff; }
+      .footer { margin-top: 20px; font-size: 12px; color: #555; text-align: center; }
+    </style></head><body>
+      <h2>📊 Smart Report</h2>
+      <p class="sub">Period: ${d.periodLabel}</p>
+      <table>
+        <thead><tr><th>Name</th><th>Days</th><th>Earned</th><th>Adv</th><th>Bonus</th><th>Net</th></tr></thead>
+        <tbody>${rowsHtml}${totalRow}</tbody>
+      </table>
+      <p class="footer">Generated on ${new Date().toLocaleString()}</p>
+    </body></html>
+  `);
+  printWindow.document.close();
+  printWindow.onload = () => { printWindow.print(); };
+}
+
+// ========== PDF (Print-to-PDF এর শর্টকাট) ==========
+function downloadSmartReportPDF() {
+  printSmartReport(); // ব্রাউজারের "Save as PDF" ডায়ালগ আসবে
+}
+
+// ========== CSV EXPORT ==========
+function downloadSmartReportCSV() {
+  const d = window._smartReportData;
+  if(!d) return alert("আগে রিপোর্ট তৈরি করুন");
+
+  let csv = "Name,Present Days,Half,Quarter,Effective Days,Earned,Advance,Bonus,Paid,Net Payable,Status\n";
+  d.rows.forEach(r => {
+    const effDays = (r.present + r.half * 0.5 + r.quarter * 0.25).toFixed(2);
+    const status = r.net < 0 ? "Recoverable" : "Payable";
+    csv += `"${r.name}",${r.present},${r.half},${r.quarter},${effDays},${r.earned.toFixed(0)},${r.adv},${r.bon},${r.paid},${r.net.toFixed(0)},${status}\n`;
+  });
+
+  const grandNet = d.grandNet;
+  csv += `"TOTAL",,,,,${d.totalEarnedAll.toFixed(0)},${d.totalAdvanceAll},${d.totalBonusAll},,${grandNet.toFixed(0)},${grandNet < 0 ? "Recoverable" : "Payable"}\n`;
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.setAttribute("href", url);
+  link.setAttribute("download", `SmartReport_${d.periodLabel.replace(/\s/g,'_')}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
