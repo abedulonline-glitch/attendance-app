@@ -1069,7 +1069,7 @@ async function checkVerificationSettings() {
     document.getElementById("verificationSection").style.display = "block";
   }
  }
-}
+
 
 function startWatchingLocation(siteLat, siteLng) {
   if(!navigator.geolocation) return alert("GPS not supported");
