@@ -20,22 +20,22 @@ function initAdmin(){
   
   document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
- // document.getElementById('salMonth').value = new Date().toISOString().slice(0,7);
+if(document.getElementById('repMonth')) document.getElementById('repMonth').value = new Date().toISOString().slice(0,7);
+if(document.getElementById('repYear')) document.getElementById('repYear').value = new Date().getFullYear();
 }
 
 function showTab(id){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
   const tabEl = document.getElementById("tab-"+id);
-  if(!tabEl) return; // ট্যাব না থাকলে কিছু করবে না
+  if(!tabEl) return;
   tabEl.classList.add("active");
-  document.getElementById("tab-"+id).classList.add("active");
   
   if(id === 'ledger') { 
-    document.getElementById('ledgerDate').value = new Date().toISOString().slice(0,10); 
+    if(document.getElementById('ledgerDate')) document.getElementById('ledgerDate').value = new Date().toISOString().slice(0,10); 
     loadLedger(); 
   }
   if(id === 'attendance') {
-    loadAdminCalendar(); // নতুন লাইন
+    loadAdminCalendar();
   }
 }
 
