@@ -18,33 +18,22 @@
 
   /* Calendar Colors */
   .cal-present { background: #10b981 !important; border-color: #10b981 !important; }
-  .cal-half { background: #8b5cf6 !important; border-color: #8b5cf6 !important; }    /* বেগুনি রঙ */
-  .cal-quarter { background: #f59e0b !important; border-color: #f59e0b !important; } /* কমলা/হলুদ রঙ */
+  .cal-half { background: #8b5cf6 !important; border-color: #8b5cf6 !important; }
+  .cal-quarter { background: #f59e0b !important; border-color: #f59e0b !important; }
   .cal-absent { background: #ef4444 !important; border-color: #ef4444 !important; }
   .cal-holiday { background: #3b82f6 !important; border-color: #3b82f6 !important; }
   .cal-future { background: #334155 !important; opacity: 0.5; }
   .cal-today { background: #f59e0b !important; border-color: #f59e0b !important; }
 
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  #printableArea, #printableArea * {
-    visibility: visible;
-  }
-  #printableArea {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    box-shadow: none;
-    border: none;
-  }
+  body * { visibility: hidden; }
+  #printableArea, #printableArea * { visibility: visible; }
+  #printableArea { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; border: none; }
 }
 </style>
 </head>
 
-  <body>
+<body>
 <header>
   <h2>🛠 Admin Panel</h2>
   <div>
@@ -52,14 +41,13 @@
     <button onclick="firebase.auth().signOut().then(()=>location.href='index.html')">Logout</button>
   
     <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
-  <option value="bn" ${currentLang==='bn'?'selected':''}>🇧🇩 বাংলা</option>
-  <option value="en" ${currentLang==='en'?'selected':''}>🇬🇧 English</option>
-  <option value="hi" ${currentLang==='hi'?'selected':''}>🇮🇳 हिन्दी</option>
-  <option value="ur" ${currentLang==='ur'?'selected':''}>🇵🇰 اردو</option>
-  <option value="ta" ${currentLang==='ta'?'selected':''}>🇮🇳 தமிழ்</option>
-  <option value="te" ${currentLang==='te'?'selected':''}>🇮🇳 తెలుగు</option>
-</select>
-  
+      <option value="bn">🇧🇩 বাংলা</option>
+      <option value="en">🇬🇧 English</option>
+      <option value="hi">🇮🇳 हिन्दी</option>
+      <option value="ur">🇵🇰 اردو</option>
+      <option value="ta">🇮🇳 தமிழ்</option>
+      <option value="te">🇮🇳 తెలుగు</option>
+    </select>
   </div>
 </header>
 
@@ -69,7 +57,7 @@
   <button onclick="showTab('assign')">Assign</button>
   <button onclick="showTab('attendance')">Attendance</button>
   <button onclick="showTab('salary')">Salary</button>
-  <button onclick="showTab('ledger')">Ledger</button> <!-- নতুন লাইন -->
+  <button onclick="showTab('ledger')">Ledger</button>
   <button onclick="showTab('holidays')">Holidays</button>
   <button onclick="showTab('qr')">QR Code</button>
   <button onclick="showTab('settings')">Settings</button>
@@ -81,27 +69,22 @@
     <h3>🏗 Add / Edit Site</h3>
     <input id="siteName" placeholder="Site Name (e.g. Location-1 Party)">
     <input id="siteAddr" placeholder="Address Details">
-    
     <div class="map-controls">
       <button onclick="getMyLocation()">📍 My Location</button>
       <span style="font-size: 12px; color: #94a3b8; align-self: center;">(Drag pin to set exact location)</span>
     </div>
     <div id="map"></div>
-    
     <div style="display: flex; gap: 10px;">
       <input id="siteLat" placeholder="Latitude" readonly style="background: #334155;">
       <input id="siteLng" placeholder="Longitude" readonly style="background: #334155;">
       <input id="siteRadius" placeholder="Radius (m)" value="100" type="number">
     </div>
-    
     <label style="font-size: 14px; margin-top: 10px; display: block;">Site Image:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
-      <!-- capture সরিয়ে দেওয়া হয়েছে যাতে গ্যালারি ও ক্যামেরা দুটোই আসে -->
       <input type="file" id="siteImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'site')">
       <button onclick="document.getElementById('siteImgInput').click()" style="width: auto;">📷 Camera / Gallery</button>
       <img id="siteImgPreview" class="img-preview">
     </div>
-    
     <button onclick="addSite()" id="saveSiteBtn" style="margin-top: 20px; background: #10b981;">Save Site</button>
     <button onclick="resetSiteForm()" id="cancelSiteBtn" style="margin-top: 10px; background: #ef4444; display: none;">Cancel Edit</button>
     <div id="sitesList" style="margin-top: 20px;"></div>
@@ -113,15 +96,13 @@
     <input id="wName" placeholder="Worker Name">
     <input id="wWa" placeholder="WhatsApp (10 digit)">
     
-    <!-- Quick Assign Section -->
-<div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-top: 20px; border: 1px solid #3b82f6;">
-  <h4 style="margin-top: 0;">🔗 Assign this Worker to a Site</h4>
-  <select id="quickAssignSite" style="margin-bottom: 10px;"></select>
-  <input type="number" id="quickAssignRadius" placeholder="Radius (meters) e.g. 100" value="100" style="margin-bottom: 10px;">
-  <button onclick="quickAssign()" style="background: #8b5cf6;">Assign to Site</button>
-</div>
+    <div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-top: 20px; border: 1px solid #3b82f6;">
+      <h4 style="margin-top: 0;">🔗 Assign this Worker to a Site</h4>
+      <select id="quickAssignSite" style="margin-bottom: 10px;"></select>
+      <input type="number" id="quickAssignRadius" placeholder="Radius (meters) e.g. 100" value="100" style="margin-bottom: 10px;">
+      <button onclick="quickAssign()" style="background: #8b5cf6;">Assign to Site</button>
+    </div>
     
-    <!-- Dynamic Worker Type -->
     <input id="wType" placeholder="Worker Type (Select or Type new)" list="workerTypes">
     <datalist id="workerTypes"></datalist>
     
@@ -132,43 +113,38 @@
     </select>
     <input id="wRate" placeholder="Rate ₹" type="number">
     
-    <!-- Custom Attendance Rules -->
-<div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
-  <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #60a5fa;">⏱️ Attendance Rules (Hours)</h4>
-  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-    <input type="number" id="wFullHr" placeholder="Full Day (e.g. 8)" step="0.5" style="margin:0;">
-    <input type="number" id="wHalfHr" placeholder="Half Day (e.g. 4)" step="0.5" style="margin:0;">
-    <input type="number" id="wQuarterHr" placeholder="Quarter (e.g. 2)" step="0.5" style="margin:0;">
-    <input type="number" id="wOtHr" placeholder="OT start after (e.g.8)" step="0.5" style="margin:0;">
-    <input type="time" id="wShiftTime" placeholder="Shift Start Time" style="margin:0; grid-column: span 2;">
-  </div>
-</div>
+    <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
+      <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #60a5fa;">⏱️ Attendance Rules (Hours)</h4>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <input type="number" id="wFullHr" placeholder="Full Day (e.g. 8)" step="0.5" style="margin:0;">
+        <input type="number" id="wHalfHr" placeholder="Half Day (e.g. 4)" step="0.5" style="margin:0;">
+        <input type="number" id="wQuarterHr" placeholder="Quarter (e.g. 2)" step="0.5" style="margin:0;">
+        <input type="number" id="wOtHr" placeholder="OT start after (e.g.8)" step="0.5" style="margin:0;">
+        <input type="time" id="wShiftTime" placeholder="Shift Start Time" style="margin:0; grid-column: span 2;">
+      </div>
+    </div>
 
-<!-- Verification Overrides -->
-<div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
-  <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #60a5fa;">📋 Verification Rules (Optional)</h4>
-  <p style="font-size: 11px; color: #94a3b8; margin: 0 0 10px 0;">Global = Admin Settings অনুযায়ী | ON = বাধ্যতামূলক | OFF = বন্ধ</p>
-  
-  <div style="margin-bottom: 8px;">
-    <label style="font-size: 12px; color: #94a3b8; display: block; margin-bottom: 4px;">QR Code</label>
-    <select id="wQrOverride" style="width: 100%; padding: 6px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #334155;">
-      <option value="default">Use Global</option>
-      <option value="on">Force ON</option>
-      <option value="off">Force OFF</option>
-    </select>
-  </div>
-  
-  <div>
-    <label style="font-size: 12px; color: #94a3b8; display: block; margin-bottom: 4px;">Selfie</label>
-    <select id="wSelfieOverride" style="width: 100%; padding: 6px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #334155;">
-      <option value="default">Use Global</option>
-      <option value="on">Force ON</option>
-      <option value="off">Force OFF</option>
-    </select>
-  </div>
-  
-  <p style="font-size: 11px; color: #64748b; margin: 8px 0 0 0;">📍 GPS verification is always enabled (Global)</p>
-</div>
+    <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
+      <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #60a5fa;">📋 Verification Rules (Optional)</h4>
+      <p style="font-size: 11px; color: #94a3b8; margin: 0 0 10px 0;">Global = Admin Settings অনুযায়ী | ON = বাধ্যতামূলক | OFF = বন্ধ</p>
+      <div style="margin-bottom: 8px;">
+        <label style="font-size: 12px; color: #94a3b8; display: block; margin-bottom: 4px;">QR Code</label>
+        <select id="wQrOverride" style="width: 100%; padding: 6px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #334155;">
+          <option value="default">Use Global</option>
+          <option value="on">Force ON</option>
+          <option value="off">Force OFF</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size: 12px; color: #94a3b8; display: block; margin-bottom: 4px;">Selfie</label>
+        <select id="wSelfieOverride" style="width: 100%; padding: 6px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #334155;">
+          <option value="default">Use Global</option>
+          <option value="on">Force ON</option>
+          <option value="off">Force OFF</option>
+        </select>
+      </div>
+      <p style="font-size: 11px; color: #64748b; margin: 8px 0 0 0;">📍 GPS verification is always enabled (Global)</p>
+    </div>
     
     <label style="font-size: 14px; margin-top: 10px; display: block;">Worker Photo:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
@@ -182,77 +158,38 @@
     <div id="workersList" style="margin-top: 20px;"></div>
   </section>
 
- <!-- Assign Tab -->
-<section id="tab-assign" class="tab">
-  <h3>🔗 Assign Worker to Site</h3>
-  <select id="assignWorker"></select>
-  <select id="assignSite"></select>
-  <button onclick="assignWorkerToSite()" style="background: #10b981;">Assign Now</button>
-  <div id="assignList" style="margin-top: 20px;"></div>
-</section>
+  <!-- Assign Tab -->
+  <section id="tab-assign" class="tab">
+    <h3>🔗 Assign Worker to Site</h3>
+    <select id="assignWorker"></select>
+    <select id="assignSite"></select>
+    <button onclick="assignWorkerToSite()" style="background: #10b981;">Assign Now</button>
+    <div id="assignList" style="margin-top: 20px;"></div>
+  </section>
   
   <!-- Attendance Tab -->
   <section id="tab-attendance" class="tab">
     <h3>📋 Manual Attendance</h3>
     <input type="date" id="attDate">
-        <select id="attWorker" onchange="loadAdminCalendar()"></select>
+    <select id="attWorker" onchange="loadAdminCalendar()"></select>
     <select id="attSite"></select>
-<select id="attStatus">
-  <option value="present">Present (Full Day)</option>
-  <option value="half">Half Day</option>
-  <option value="quarter">Quarter Day</option>
-  <option value="absent">Absent</option>
-  <option value="holiday">Holiday (Paid)</option>
-</select>
+    <select id="attStatus">
+      <option value="present">Present (Full Day)</option>
+      <option value="half">Half Day</option>
+      <option value="quarter">Quarter Day</option>
+      <option value="absent">Absent</option>
+      <option value="holiday">Holiday (Paid)</option>
+    </select>
     <button onclick="manualAttendance()">Save Attendance</button>
-<!-- পুরনো লিস্ট হাইড করা হলো -->
-<div id="attList" style="display: none;"></div>
-
-<!-- নতুন ক্যালেন্ডার -->
-<div style="margin-top: 20px; background: #1e293b; padding: 15px; border-radius: 8px;">
-  <h4 style="margin-top: 0; font-size: 14px; color: #60a5fa;">📅 Monthly Calendar (Click to Edit)</h4>
-  <div id="adminCalendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;"></div>
-</div>
+    <div id="attList" style="display: none;"></div>
+    <div style="margin-top: 20px; background: #1e293b; padding: 15px; border-radius: 8px;">
+      <h4 style="margin-top: 0; font-size: 14px; color: #60a5fa;">📅 Monthly Calendar (Click to Edit)</h4>
+      <div id="adminCalendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;"></div>
+    </div>
   </section>
 
-  <!-- Salary Tab
+  <!-- Salary Tab (Smart Reports) -->
   <section id="tab-salary" class="tab">
-    <h3>💰 Salary Report</h3>
-    <div style="display: flex; gap: 10px; margin-bottom: 15px;">
-      <input type="month" id="salMonth" style="width: 60%;">
-      <button onclick="loadSalarySummary()" style="width: 40%; background: #10b981;">Calculate</button>
-    </div> -->
-    
-    <!-- সামারি লিস্ট -->
-    <div id="salarySummaryList"></div>
-    
-    <!-- ডিটেইলস ভিউ (প্রথমে হাইড থাকবে) -->
-    <div id="salaryDetailView" style="display: none; background: #0f172a; padding: 15px; border-radius: 8px; margin-top: 20px;">
-      <button onclick="closeSalaryDetail()" style="background: #475569; margin-bottom: 15px; width: auto;">← Back to List</button>
-      
-      <div id="printableArea" style="background: white; color: black; padding: 20px; border-radius: 8px;">
-        <h2 id="detName" style="text-align: center; margin-bottom: 5px;">Worker Name</h2>
-        <p id="detMonth" style="text-align: center; font-size: 14px; margin-bottom: 20px;">Month</p>
-        
-        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr><td style="padding: 5px 0;">Present Days:</td> <td style="text-align: right; font-weight: bold;" id="detPresent">0</td></tr>
-          <tr><td style="padding: 5px 0;">Half / Quarter:</td> <td style="text-align: right; font-weight: bold;" id="detHalf">0 / 0</td></tr>
-          <tr><td style="padding: 5px 0;">Overtime Hours:</td> <td style="text-align: right; font-weight: bold;" id="detOt">0h</td></tr>
-          <tr><td style="padding: 5px 0; border-bottom: 1px solid #ccc;">Base Salary:</td> <td style="text-align: right; font-weight: bold; border-bottom: 1px solid #ccc;" id="detBase">₹0</td></tr>
-          <tr><td style="padding: 5px 0;">Bonus:</td> <td style="text-align: right; color: green;" id="detBonus">+₹0</td></tr>
-          <tr><td style="padding: 5px 0;">Advance Taken:</td> <td style="text-align: right; color: red;" id="detAdvance">-₹0</td></tr>
-          <tr><td style="padding: 5px 0; border-bottom: 1px solid #ccc;">Paid Amount:</td> <td style="text-align: right; color: red; border-bottom: 1px solid #ccc;" id="detPaid">-₹0</td></tr>
-          <tr><td style="padding: 10px 0; font-size: 18px; font-weight: bold;">Net Payable:</td> <td style="text-align: right; font-size: 18px; font-weight: bold; color: #10b981;" id="detNet">₹0</td></tr>
-        </table>
-      </div>
-      
-      <div style="display: flex; gap: 10px; margin-top: 15px;">
-        <button onclick="window.print()" style="background: #3b82f6; width: 50%;">🖨️ Print / Download PDF</button>
-        <button onclick="shareSalaryDetails()" style="background: #8b5cf6; width: 50%;">📤 Share</button>
-      </div>
-    </div>
-
-    <!-- ================= SMART REPORTS SECTION ================= -->
     <div id="smartReportSection" style="background:#1e293b; padding:15px; border-radius:10px; margin-top:20px;">
       <h3 style="color:#60a5fa; margin-top:0;">📊 Smart Reports</h3>
       
@@ -266,18 +203,17 @@
           </select>
         </div>
         <div style="flex:1; position:relative;">
-  <label style="font-size:12px; color:#94a3b8;">Worker</label>
-  <div id="workerSelectorBtn" onclick="toggleWorkerDropdown()" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
-    <span id="workerSelectedLabel">All Workers</span>
-    <span style="font-size:10px;">▼</span>
-  </div>
-  <input type="hidden" id="repWorker" value="all">
-
-  <div id="workerDropdown" style="display:none; position:absolute; top:100%; left:0; right:0; background:#1e293b; border:1px solid #334155; border-radius:8px; margin-top:4px; z-index:100; max-height:300px; overflow-y:auto; box-shadow:0 4px 12px rgba(0,0,0,0.5);">
-    <input type="text" id="workerSearchInput" placeholder="🔍 Search name or number..." oninput="filterWorkerList()" style="width:100%; padding:8px; border:none; border-bottom:1px solid #334155; background:#0f172a; color:#fff; border-radius:8px 8px 0 0; box-sizing:border-box;">
-    <div id="workerDropdownList"></div>
-  </div>
-</div>
+          <label style="font-size:12px; color:#94a3b8;">Worker</label>
+          <div id="workerSelectorBtn" onclick="toggleWorkerDropdown()" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
+            <span id="workerSelectedLabel">All Workers</span>
+            <span style="font-size:10px;">▼</span>
+          </div>
+          <input type="hidden" id="repWorker" value="all">
+          <div id="workerDropdown" style="display:none; position:absolute; top:100%; left:0; right:0; background:#1e293b; border:1px solid #334155; border-radius:8px; margin-top:4px; z-index:100; max-height:300px; overflow-y:auto; box-shadow:0 4px 12px rgba(0,0,0,0.5);">
+            <input type="text" id="workerSearchInput" placeholder="🔍 Search name or number..." oninput="filterWorkerList()" style="width:100%; padding:8px; border:none; border-bottom:1px solid #334155; background:#0f172a; color:#fff; border-radius:8px 8px 0 0; box-sizing:border-box;">
+            <div id="workerDropdownList"></div>
+          </div>
+        </div>
       </div>
 
       <div id="repMonthRow" style="margin-bottom:10px;">
@@ -305,8 +241,23 @@
       
       <div id="smartReportOutput" style="margin-top:15px;"></div>
     </div>
-    <!-- ================= END SMART REPORTS ================= -->
-</section>
+  </section>
+
+  <!-- Ledger Tab -->
+  <section id="tab-ledger" class="tab">
+    <h3>💸 Worker Ledger & Payments</h3>
+    <select id="ledgerWorker"></select>
+    <select id="ledgerType">
+      <option value="advance">Advance (অ্যাডভান্স)</option>
+      <option value="bonus">Bonus (বোনাস)</option>
+      <option value="payment">Salary Payment (বেতন)</option>
+    </select>
+    <input type="number" id="ledgerAmount" placeholder="Amount ₹">
+    <input type="date" id="ledgerDate">
+    <input type="text" id="ledgerNote" placeholder="Note (Optional)">
+    <button onclick="addLedgerEntry()" style="background: #10b981;">Add Entry & Send Request</button>
+    <div id="ledgerList" style="margin-top: 20px;"></div>
+  </section>
 
   <!-- Holidays Tab -->
   <section id="tab-holidays" class="tab">
@@ -336,7 +287,6 @@
       <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">OT Rate (₹/hr) <input type="number" id="setOtRate" value="100" style="width: 80px; margin:0;"></label>
       <button onclick="saveSettings()" style="background: #10b981;">Save Settings</button>
     </div>
-    
     <h3>🔐 Reset Worker PIN</h3>
     <select id="resetWorker"></select>
     <input id="newPin" placeholder="New PIN (e.g. 1234)">
@@ -344,23 +294,7 @@
   </section>
 </main>
 
-<!-- Ledger Tab -->
-<section id="tab-ledger" class="tab">
-  <h3>💸 Worker Ledger & Payments</h3>
-  <select id="ledgerWorker"></select> <!-- ⚠️ এখানে id="ledgerWorker" থাকতে হবে -->
-  <select id="ledgerType">
-    <option value="advance">Advance (অ্যাডভান্স)</option>
-    <option value="bonus">Bonus (বোনাস)</option>
-    <option value="payment">Salary Payment (বেতন)</option>
-  </select>
-  <input type="number" id="ledgerAmount" placeholder="Amount ₹">
-  <input type="date" id="ledgerDate">
-  <input type="text" id="ledgerNote" placeholder="Note (Optional)">
-  <button onclick="addLedgerEntry()" style="background: #10b981;">Add Entry & Send Request</button>
-  <div id="ledgerList" style="margin-top: 20px;"></div>
-</section>
-  
-  <!-- Image Crop Modal -->
+<!-- Image Crop Modal -->
 <div id="cropModal" class="modal">
   <div style="width: 90%; max-width: 500px; background: #1e293b; padding: 15px; border-radius: 8px;">
     <h3 style="margin-top: 0; text-align: center;">Crop Image</h3>
@@ -379,7 +313,6 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
-
 <script src="firebase-config.js"></script>
 <script src="app.js"></script>
 <script>
@@ -389,12 +322,11 @@
   });
 </script>
 
-  <!-- Edit Attendance Modal -->
+<!-- Edit Attendance Modal -->
 <div id="editAttModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
   <div style="background: #1e293b; width: 100%; max-width: 350px; padding: 20px; border-radius: 12px; text-align: center;">
     <h3 style="color: #60a5fa; margin-top: 0;">Edit Attendance</h3>
     <p id="editAttWorkerName" style="font-size: 14px; color: #cbd5e1; margin-bottom: 15px;"></p>
-    
     <input type="hidden" id="editAttId">
     <select id="editAttStatus" style="margin-bottom: 15px;">
       <option value="present">Present (Full Day)</option>
@@ -403,7 +335,6 @@
       <option value="absent">Absent</option>
       <option value="holiday">Holiday (Paid)</option>
     </select>
-
     <div style="display: flex; gap: 10px;">
       <button onclick="closeEditAttModal()" style="background: #475569; width: 50%;">Cancel</button>
       <button onclick="updateAttendance()" style="background: #10b981; width: 50%;">Update</button>
@@ -416,17 +347,15 @@
   <div style="background: #1e293b; width: 100%; max-width: 350px; padding: 20px; border-radius: 12px; text-align: center;">
     <h3 style="color: #60a5fa; margin-top: 0;">Change Rate</h3>
     <p id="rateWorkerName" style="font-size: 14px; color: #cbd5e1; margin-bottom: 15px;"></p>
-    
     <input type="hidden" id="rateWorkerId">
     <input type="date" id="rateEffectiveDate" style="margin-bottom: 10px;" required>
     <input type="number" id="rateNewAmount" placeholder="New Rate ₹" style="margin-bottom: 15px;" required>
-
     <div style="display: flex; gap: 10px;">
       <button onclick="closeRateModal()" style="background: #475569; width: 50%;">Cancel</button>
       <button onclick="saveNewRate()" style="background: #10b981; width: 50%;">Save Rate</button>
     </div>
   </div>
 </div>
-    
-  </body>
+
+</body>
 </html>
