@@ -143,6 +143,32 @@
     <input type="time" id="wShiftTime" placeholder="Shift Start Time" style="margin:0; grid-column: span 2;">
   </div>
 </div>
+
+<!-- Verification Overrides -->
+<div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
+  <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #60a5fa;">📋 Verification Rules (Optional)</h4>
+  <p style="font-size: 11px; color: #94a3b8; margin: 0 0 10px 0;">Global = Admin Settings অনুযায়ী | ON = বাধ্যতামূলক | OFF = বন্ধ</p>
+  
+  <div style="margin-bottom: 8px;">
+    <label style="font-size: 12px; color: #94a3b8; display: block; margin-bottom: 4px;">QR Code</label>
+    <select id="wQrOverride" style="width: 100%; padding: 6px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #334155;">
+      <option value="default">Use Global</option>
+      <option value="on">Force ON</option>
+      <option value="off">Force OFF</option>
+    </select>
+  </div>
+  
+  <div>
+    <label style="font-size: 12px; color: #94a3b8; display: block; margin-bottom: 4px;">Selfie</label>
+    <select id="wSelfieOverride" style="width: 100%; padding: 6px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #334155;">
+      <option value="default">Use Global</option>
+      <option value="on">Force ON</option>
+      <option value="off">Force OFF</option>
+    </select>
+  </div>
+  
+  <p style="font-size: 11px; color: #64748b; margin: 8px 0 0 0;">📍 GPS verification is always enabled (Global)</p>
+</div>
     
     <label style="font-size: 14px; margin-top: 10px; display: block;">Worker Photo:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
