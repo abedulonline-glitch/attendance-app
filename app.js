@@ -20,11 +20,14 @@ function initAdmin(){
   
   document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
-  document.getElementById('salMonth').value = new Date().toISOString().slice(0,7);
+ // document.getElementById('salMonth').value = new Date().toISOString().slice(0,7);
 }
 
 function showTab(id){
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  const tabEl = document.getElementById("tab-"+id);
+  if(!tabEl) return; // ট্যাব না থাকলে কিছু করবে না
+  tabEl.classList.add("active");
   document.getElementById("tab-"+id).classList.add("active");
   
   if(id === 'ledger') { 
