@@ -323,16 +323,21 @@ function resetWorkerForm() {
   document.getElementById('wShiftTime').value = '';
 }
 
-
 async function loadWorkers(){
   const s = await firebase.firestore().collection("workers").get();
   let html = "";
   let options = "";
   let types = new Set(); // ইউনিক টাইপ সংগ্রহের জন্য
+
+  // ✅ NEW: Smart Report-এর সার্চের জন্য গ্লোবাল অ্যারে রিসেট
+  window._allWorkers = [];
   
   s.docs.forEach(d => {
     const x = d.data();
     if(x.workerType) types.add(x.workerType);
+
+    // ✅ NEW: প্রতিটি ওয়ার্কারের id, name, whatsapp গ্লোবাল অ্যারেতে সেভ
+    window._allWorkers.push({ id: d.id, name: x.name, whatsapp: x.whatsapp });
     
     html += `<div class="row">
       <div>
@@ -364,6 +369,7 @@ async function loadWorkers(){
   types.forEach(t => { typeOptions += `<option value="${t}">`; });
   document.getElementById('workerTypes').innerHTML = typeOptions;
 }
+
 // ============ ASSIGNMENT LOGIC ============
 async function assignWorkerToSite() {
   const workerId = document.getElementById('assignWorker').value;
@@ -2456,3 +2462,55 @@ function downloadSmartReportCSV() {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+// Worker Dropdown Toggle
+function toggleWorkerDropdown() {
+  const dd = document.getElementById('workerDropdown');
+  dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
+  if(dd.style.display === 'block') {
+    document.getElementById('workerSearchInput').value = '';
+    filterWorkerList();
+    setTimeout(() => document.getElementById('workerSearchInput').focus(), 100);
+  }
+}
+
+// সার্চ ফিল্টার
+function filterWorkerList() {
+  const term = (document.getElementById('workerSearchInput').value || '').toLowerCase();
+  const list = document.getElementById('workerDropdownList');
+  const allWorkers = window._allWorkers || [];
+  
+  let html = '';
+  // All Workers অপশন
+  if('all workers'.includes(term) || !term) {
+    html += `<div onclick="selectWorker('all', 'All Workers')" style="padding:10px; border-bottom:1px solid #334155; cursor:pointer; color:#60a5fa; font-weight:bold;">👥 All Workers</div>`;
+  }
+  
+  allWorkers.forEach(w => {
+    const name = (w.name || '').toLowerCase();
+    const wa = (w.whatsapp || '').toString();
+    if(name.includes(term) || wa.includes(term)) {
+      html += `<div onclick="selectWorker('${w.id}', '${w.name.replace(/'/g,"\\'")} (${w.whatsapp})')" style="padding:10px; border-bottom:1px solid #334155; cursor:pointer; color:#fff;">
+        👷 ${w.name} <span style="color:#94a3b8; font-size:12px;">(${w.whatsapp})</span>
+      </div>`;
+    }
+  });
+  
+  list.innerHTML = html || `<div style="padding:10px; color:#94a3b8; text-align:center;">No workers found</div>`;
+}
+
+// ওয়ার্কার সিলেক্ট
+function selectWorker(id, label) {
+  document.getElementById('repWorker').value = id;
+  document.getElementById('workerSelectedLabel').textContent = label;
+  document.getElementById('workerDropdown').style.display = 'none';
+}
+
+// বাইরে ক্লিক করলে ড্রপডাউন বন্ধ
+document.addEventListener('click', function(e) {
+  const dd = document.getElementById('workerDropdown');
+  const btn = document.getElementById('workerSelectorBtn');
+  if(dd && btn && !btn.contains(e.target) && !dd.contains(e.target)) {
+    dd.style.display = 'none';
+  }
+});
