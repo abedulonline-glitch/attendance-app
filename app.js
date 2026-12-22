@@ -291,7 +291,11 @@ async function addWorker(){
     halfHr: parseFloat(document.getElementById('wHalfHr').value) || 4,
     quarterHr: parseFloat(document.getElementById('wQuarterHr').value) || 2,
     otHr: parseFloat(document.getElementById('wOtHr').value) || 8,
-    shiftTime: document.getElementById('wShiftTime').value || "09:00"
+    shiftTime: document.getElementById('wShiftTime').value || "09:00",
+verifyOverride: {
+  qr: document.getElementById('wQrOverride') ? document.getElementById('wQrOverride').value : "default",
+  selfie: document.getElementById('wSelfieOverride') ? document.getElementById('wSelfieOverride').value : "default"
+}
   };
 
   if(editingWorkerId) {
@@ -321,6 +325,10 @@ function resetWorkerForm() {
   document.getElementById('saveWorkerBtn').style.background = "#10b981";
   document.getElementById('cancelWorkerBtn').style.display = "none";
   document.getElementById('wShiftTime').value = '';
+
+  // নতুন: Verification Override রিসেট
+  if(document.getElementById('wQrOverride')) document.getElementById('wQrOverride').value = 'default';
+  if(document.getElementById('wSelfieOverride')) document.getElementById('wSelfieOverride').value = 'default';
 }
 
 async function loadWorkers(){
@@ -432,8 +440,28 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   document.getElementById('wType').value = type;
   document.getElementById('wSalType').value = salType;
   document.getElementById('wRate').value = rate;
-  document.getElementById('wOtHr').value = otHr || '';
-  document.getElementById('wShiftTime').value = shiftTime || "09:00";
+
+  // ✅ Firestore থেকে সম্পূর্ণ ডেটা লোড (otHr, shiftTime, attendance rules, verifyOverride)
+  try {
+    const wDoc = await firebase.firestore().collection("workers").doc(id).get();
+    if(wDoc.exists) {
+      const wd = wDoc.data();
+
+      // Attendance Rules লোড
+      if(document.getElementById('wFullHr')) document.getElementById('wFullHr').value = wd.fullHr || 8;
+      if(document.getElementById('wHalfHr')) document.getElementById('wHalfHr').value = wd.halfHr || 4;
+      if(document.getElementById('wQuarterHr')) document.getElementById('wQuarterHr').value = wd.quarterHr || 2;
+      if(document.getElementById('wOtHr')) document.getElementById('wOtHr').value = wd.otHr || 8;
+      if(document.getElementById('wShiftTime')) document.getElementById('wShiftTime').value = wd.shiftTime || "09:00";
+
+      // Verification Override লোড
+      const ov = wd.verifyOverride || {};
+      if(document.getElementById('wQrOverride')) document.getElementById('wQrOverride').value = ov.qr || 'default';
+      if(document.getElementById('wSelfieOverride')) document.getElementById('wSelfieOverride').value = ov.selfie || 'default';
+    }
+  } catch(e) {
+    console.log("Worker data load error:", e);
+  }
   
   if(imgUrl) {
     document.getElementById('wImgPreview').src = imgUrl;
@@ -450,12 +478,12 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
     .orderBy("assignedAt", "desc")
     .limit(1).get();
     
-  // সাইট, রেডিয়াস এবং ড্রপডাউন সেট করা
+  // সাইট, রেডিয়াস এবং ড্রপডাউন সেট করা
   if (!assignSnap.empty) {
     const currentSiteId = assignSnap.docs[0].data().siteId;
     document.getElementById('quickAssignSite').value = currentSiteId;
     
-    // সাইটের রেডিয়াস লোড করা
+    // সাইটের রেডিয়াস লোড করা
     const siteDoc = await firebase.firestore().collection("sites").doc(currentSiteId).get();
     if(siteDoc.exists) {
       document.getElementById('quickAssignRadius').value = siteDoc.data().radius || 100;
@@ -1020,22 +1048,27 @@ setInterval(() => {
 
 async function checkVerificationSettings() {
   const settingsDoc = await firebase.firestore().collection("settings").doc("global").get();
-  if(settingsDoc.exists) {
-    const st = settingsDoc.data();
-    let showVerification = false;
-    
-    if(st.qr) {
-      document.getElementById("qrVerifyBox").style.display = "block";
-      showVerification = true;
-    }
-    if(st.selfie) {
-      document.getElementById("selfieVerifyBox").style.display = "block";
-      showVerification = true;
-    }
-    if(showVerification) {
-      document.getElementById("verificationSection").style.display = "block";
-    }
+  if(!settingsDoc.exists) return;
+  
+  const st = settingsDoc.data();
+  const ov = (currentWorkerData && currentWorkerData.verifyOverride) || {};
+  
+  const qrRequired = ov.qr === "on" ? true : ov.qr === "off" ? false : !!st.qr;
+  const selfieRequired = ov.selfie === "on" ? true : ov.selfie === "off" ? false : !!st.selfie;
+  
+  let showVerification = false;
+  if(qrRequired) {
+    document.getElementById("qrVerifyBox").style.display = "block";
+    showVerification = true;
   }
+  if(selfieRequired) {
+    document.getElementById("selfieVerifyBox").style.display = "block";
+    showVerification = true;
+  }
+  if(showVerification) {
+    document.getElementById("verificationSection").style.display = "block";
+  }
+ }
 }
 
 function startWatchingLocation(siteLat, siteLng) {
