@@ -65,7 +65,7 @@
     </div>
   </div>
   <!-- ✅ Logout: শুধু workerId ও deviceLock মুছবে; workerPasskeyId ও deviceId থাকবে -->
-  <button onclick="firebase.auth().signOut().then(()=>{localStorage.removeItem('workerId'); localStorage.removeItem('deviceLock'); location.href='index.html'})" style="width: auto; padding: 8px 15px; background: #ef4444; border-radius: 20px;">Logout</button>
+  <button onclick="localStorage.removeItem('workerId'); localStorage.removeItem('deviceLock'); location.href='index.html'" style="width: auto; padding: 8px 15px; background: #ef4444; border-radius: 20px;">Logout</button>
 
 <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
   <option value="bn">🇧🇩 বাংলা</option>
