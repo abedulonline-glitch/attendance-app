@@ -53,6 +53,15 @@
   
   <!-- Worker Login Section (Default) -->
   <div id="workerSection">
+
+    <!-- Phone Lock Unlock Button (only if passkey exists) -->
+    <div id="phoneLockBox" style="display:none; margin-bottom:15px;">
+      <button class="btn-worker" onclick="phoneLockLogin()" style="background:#10b981;">
+        🔓 Unlock with Phone Lock
+      </button>
+      <div class="divider">অথবা WhatsApp+PIN দিয়ে</div>
+    </div>
+
     <div class="input-group">
       <input type="text" id="whatsapp" placeholder="১০ ডিজিটের মোবাইল নাম্বার">
     </div>
@@ -119,6 +128,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       console.log("deviceId initialized:", id);
     }
   } catch(e) { console.log("deviceId init error", e); }
+  
+  // Passkey availability check (Phone Lock Button দেখানো)
+  checkPasskeyAvailability();
 });
 
 // ============ DEVICE FINGERPRINT HELPER ============
@@ -254,6 +266,11 @@ async function workerLogin(){
     // ৭. সেশন সেভ
     localStorage.setItem("workerId", workerId);
     localStorage.setItem("deviceLock", currentDevice);
+
+    // Passkey credentialId থাকলে localStorage-এ সেভ (পরবর্তী phone lock লগইনের জন্য)
+    if(w.passkeyCredentialId) {
+      localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
+    }
     
     // ৮. Worker ড্যাশবোর্ডে যাওয়া
     window.location.href = "worker.html";
@@ -271,6 +288,87 @@ async function workerLogin(){
       msg.textContent = "Error: " + e.message;
     }
   }
+}
+
+// ============ PHONE LOCK LOGIN ============
+function checkPasskeyAvailability() {
+  const credId = localStorage.getItem("workerPasskeyId");
+  const workerId = localStorage.getItem("workerId");
+  if(credId && workerId && window.PublicKeyCredential) {
+    const box = document.getElementById("phoneLockBox");
+    if(box) box.style.display = "block";
+  }
+}
+
+async function phoneLockLogin() {
+  const msg = document.getElementById("msg");
+  const workerId = localStorage.getItem("workerId");
+  
+  if(!workerId) {
+    msg.style.color = "#ef4444";
+    return msg.textContent = "আগে WhatsApp+PIN দিয়ে একবার লগইন করুন";
+  }
+
+  msg.style.color = "#2563eb";
+  msg.textContent = "ফোনের লক যাচাই হচ্ছে...";
+
+  try {
+    // Anonymous Auth নিশ্চিত
+    if(!firebase.auth().currentUser) {
+      await firebase.auth().signInAnonymously();
+    }
+
+    // Passkey যাচাই
+    const credId = localStorage.getItem("workerPasskeyId");
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge,
+        allowCredentials: [{
+          id: base64urlToBuffer(credId),
+          type: "public-key",
+          transports: ["internal"]
+        }],
+        userVerification: "required",
+        timeout: 60000
+      }
+    });
+
+    if(!assertion) throw new Error("Passkey failed");
+
+    // ডিভাইস চেক (নিরাপত্তা)
+    const currentDevice = await getDeviceFingerprint();
+    const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+    if(wDoc.exists && wDoc.data().trustedDeviceId && wDoc.data().trustedDeviceId !== currentDevice) {
+      msg.style.color = "#ef4444";
+      return msg.textContent = "🚨 এই ফোনটি অনুমোদিত নয়!";
+    }
+
+    localStorage.setItem("deviceId", currentDevice);
+    msg.style.color = "#10b981";
+    msg.textContent = "✅ সফল! ঢুকছি...";
+    setTimeout(() => location.href = "worker.html", 500);
+
+  } catch(err) {
+    console.error("Phone lock login error:", err);
+    msg.style.color = "#ef4444";
+    if(err.name === "NotAllowedError") {
+      msg.textContent = "ফোনের লক বাতিল হয়েছে। WhatsApp+PIN ব্যবহার করুন।";
+    } else {
+      msg.textContent = "Passkey ব্যর্থ: " + err.message;
+    }
+  }
+}
+
+// Base64url decode helper (index.html-এর জন্য)
+function base64urlToBuffer(str) {
+  str = str.replace(/-/g,'+').replace(/_/g,'/');
+  while(str.length % 4) str += '=';
+  const bin = atob(str);
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0; i<bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
 }
 </script>
 
