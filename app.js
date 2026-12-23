@@ -2468,23 +2468,6 @@ async function loadSecurityAlerts() {
   } catch(e) { console.log("security alerts load err", e); }
 }
 
-// First-time phone lock enable (placeholder - Passkey ধাপ ২-এ যোগ হবে)
-async function enablePhoneLock() {
-  const workerId = localStorage.getItem("workerId");
-  if(!workerId) return;
-  
-  try {
-    // এই মুহূর্তে শুধু ফ্ল্যাগ সেট; Passkey ধাপ ২-এ যুক্ত হবে
-    await firebase.firestore().collection("workers").doc(workerId).update({
-      deviceLockEnabled: true,
-      deviceLockEnabledAt: Date.now()
-    });
-    document.getElementById("deviceSetupScreen").style.display = "none";
-    alert("✅ Phone Lock চালু হয়েছে!");
-  } catch(e) {
-    alert("Failed: " + e.message);
-  }
-}
 
 function skipPhoneLockForNow() {
   document.getElementById("deviceSetupScreen").style.display = "none";
@@ -2514,21 +2497,36 @@ async function enablePhoneLock() {
   if(!workerId) return alert("Worker সেশন নেই");
 
   if(!window.PublicKeyCredential) {
-    return alert("এই ব্রাউজারে ফোনের লক (Passkey) সাপোর্ট করে না। WhatsApp+PIN ব্যবহার করুন।");
+    return alert("এই ব্রাউজারে Phone Lock (Passkey) সাপোর্ট করে না। WhatsApp+PIN ব্যবহার করুন।");
+  }
+
+  // ৫. ইন-অ্যাপ ব্রাউজার সতর্কতা (WhatsApp/Facebook)
+  const ua = navigator.userAgent || "";
+  if(/FBAN|FBAV|Instagram|Line\/|WhatsApp/i.test(ua)) {
+    return alert("⚠️ অনুগ্রহ করে Chrome ব্রাউজারে সরাসরি এই অ্যাপটি খুলুন। WhatsApp/Facebook-এর ভেতরের ব্রাউজারে Phone Lock কাজ করে না।");
   }
 
   try {
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const userIdBytes = new TextEncoder().encode(workerId);
+    
+    // 2. নিশ্চিত করা user.id আসল Uint8Array
+    const userIdBuf = new Uint8Array(userIdBytes);
+
+    // 1. rp.id = ডোমেইন (gh-pages এর জন্য)
+    const rpId = window.location.hostname; // abedulonline-glitch.github.io
 
     const cred = await navigator.credentials.create({
       publicKey: {
-        challenge,
-        rp: { name: "Attendance App" },
+        challenge: challenge,
+        rp: {
+          name: "Attendance App",
+          id: rpId
+        },
         user: {
-          id: userIdBytes,
-          name: (currentWorkerData && currentWorkerData.whatsapp) || workerId,
-          displayName: (currentWorkerData && currentWorkerData.name) || "Worker"
+          id: userIdBuf,
+          name: (currentWorkerData && currentWorkerData.whatsapp) ? String(currentWorkerData.whatsapp) : workerId,
+          displayName: (currentWorkerData && currentWorkerData.name) ? currentWorkerData.name : "Worker"
         },
         pubKeyCredParams: [
           { type: "public-key", alg: -7 },   // ES256
@@ -2537,7 +2535,7 @@ async function enablePhoneLock() {
         authenticatorSelection: {
           authenticatorAttachment: "platform",
           userVerification: "required",
-          residentKey: "preferred"
+          residentKey: "discouraged" // 3. Android Chrome-এর জন্য নিরাপদ
         },
         timeout: 60000,
         attestation: "none"
@@ -2546,7 +2544,6 @@ async function enablePhoneLock() {
 
     const credId = bufferToBase64url(cred.rawId);
 
-    // Firebase-এ সেভ
     await firebase.firestore().collection("workers").doc(workerId).update({
       deviceLockEnabled: true,
       deviceLockEnabledAt: Date.now(),
@@ -2560,8 +2557,13 @@ async function enablePhoneLock() {
 
   } catch(err) {
     console.error("Passkey register error:", err);
+
     if(err.name === "NotAllowedError") {
-      alert("আপনি ফোনের লক বাতিল করেছেন। আবার চেষ্টা করুন।");
+      alert("ফোনের লক সেটআপ বাতিল হয়েছে বা ফোনে স্ক্রিন লক নেই। ফিঙ্গারপ্রিন্ট/ফেস/পিন সেট করে আবার চেষ্টা করুন।");
+    } else if(err.name === "NotSupportedError" || /credential manager/i.test(err.message)) {
+      alert("⚠️ Credential Manager এরর।\n\nসম্ভাব্য কারণ:\n• WhatsApp/Facebook-এর ভেতরের ব্রাউজারে খুলেছেন — Chrome-এ সরাসরি খুলুন।\n• ফোনে স্ক্রিন লক সেট নেই।\n• ব্রাউজার পুরনো।");
+    } else if(err.name === "SecurityError") {
+      alert("Security Error: শুধুমাত্র HTTPS সাইটে Phone Lock কাজ করে (GitHub Pages ঠিক আছে) বা ডোমেইন মিলছে না।");
     } else {
       alert("Passkey সেটআপ ব্যর্থ: " + err.message);
     }
