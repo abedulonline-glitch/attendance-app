@@ -39,7 +39,11 @@
   <div>
     <button onclick="shareApp()" style="background: #8b5cf6; margin-right: 5px;">🔗 Share App</button>
     <button onclick="firebase.auth().signOut().then(()=>location.href='index.html')">Logout</button>
-  
+<button onclick="location.href='#security'; showTab('settings');" style="background: #ef4444; margin-right: 5px; position: relative;">
+  🚨 Alerts
+  <span id="securityBadge" style="display:none; position:absolute; top:-5px; right:-5px; background:yellow; color:black; border-radius:50%; padding:2px 6px; font-size:10px; font-weight:bold;"></span>
+</button>
+    
     <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
       <option value="bn">🇧🇩 বাংলা</option>
       <option value="en">🇬🇧 English</option>
