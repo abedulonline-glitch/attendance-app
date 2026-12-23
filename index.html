@@ -137,7 +137,7 @@ async function adminLogin(){
   }
 }
 
-async function workerLogin(){
+ async function workerLogin(){
   const msg = document.getElementById("msg");
   const wa = document.getElementById("whatsapp").value.trim();
   const pin = document.getElementById("pin").value;
@@ -156,24 +156,73 @@ async function workerLogin(){
     await firebase.auth().signInAnonymously();
     console.log("Anonymous Login Success! UID:", firebase.auth().currentUser.uid);
     
-    // ২. ওয়ার্কার ডেটা খোঁজা
+    // ২. ওয়ার্কার ডেটা খোঁজা
     console.log("Fetching worker data for:", wa);
     const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
     console.log("Query successful! Documents found:", snap.size);
     
     if(snap.empty) {
       msg.style.color = "#ef4444";
-      return msg.textContent = "Worker পাওয়া যায়নি (এই নাম্বারে কোনো ওয়ার্কার নেই)";
+      return msg.textContent = "Worker পাওয়া যায়নি (এই নাম্বারে কোনো ওয়ার্কার নেই)";
     }
     
-    const w = snap.docs[0].data();
-    if(w.pin !== pin) {
+    const wDoc = snap.docs[0];
+    const w = wDoc.data();
+    const workerId = wDoc.id;
+    
+    // ৩. PIN যাচাই
+    if(String(w.pin) !== String(pin)) {
       msg.style.color = "#ef4444";
       return msg.textContent = "PIN ভুল";
     }
     
-    localStorage.setItem("workerId", snap.docs[0].id);
-    localStorage.setItem("deviceLock", navigator.userAgent);
+    // ৪. ডিভাইস ফিঙ্গারপ্রিন্ট তৈরি
+    const currentDevice = await getDeviceFingerprint();
+    localStorage.setItem("deviceId", currentDevice);
+    console.log("Current device ID:", currentDevice);
+    
+    // ৫. ডিভাইস বাইন্ডিং চেক
+    if(w.trustedDeviceId && w.trustedDeviceId !== currentDevice) {
+      // নতুন ডিভাইস → ব্লক + Security Log
+      try {
+        await firebase.firestore().collection("security_logs").add({
+          workerId: workerId,
+          workerName: w.name || "",
+          whatsapp: w.whatsapp || "",
+          event: "new_device_attempt",
+          deviceId: currentDevice,
+          timestamp: Date.now(),
+          status: "unread"
+        });
+      } catch(logErr) {
+        console.log("security log error", logErr);
+      }
+      
+      msg.style.color = "#ef4444";
+      return msg.textContent = "🚨 এই ফোনটি অনুমোদিত নয়! অ্যাডমিন/ম্যানেজারকে জানান।";
+    }
+    
+    // ৬. প্রথমবার হলে ডিভাইস সেভ; নাহলে lastLogin আপডেট
+    if(!w.trustedDeviceId) {
+      await firebase.firestore().collection("workers").doc(workerId).update({
+        trustedDeviceId: currentDevice,
+        deviceRegisteredAt: Date.now(),
+        lastLoginDevice: currentDevice,
+        lastLoginAt: Date.now()
+      });
+      console.log("New trusted device registered");
+    } else {
+      await firebase.firestore().collection("workers").doc(workerId).update({
+        lastLoginDevice: currentDevice,
+        lastLoginAt: Date.now()
+      });
+    }
+    
+    // ৭. সেশন সেভ
+    localStorage.setItem("workerId", workerId);
+    localStorage.setItem("deviceLock", currentDevice);
+    
+    // ৮. Worker ড্যাশবোর্ডে যাওয়া
     window.location.href = "worker.html";
     
   } catch (e) {
@@ -190,6 +239,25 @@ async function workerLogin(){
     }
   }
 }
+
+// ============ DEVICE FINGERPRINT ============
+async function getDeviceFingerprint() {
+  try {
+    const raw = [
+      navigator.userAgent || "",
+      navigator.language || "",
+      (screen.width + "x" + screen.height),
+      new Date().getTimezoneOffset(),
+      navigator.hardwareConcurrency || 0,
+      navigator.platform || ""
+    ].join("|");
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch(e) {
+    return "dev_" + btoa(navigator.userAgent + screen.width).replace(/[^a-z0-9]/gi,'').slice(0,32);
+  }
+}
+
 </script>
 
 </body>
