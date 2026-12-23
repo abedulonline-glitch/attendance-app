@@ -2489,3 +2489,108 @@ async function enablePhoneLock() {
 function skipPhoneLockForNow() {
   document.getElementById("deviceSetupScreen").style.display = "none";
 }
+
+// ============ PASSKEY / WEBAUTHN (Phone Lock) ============
+
+// Base64url এনকোড/ডিকোড হেল্পার
+function bufferToBase64url(buf) {
+  let bytes = new Uint8Array(buf);
+  let str = '';
+  for(let i=0; i<bytes.byteLength; i++) str += String.fromCharCode(bytes[i]);
+  return btoa(str).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function base64urlToBuffer(str) {
+  str = str.replace(/-/g,'+').replace(/_/g,'/');
+  while(str.length % 4) str += '=';
+  const bin = atob(str);
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0; i<bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+// Passkey নিবন্ধন (প্রথমবার)
+async function enablePhoneLock() {
+  const workerId = localStorage.getItem("workerId");
+  if(!workerId) return alert("Worker সেশন নেই");
+
+  if(!window.PublicKeyCredential) {
+    return alert("এই ব্রাউজারে ফোনের লক (Passkey) সাপোর্ট করে না। WhatsApp+PIN ব্যবহার করুন।");
+  }
+
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const userIdBytes = new TextEncoder().encode(workerId);
+
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { name: "Attendance App" },
+        user: {
+          id: userIdBytes,
+          name: (currentWorkerData && currentWorkerData.whatsapp) || workerId,
+          displayName: (currentWorkerData && currentWorkerData.name) || "Worker"
+        },
+        pubKeyCredParams: [
+          { type: "public-key", alg: -7 },   // ES256
+          { type: "public-key", alg: -257 }  // RS256
+        ],
+        authenticatorSelection: {
+          authenticatorAttachment: "platform",
+          userVerification: "required",
+          residentKey: "preferred"
+        },
+        timeout: 60000,
+        attestation: "none"
+      }
+    });
+
+    const credId = bufferToBase64url(cred.rawId);
+
+    // Firebase-এ সেভ
+    await firebase.firestore().collection("workers").doc(workerId).update({
+      deviceLockEnabled: true,
+      deviceLockEnabledAt: Date.now(),
+      passkeyCredentialId: credId
+    });
+
+    localStorage.setItem("workerPasskeyId", credId);
+
+    document.getElementById("deviceSetupScreen").style.display = "none";
+    alert("✅ Phone Lock চালু হয়েছে! পরের লগইনে ফিঙ্গারপ্রিন্ট/ফেস দিয়ে ঢুকতে পারবেন।");
+
+  } catch(err) {
+    console.error("Passkey register error:", err);
+    if(err.name === "NotAllowedError") {
+      alert("আপনি ফোনের লক বাতিল করেছেন। আবার চেষ্টা করুন।");
+    } else {
+      alert("Passkey সেটআপ ব্যর্থ: " + err.message);
+    }
+  }
+}
+
+function skipPhoneLockForNow() {
+  document.getElementById("deviceSetupScreen").style.display = "none";
+}
+
+// Passkey দিয়ে আনলক (worker.html-এর পুনরায় প্রবেশের জন্য)
+async function authenticateWithPasskey(workerId) {
+  const credId = localStorage.getItem("workerPasskeyId");
+  if(!credId) throw new Error("No passkey saved");
+
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge,
+      allowCredentials: [{
+        id: base64urlToBuffer(credId),
+        type: "public-key",
+        transports: ["internal"]
+      }],
+      userVerification: "required",
+      timeout: 60000
+    }
+  });
+
+  if(!assertion) throw new Error("Passkey authentication failed");
+  return true;
+}
