@@ -109,6 +109,37 @@
 <script src="firebase-config.js"></script>
 
 <script>
+// ============ DEVICE FINGERPRINT INIT (Page Load) ============
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const existing = localStorage.getItem("deviceId");
+    if(!existing) {
+      const id = await getDeviceFingerprint();
+      localStorage.setItem("deviceId", id);
+      console.log("deviceId initialized:", id);
+    }
+  } catch(e) { console.log("deviceId init error", e); }
+});
+
+// ============ DEVICE FINGERPRINT HELPER ============
+async function getDeviceFingerprint() {
+  try {
+    const raw = [
+      navigator.userAgent || "",
+      navigator.language || "",
+      (screen.width + "x" + screen.height),
+      new Date().getTimezoneOffset(),
+      navigator.hardwareConcurrency || 0,
+      navigator.platform || ""
+    ].join("|");
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch(e) {
+    return "dev_" + btoa(navigator.userAgent + screen.width).replace(/[^a-z0-9]/gi,'').slice(0,32);
+  }
+}
+
+// ============ UI TOGGLE ============
 function showAdminLogin() {
   document.getElementById('workerSection').style.display = 'none';
   document.getElementById('adminSection').style.display = 'block';
@@ -121,6 +152,7 @@ function showWorkerLogin() {
   document.getElementById('msg').textContent = '';
 }
 
+// ============ ADMIN LOGIN ============
 async function adminLogin(){
   const msg = document.getElementById("msg");
   const email = document.getElementById("adminEmail").value;
@@ -133,11 +165,12 @@ async function adminLogin(){
     window.location.href = "admin.html";
   }catch(e){
     msg.style.color = "#ef4444";
-    msg.textContent = "ভুল ইমেইল বা পাসওয়ার্ড!"; 
+    msg.textContent = "ভুল ইমেইল বা পাসওয়ার্ড!"; 
   }
 }
 
- async function workerLogin(){
+// ============ WORKER LOGIN (with Device Binding) ============
+async function workerLogin(){
   const msg = document.getElementById("msg");
   const wa = document.getElementById("whatsapp").value.trim();
   const pin = document.getElementById("pin").value;
@@ -239,25 +272,6 @@ async function adminLogin(){
     }
   }
 }
-
-// ============ DEVICE FINGERPRINT ============
-async function getDeviceFingerprint() {
-  try {
-    const raw = [
-      navigator.userAgent || "",
-      navigator.language || "",
-      (screen.width + "x" + screen.height),
-      new Date().getTimezoneOffset(),
-      navigator.hardwareConcurrency || 0,
-      navigator.platform || ""
-    ].join("|");
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-  } catch(e) {
-    return "dev_" + btoa(navigator.userAgent + screen.width).replace(/[^a-z0-9]/gi,'').slice(0,32);
-  }
-}
-
 </script>
 
 </body>
