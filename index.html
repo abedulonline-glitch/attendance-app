@@ -325,10 +325,11 @@ async function phoneLockLogin() {
     const assertion = await navigator.credentials.get({
       publicKey: {
         challenge,
+        rpId: window.location.hostname, // ✅ ডোমেইন যোগ করা হলো
         allowCredentials: [{
           id: base64urlToBuffer(credId),
-          type: "public-key",
-          transports: ["internal"]
+          type: "public-key"
+          // transports বাদ দেওয়া হলো — কিছু Android-এ এরর দেয়
         }],
         userVerification: "required",
         timeout: 60000
