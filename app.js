@@ -17,6 +17,7 @@ function initAdmin(){
   loadHolidays(); 
   loadSettings();
   loadLedger();
+  loadSecurityAlerts();
   
   document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
@@ -2400,3 +2401,62 @@ document.addEventListener('click', function(e) {
     dd.style.display = 'none';
   }
 });
+
+// ============ DEVICE FINGERPRINT & SECURITY ============
+
+// স্থির ডিভাইস ফিঙ্গারপ্রিন্ট তৈরি (SHA-256)
+async function getDeviceFingerprint() {
+  try {
+    const raw = [
+      navigator.userAgent || "",
+      navigator.language || "",
+      (screen.width + "x" + screen.height),
+      new Date().getTimezoneOffset(),
+      navigator.hardwareConcurrency || 0,
+      navigator.platform || ""
+    ].join("|");
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch(e) {
+    // Fallback
+    return "dev_" + btoa(navigator.userAgent + screen.width).replace(/[^a-z0-9]/gi,'').slice(0,32);
+  }
+}
+
+// লগইন করা ডিভাইসের ফিঙ্গারপ্রিন্ট localStorage-এ সেভ
+async function saveCurrentDeviceId() {
+  const id = await getDeviceFingerprint();
+  localStorage.setItem("deviceId", id);
+  return id;
+}
+
+function getSavedDeviceId() {
+  return localStorage.getItem("deviceId") || "";
+}
+
+async function loadSecurityAlerts() {
+  try {
+    const snap = await firebase.firestore().collection("security_logs")
+      .where("status", "==", "unread")
+      .orderBy("timestamp", "desc")
+      .limit(10).get();
+    
+    if(snap.empty) {
+      const badge = document.getElementById("securityBadge");
+      if(badge) badge.style.display = "none";
+      return;
+    }
+    
+    // localStorage-এ unread count রাখা
+    localStorage.setItem("unreadSecurityAlerts", snap.size.toString());
+    
+    // ব্যাজ দেখানো
+    const badge = document.getElementById("securityBadge");
+    if(badge) {
+      badge.style.display = "inline-block";
+      badge.textContent = snap.size;
+    }
+    
+    console.log(`🚨 ${snap.size} unread security alerts`);
+  } catch(e) { console.log("security alerts load err", e); }
+}
