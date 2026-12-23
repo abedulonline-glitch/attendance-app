@@ -33,33 +33,23 @@
   .stat-box h4 { margin: 5px 0 0 0; font-size: 16px; }
 
   /* Calendar Styles */
-.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
-.cal-day { text-align: center; padding: 8px 0; border-radius: 5px; font-size: 12px; background: #334155; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 40px; }
-.cal-present { background: #10b981; color: white; }
+  .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+  .cal-day { text-align: center; padding: 8px 0; border-radius: 5px; font-size: 12px; background: #334155; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 40px; }
 
- /* Half Day (হলুদ) */
-.cal-half { background: #f59e0b !important; border-color: #f59e0b !important; color: white; }
+  /* Calendar Colors */
+  .cal-present { background: #10b981 !important; border-color: #10b981 !important; }
+  .cal-half { background: #8b5cf6 !important; border-color: #8b5cf6 !important; color: white !important; }
+  .cal-quarter { background: #f59e0b !important; border-color: #f59e0b !important; color: white !important; }
+  .cal-absent { background: #ef4444 !important; border-color: #ef4444 !important; }
+  .cal-holiday { background: #3b82f6 !important; border-color: #3b82f6 !important; }
+  .cal-future { background: #334155 !important; opacity: 0.5; }
+  .cal-today { background: #f59e0b !important; border-color: #f59e0b !important; }
 
-/* Quarter Day (বেগুনি/পার্পল) */
-.cal-quarter { background: #8b5cf6 !important; border-color: #8b5cf6 !important; color: white; } .cal-absent { background: #ef4444; color: white; }
-.cal-holiday { background: #3b82f6; color: white; }
-
-/* নতুন কালার যোগ করা হলো */
-.cal-present { background: #10b981 !important; border-color: #10b981 !important; }
-.cal-half { background: #8b5cf6 !important; border-color: #8b5cf6 !important; }
-.cal-quarter { background: #f59e0b !important; border-color: #f59e0b !important; }
-.cal-absent { background: #ef4444 !important; border-color: #ef4444 !important; }
-.cal-holiday { background: #3b82f6 !important; border-color: #3b82f6 !important; }
-.cal-future { background: #334155 !important; opacity: 0.5; }
-.cal-today { background: #f59e0b !important; border-color: #f59e0b !important; }
 @media print {
   body * { visibility: hidden; }
   #workerPrintableArea, #workerPrintableArea * { visibility: visible; }
   #workerPrintableArea { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; border: none; }
 }
-.cal-half { background: #f59e0b !important; color: white !important; }
-.cal-quarter { background: #8b5cf6 !important; color: white !important; }
-
 </style>
 </head>
 <body>
@@ -77,12 +67,12 @@
   <button onclick="firebase.auth().signOut().then(()=>{localStorage.clear();location.href='index.html'})" style="width: auto; padding: 8px 15px; background: #ef4444; border-radius: 20px;">Logout</button>
 
 <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
-  <option value="bn" ${currentLang==='bn'?'selected':''}>🇧🇩 বাংলা</option>
-  <option value="en" ${currentLang==='en'?'selected':''}>🇬🇧 English</option>
-  <option value="hi" ${currentLang==='hi'?'selected':''}>🇮🇳 हिन्दी</option>
-  <option value="ur" ${currentLang==='ur'?'selected':''}>🇵🇰 اردو</option>
-  <option value="ta" ${currentLang==='ta'?'selected':''}>🇮🇳 தமிழ்</option>
-  <option value="te" ${currentLang==='te'?'selected':''}>🇮🇳 తెలుగు</option>
+  <option value="bn">🇧🇩 বাংলা</option>
+  <option value="en">🇬🇧 English</option>
+  <option value="hi">🇮🇳 हिन्दी</option>
+  <option value="ur">🇵🇰 اردو</option>
+  <option value="ta">🇮🇳 தமிழ்</option>
+  <option value="te">🇮🇳 తెలుగు</option>
 </select>
 
 </header>
@@ -118,7 +108,8 @@
     <p style="font-size: 13px; color: #94a3b8;">Scan the QR code at the site to start work.</p>
     <button onclick="scanQR()" style="background: #8b5cf6; padding: 10px; width: 100%;">📷 Scan QR</button>
     <div id="reader" style="width: 100%; margin-top: 10px; display: none;"></div>
-<p id="qrErrorMsg" style="color: #ef4444; font-size: 12px; margin-top: 5px; text-align: center;"></p>  </div>
+    <p id="qrErrorMsg" style="color: #ef4444; font-size: 12px; margin-top: 5px; text-align: center;"></p>
+  </div>
 
   <!-- Selfie Section -->
   <div id="selfieVerifyBox" style="display: none;">
@@ -167,7 +158,7 @@
   </div>
 </div>
 
-<!-- Recovery Progress Box (already suggested) -->
+<!-- Recovery Progress Box -->
 <div id="recoveryProgressBox" style="display:none;"></div>
 
 <!-- Report Type Selector -->
@@ -192,28 +183,24 @@
         <p>Advance Taken</p>
         <h4 id="advanceTaken" style="color: #ef4444;">₹0</h4>
       </div>
-      <!-- নতুন যোগ করা ঘরগুলো -->
-<div class="stat-box">
-  <p>Total Earned</p>
-  <h4 id="totalEarned" style="color: #f59e0b;">₹0</h4>
-</div>
-<div class="stat-box">
-  <p>Present Days</p>
-  <h4 id="presentDaysDisplay" style="color: #3b82f6;">0 Days</h4>
-</div>
+      <div class="stat-box">
+        <p>Total Earned</p>
+        <h4 id="totalEarned" style="color: #f59e0b;">₹0</h4>
+      </div>
+      <div class="stat-box">
+        <p>Present Days</p>
+        <h4 id="presentDaysDisplay" style="color: #3b82f6;">0 Days</h4>
+      </div>
       <div class="stat-box">
         <p>Rate</p>
         <h4 id="workerRate" style="color: #f59e0b;">₹0</h4>
       </div>
     </div>
 
-   <!-- ⬇️ এই বাটনটি এখানে যোগ করুন ⬇️ -->
     <div id="recoveryProgressBox" style="display:none;"></div>
     <button onclick="openWorkerReport()" style="background: #3b82f6; margin-top: 15px; font-size: 14px; width: 100%; padding: 10px; border-radius: 8px; font-weight: bold;">
       📄 View Full Salary Slip
     </button>
-    <!-- ⬆️ এখান পর্যন্ত ⬆️ -->  
-  
   </div>
 
 <!-- Worker Salary Report Modal -->
@@ -242,9 +229,10 @@
     </div>
     
     <div style="display: flex; gap: 10px; margin-top: 15px;">
-      <button onclick="printWorkerReport()" style="...">🖨️ Print / PDF</button>
-       <button onclick="shareWorkerReport()" style="...">📤 Share</button>
-       <button onclick="closeWorkerReport()" style="...">✖ Close</button>    </div>
+      <button onclick="printWorkerReport()" style="background:#3b82f6; padding:8px; border-radius:6px; flex:1;">🖨️ Print / PDF</button>
+      <button onclick="shareWorkerReport()" style="background:#8b5cf6; padding:8px; border-radius:6px; flex:1;">📤 Share</button>
+      <button onclick="closeWorkerReport()" style="background:#475569; padding:8px; border-radius:6px; flex:1;">✖ Close</button>
+    </div>
   </div>
 </div>
   
@@ -260,9 +248,7 @@
   <!-- Calendar Section -->
   <div class="card" style="margin-bottom: 15px;">
     <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">📅 This Month's Attendance</h3>
-    <div class="calendar-grid" id="calendarGrid">
-      <!-- Calendar days will be injected here -->
-    </div>
+    <div class="calendar-grid" id="calendarGrid"></div>
   </div>
 
 </main>
@@ -279,8 +265,26 @@
     </div>
   </div>
 </div>
-  
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+
+<!-- ============ First-Time Device Setup (Passkey) ============ -->
+<div id="deviceSetupScreen" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#0f172a; z-index:9998; justify-content:center; align-items:center; padding:20px;">
+  <div style="background:#1e293b; max-width:400px; width:100%; padding:25px; border-radius:12px; text-align:center;">
+    <div style="font-size:48px; margin-bottom:10px;">🔒</div>
+    <h3 style="color:#60a5fa; margin:0 0 10px 0;">Enable Phone Lock</h3>
+    <p style="color:#cbd5e1; font-size:14px; margin-bottom:20px;">
+      আপনার ফোনের ফিঙ্গারপ্রিন্ট, ফেস লক বা পিন দিয়ে এই অ্যাপটি সুরক্ষিত করুন। পরবর্তী লগইনে আর PIN মনে রাখতে হবে না!
+    </p>
+    <button onclick="enablePhoneLock()" style="width:100%; padding:12px; background:#10b981; border-radius:8px; font-weight:bold; margin-bottom:10px;">
+      🔓 Enable Phone Lock
+    </button>
+    <button onclick="skipPhoneLockForNow()" style="width:100%; padding:10px; background:#475569; border-radius:8px;">
+      Skip for now
+    </button>
+  </div>
+</div>
+<!-- ============ END Device Setup ============ -->
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -292,7 +296,6 @@
     if(!u) location.href="index.html";
     else initWorker();
   });
-
 </script>
 </body>
 </html>
