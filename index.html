@@ -197,10 +197,14 @@ async function workerLogin(){
   
   try {
     // ১. বেনামী লগইন
-    console.log("Attempting Anonymous Login...");
-    await firebase.auth().signInAnonymously();
-    console.log("Anonymous Login Success! UID:", firebase.auth().currentUser.uid);
-    
+    // ১. বেনামী লগইন (শুধু সেশন না থাকলে নতুন UID তৈরি হবে)
+if(!firebase.auth().currentUser) {
+  console.log("Attempting Anonymous Login...");
+  await firebase.auth().signInAnonymously();
+  console.log("Anonymous Login Success! UID:", firebase.auth().currentUser.uid);
+} else {
+  console.log("Using existing session UID:", firebase.auth().currentUser.uid);
+}
     // ২. ওয়ার্কার ডেটা খোঁজা
     console.log("Fetching worker data for:", wa);
     const snap = await firebase.firestore().collection("workers").where("whatsapp","==",wa).get();
