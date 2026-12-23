@@ -817,7 +817,14 @@ async function initWorker() {
     }
     
     currentWorkerData = wDoc.data();
-    
+
+    // First-Time Device Lock Setup Screen
+  if(!currentWorkerData.deviceLockEnabled) {
+    const setupScreen = document.getElementById("deviceSetupScreen");
+    if(setupScreen) {
+      setupScreen.style.display = "flex";
+    }
+  }
     // হেডার আপডেট
     document.getElementById("topWorkerName").textContent = currentWorkerData.name || "Worker";
     document.getElementById("topWorkerType").textContent = currentWorkerData.workerType || "Worker";
@@ -2459,4 +2466,26 @@ async function loadSecurityAlerts() {
     
     console.log(`🚨 ${snap.size} unread security alerts`);
   } catch(e) { console.log("security alerts load err", e); }
+}
+
+// First-time phone lock enable (placeholder - Passkey ধাপ ২-এ যোগ হবে)
+async function enablePhoneLock() {
+  const workerId = localStorage.getItem("workerId");
+  if(!workerId) return;
+  
+  try {
+    // এই মুহূর্তে শুধু ফ্ল্যাগ সেট; Passkey ধাপ ২-এ যুক্ত হবে
+    await firebase.firestore().collection("workers").doc(workerId).update({
+      deviceLockEnabled: true,
+      deviceLockEnabledAt: Date.now()
+    });
+    document.getElementById("deviceSetupScreen").style.display = "none";
+    alert("✅ Phone Lock চালু হয়েছে!");
+  } catch(e) {
+    alert("Failed: " + e.message);
+  }
+}
+
+function skipPhoneLockForNow() {
+  document.getElementById("deviceSetupScreen").style.display = "none";
 }
