@@ -6,37 +6,26 @@
 <title>Worker Dashboard</title>
 <link rel="stylesheet" href="style.css">
 <style>
-  /* Worker Dashboard Custom Styles */
   .profile-header { display: flex; align-items: center; gap: 10px; }
   .profile-header img { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; }
   .profile-info h2 { margin: 0; font-size: 16px; }
   .profile-info p { margin: 0; font-size: 12px; color: #94a3b8; }
-  
   .site-header-box { background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
   .site-header-box h3 { margin: 0 0 5px 0; color: #60a5fa; font-size: 16px; }
   .site-header-box p { margin: 0 0 10px 0; font-size: 13px; color: #94a3b8; }
-  
   #workerMap { height: 250px; width: 100%; border-radius: 8px; margin-bottom: 10px; z-index: 1; }
-  
   .btn-goto { background: #f59e0b; color: white; padding: 10px; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 5px; }
-  
   .timer-box { text-align: center; margin: 15px 0; }
   .timer-box h1 { font-size: 36px; font-family: monospace; margin: 0; color: #3b82f6; }
   .timer-box p { margin: 5px 0 0 0; color: #94a3b8; font-size: 13px; }
-  
   .btn-start { background: #10b981; font-size: 18px; padding: 15px; width: 100%; border-radius: 50px; font-weight: bold; }
   .btn-stop { background: #ef4444; font-size: 18px; padding: 15px; width: 100%; border-radius: 50px; font-weight: bold; }
-  
   .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
   .stat-box { background: #0f172a; padding: 10px; border-radius: 8px; text-align: center; }
   .stat-box p { margin: 0; font-size: 12px; color: #94a3b8; }
   .stat-box h4 { margin: 5px 0 0 0; font-size: 16px; }
-
-  /* Calendar Styles */
   .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
   .cal-day { text-align: center; padding: 8px 0; border-radius: 5px; font-size: 12px; background: #334155; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 40px; }
-
-  /* Calendar Colors */
   .cal-present { background: #10b981 !important; border-color: #10b981 !important; }
   .cal-half { background: #8b5cf6 !important; border-color: #8b5cf6 !important; color: white !important; }
   .cal-quarter { background: #f59e0b !important; border-color: #f59e0b !important; color: white !important; }
@@ -44,7 +33,6 @@
   .cal-holiday { background: #3b82f6 !important; border-color: #3b82f6 !important; }
   .cal-future { background: #334155 !important; opacity: 0.5; }
   .cal-today { background: #f59e0b !important; border-color: #f59e0b !important; }
-
 @media print {
   body * { visibility: hidden; }
   #workerPrintableArea, #workerPrintableArea * { visibility: visible; }
@@ -54,8 +42,8 @@
 </head>
 <body>
 
-  <video id="hiddenCamera" autoplay playsinline style="display: none; width: 1px; height: 1px;"></video>
-  <!-- Top Header with Profile & Logout -->
+<video id="hiddenCamera" autoplay playsinline style="display: none; width: 1px; height: 1px;"></video>
+
 <header style="display: flex; justify-content: space-between; align-items: center; padding: 10px 15px;">
   <div class="profile-header">
     <img id="topProfileImg" src="https://via.placeholder.com/45" alt="Profile">
@@ -64,8 +52,8 @@
       <p id="topWorkerType">Worker</p>
     </div>
   </div>
-  <!-- ✅ Logout: শুধু workerId ও deviceLock মুছবে; workerPasskeyId ও deviceId থাকবে -->
-  <button onclick="localStorage.removeItem('workerId'); localStorage.removeItem('deviceLock'); location.href='index.html'" style="width: auto; padding: 8px 15px; background: #ef4444; border-radius: 20px;">Logout</button>
+  <!-- ✅ Logout: isLoggedIn:false + activeDeviceId:null করে দেবে -->
+  <button onclick="workerLogout()" style="width: auto; padding: 8px 15px; background: #ef4444; border-radius: 20px;">Logout</button>
 
 <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
   <option value="bn">🇧🇩 বাংলা</option>
@@ -75,22 +63,17 @@
   <option value="ta">🇮🇳 தமிழ்</option>
   <option value="te">🇮🇳 తెలుగు</option>
 </select>
-
 </header>
 
 <main style="padding: 0 15px 20px 15px;">
-  
-  <!-- Assigned Site Section -->
   <div class="site-header-box">
     <h3>📍 Your Assigned Site</h3>
     <p id="siteDetails">Loading address...</p>
     <p id="distanceText" style="font-weight: bold; color: #f59e0b;">Distance: Calculating...</p>
-    
     <div id="workerMap"></div>
     <button class="btn-goto" onclick="goToSite()">🗺️ Go to Site</button>
   </div>
 
-  <!-- Work Timer Section -->
   <div class="card" style="text-align: center; margin-bottom: 15px;">
     <div class="timer-box">
       <h1 id="timerDisplay">00:00:00</h1>
@@ -100,19 +83,14 @@
     <button id="stopBtn" class="btn-stop" onclick="stopWork()" style="display:none;">⏹ Stop Work</button>
   </div>
 
-<!-- Verification Section (QR & Selfie) -->
 <div class="card" id="verificationSection" style="display: none; margin-bottom: 15px;">
   <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">🔒 Verification Required</h3>
-  
-  <!-- QR Section -->
   <div id="qrVerifyBox" style="display: none; margin-bottom: 15px;">
     <p style="font-size: 13px; color: #94a3b8;">Scan the QR code at the site to start work.</p>
     <button onclick="scanQR()" style="background: #8b5cf6; padding: 10px; width: 100%;">📷 Scan QR</button>
     <div id="reader" style="width: 100%; margin-top: 10px; display: none;"></div>
     <p id="qrErrorMsg" style="color: #ef4444; font-size: 12px; margin-top: 5px; text-align: center;"></p>
   </div>
-
-  <!-- Selfie Section -->
   <div id="selfieVerifyBox" style="display: none;">
     <p style="font-size: 13px; color: #94a3b8;">Take a selfie to verify your presence.</p>
     <input type="file" id="selfieInput" accept="image/*" capture="user" style="display: none;" onchange="uploadSelfie(event)">
@@ -120,21 +98,18 @@
     <div id="selfieStatus" style="font-size: 12px; margin-top: 5px; color: #10b981;"></div>
   </div>
 </div>
-  
-  <!-- Panic Button -->
+
   <div class="card" style="text-align: center; border: 1px solid #ef4444; padding: 15px; margin-bottom: 15px;">
     <h3 style="color: #ef4444; margin: 0 0 5px 0; font-size: 16px;">🚨 Emergency</h3>
     <p style="font-size: 12px; color: #94a3b8; margin-bottom: 10px;">Press in case of accident or emergency.</p>
     <button onclick="triggerPanic()" style="background: #ef4444; font-size: 16px; padding: 12px; width: 100%; border-radius: 50px; font-weight: bold;">PANIC BUTTON</button>
   </div>
 
- <!-- Pending Payments Section -->
 <div class="card" id="pendingPaymentSection" style="margin-bottom: 15px; display: none; border: 1px solid #f59e0b;">
   <h3 style="margin-top: 0; font-size: 16px; color: #f59e0b;">💳 Pending Payments</h3>
   <div id="pendingPaymentsList"></div>
 </div>
-  
-<!-- Month Navigator -->
+
 <div style="display:flex; justify-content:space-between; align-items:center; background:#1e293b; padding:10px; border-radius:8px; margin-bottom:12px;">
   <button onclick="changeMonth(-1)" style="width:auto; padding:6px 14px; background:#3b82f6; border-radius:6px;">◀</button>
   <div style="text-align:center;">
@@ -147,7 +122,6 @@
   <button onclick="goToCurrentMonth()" style="width:auto; padding:5px 12px; background:#10b981; font-size:12px; border-radius:6px;">📍 Current Month</button>
 </div>
 
-<!-- Total Outstanding & Monthly Net Box -->
 <div style="display:flex; gap:10px; margin-bottom:12px;">
   <div style="flex:1; background:#0f172a; padding:10px; border-radius:8px; text-align:center;">
     <div style="font-size:11px; color:#94a3b8;">Monthly Net</div>
@@ -159,10 +133,8 @@
   </div>
 </div>
 
-<!-- Recovery Progress Box -->
 <div id="recoveryProgressBox" style="display:none;"></div>
 
-<!-- Report Type Selector -->
 <div style="margin-top:12px; margin-bottom:12px; background:#1e293b; padding:10px; border-radius:8px;">
   <div style="font-size:12px; color:#94a3b8; margin-bottom:6px;">📊 Report Period</div>
   <select id="reportPeriodSelect" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
@@ -171,52 +143,26 @@
     <option value="yearly">Yearly Report (Current Year)</option>
   </select>
 </div>
-  
-  <!-- Salary Summary -->
+
   <div class="card" style="margin-bottom: 15px;">
     <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">💰 Salary Summary</h3>
     <div class="stats-grid">
-      <div class="stat-box">
-        <p>Closing Balance</p>
-        <h4 id="closingBalance" style="color: #10b981;">₹0</h4>
-      </div>
-      <div class="stat-box">
-        <p>Advance Taken</p>
-        <h4 id="advanceTaken" style="color: #ef4444;">₹0</h4>
-      </div>
-      <div class="stat-box">
-        <p>Total Earned</p>
-        <h4 id="totalEarned" style="color: #f59e0b;">₹0</h4>
-      </div>
-      <div class="stat-box">
-        <p>Present Days</p>
-        <h4 id="presentDaysDisplay" style="color: #3b82f6;">0 Days</h4>
-      </div>
-      <div class="stat-box">
-        <p>Rate</p>
-        <h4 id="workerRate" style="color: #f59e0b;">₹0</h4>
-      </div>
+      <div class="stat-box"><p>Closing Balance</p><h4 id="closingBalance" style="color: #10b981;">₹0</h4></div>
+      <div class="stat-box"><p>Advance Taken</p><h4 id="advanceTaken" style="color: #ef4444;">₹0</h4></div>
+      <div class="stat-box"><p>Total Earned</p><h4 id="totalEarned" style="color: #f59e0b;">₹0</h4></div>
+      <div class="stat-box"><p>Present Days</p><h4 id="presentDaysDisplay" style="color: #3b82f6;">0 Days</h4></div>
+      <div class="stat-box"><p>Rate</p><h4 id="workerRate" style="color: #f59e0b;">₹0</h4></div>
     </div>
-
     <div id="recoveryProgressBox" style="display:none;"></div>
-    <button onclick="openWorkerReport()" style="background: #3b82f6; margin-top: 15px; font-size: 14px; width: 100%; padding: 10px; border-radius: 8px; font-weight: bold;">
-      📄 View Full Salary Slip
-    </button>
+    <button onclick="openWorkerReport()" style="background: #3b82f6; margin-top: 15px; font-size: 14px; width: 100%; padding: 10px; border-radius: 8px; font-weight: bold;">📄 View Full Salary Slip</button>
   </div>
 
-<!-- Worker Salary Report Modal -->
 <div id="workerReportModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
   <div style="background: #1e293b; width: 100%; max-width: 400px; padding: 20px; border-radius: 12px; text-align: center; max-height: 90vh; overflow-y: auto;">
-    
-    <div style="text-align: center; margin-bottom: 15px;">
-      <h3 style="color: #60a5fa; margin: 0; font-size: 16px;">Salary Slip</h3>
-    </div>
-    
-    <!-- Printable Area -->
+    <h3 style="color: #60a5fa; margin: 0 0 15px 0; font-size: 16px;">Salary Slip</h3>
     <div id="workerPrintableArea" style="background: white; color: black; padding: 20px; border-radius: 8px; text-align: left;">
       <h2 id="wRepName" style="text-align: center; margin-bottom: 5px; font-size: 20px;">Worker Name</h2>
       <p id="wRepMonth" style="text-align: center; font-size: 12px; margin-bottom: 20px; color: #555;">Month</p>
-      
       <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
         <tr><td style="padding: 5px 0;">Present Days:</td> <td style="text-align: right; font-weight: bold;" id="wRepPresent">0</td></tr>
         <tr><td style="padding: 5px 0;">Half / Quarter:</td> <td style="text-align: right; font-weight: bold;" id="wRepHalf">0 / 0</td></tr>
@@ -228,7 +174,6 @@
         <tr><td style="padding: 10px 0; font-size: 18px; font-weight: bold;">Net Payable:</td> <td style="text-align: right; font-size: 18px; font-weight: bold; color: #10b981;" id="wRepNet">₹0</td></tr>
       </table>
     </div>
-    
     <div style="display: flex; gap: 10px; margin-top: 15px;">
       <button onclick="printWorkerReport()" style="background:#3b82f6; padding:8px; border-radius:6px; flex:1;">🖨️ Print / PDF</button>
       <button onclick="shareWorkerReport()" style="background:#8b5cf6; padding:8px; border-radius:6px; flex:1;">📤 Share</button>
@@ -236,30 +181,24 @@
     </div>
   </div>
 </div>
-  
-  <!-- Payment History -->
+
 <div class="card" style="margin-bottom: 15px;">
   <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">💸 Payment History</h3>
   <div id="paymentHistoryList"></div>
 </div>
-  
-  <!-- Pending Payments Box -->
-<div id="pendingPaymentBox" style="margin-bottom: 15px;"></div>
-  
-  <!-- Calendar Section -->
-  <div class="card" style="margin-bottom: 15px;">
-    <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">📅 This Month's Attendance</h3>
-    <div class="calendar-grid" id="calendarGrid"></div>
-  </div>
 
+<div id="pendingPaymentBox" style="margin-bottom: 15px;"></div>
+
+<div class="card" style="margin-bottom: 15px;">
+  <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">📅 This Month's Attendance</h3>
+  <div class="calendar-grid" id="calendarGrid"></div>
+</div>
 </main>
 
-<!-- Custom Confirmation Modal -->
 <div id="confirmModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
-  <div style="background: #1e293b; width: 100%; max-width: 350px; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+  <div style="background: #1e293b; width: 100%; max-width: 350px; padding: 20px; border-radius: 12px; text-align: center;">
     <h3 id="modalTitle" style="color: #f59e0b; margin-top: 0;">Stop Work?</h3>
     <p id="modalMessage" style="font-size: 14px; color: #cbd5e1; margin-bottom: 20px;"></p>
-    
     <div style="display: flex; gap: 10px;">
       <button onclick="cancelStopWork()" style="background: #475569; width: 50%;">না (Cancel)</button>
       <button onclick="confirmStopWork()" style="background: #ef4444; width: 50%;">হ্যাঁ (Stop)</button>
@@ -267,7 +206,6 @@
   </div>
 </div>
 
-<!-- ============ First-Time Device Setup (Passkey) ============ -->
 <div id="deviceSetupScreen" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#0f172a; z-index:9998; justify-content:center; align-items:center; padding:20px;">
   <div style="background:#1e293b; max-width:400px; width:100%; padding:25px; border-radius:12px; text-align:center;">
     <div style="font-size:48px; margin-bottom:10px;">🔒</div>
@@ -275,15 +213,10 @@
     <p style="color:#cbd5e1; font-size:14px; margin-bottom:20px;">
       আপনার ফোনের ফিঙ্গারপ্রিন্ট, ফেস লক বা পিন দিয়ে এই অ্যাপটি সুরক্ষিত করুন। পরবর্তী লগইনে আর PIN মনে রাখতে হবে না!
     </p>
-    <button onclick="enablePhoneLock()" style="width:100%; padding:12px; background:#10b981; border-radius:8px; font-weight:bold; margin-bottom:10px;">
-      🔓 Enable Phone Lock
-    </button>
-    <button onclick="skipPhoneLockForNow()" style="width:100%; padding:10px; background:#475569; border-radius:8px;">
-      Skip for now
-    </button>
+    <button onclick="enablePhoneLock()" style="width:100%; padding:12px; background:#10b981; border-radius:8px; font-weight:bold; margin-bottom:10px;">🔓 Enable Phone Lock</button>
+    <button onclick="skipPhoneLockForNow()" style="width:100%; padding:10px; background:#475569; border-radius:8px;">Skip for now</button>
   </div>
 </div>
-<!-- ============ END Device Setup ============ -->
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -293,10 +226,62 @@
 <script src="firebase-config.js"></script>
 <script src="app.js"></script>
 <script>
-  firebase.auth().onAuthStateChanged(u => {
-    if(!u) location.href="index.html";
-    else initWorker();
-  });
+// ============ AUTO LOGOUT FIX + SINGLE ACTIVE DEVICE ENFORCEMENT ============
+firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
+
+firebase.auth().onAuthStateChanged(async u => {
+  const hasWorker = localStorage.getItem("workerId");
+  
+  if(!u && !hasWorker) {
+    location.href = "index.html";
+    return;
+  }
+
+  // Firebase Anonymous সেশন না থাকলে পুনরায় তৈরি (UID persist থাকবে)
+  if(!u) {
+    try {
+      await firebase.auth().signInAnonymously();
+    } catch(e) { console.log("anon reauth error", e); }
+  }
+
+  // ✅ Single Active Device চেক: অন্য ডিভাইসে লগইন থাকলে বের করে দাও
+  if(hasWorker) {
+    try {
+      const wDoc = await firebase.firestore().collection("workers").doc(hasWorker).get();
+      if(wDoc.exists) {
+        const wd = wDoc.data();
+        const currentDevice = localStorage.getItem("deviceId") || "";
+        if(wd.activeDeviceId && wd.activeDeviceId !== currentDevice) {
+          // অন্য ডিভাইস থেকে বর্তমানে লগইন করা হয়েছে → এই সেশন বাতিল
+          localStorage.removeItem("workerId");
+          localStorage.removeItem("deviceLock");
+          alert("🚨 অন্য ডিভাইসে এই অ্যাকাউন্টে লগইন করা হয়েছে। আপনি লগআউট হয়েছেন।");
+          location.href = "index.html";
+          return;
+        }
+      }
+    } catch(e) { console.log("session check error", e); }
+  }
+
+  initWorker();
+});
+
+// ============ WORKER LOGOUT (signOut ছাড়া, isLoggedIn ক্লিয়ার করে) ============
+async function workerLogout() {
+  const workerId = localStorage.getItem("workerId");
+  try {
+    if(workerId) {
+      await firebase.firestore().collection("workers").doc(workerId).update({
+        isLoggedIn: false,
+        activeDeviceId: null
+      });
+    }
+  } catch(e) { console.log("logout update error", e); }
+  
+  localStorage.removeItem("workerId");
+  localStorage.removeItem("deviceLock");
+  location.href = "index.html";
+}
 </script>
 </body>
 </html>
