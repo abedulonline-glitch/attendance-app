@@ -931,7 +931,6 @@ async function checkVerificationSettings() {
   }
  }
 
-
 function startWatchingLocation(siteLat, siteLng) {
   if(!navigator.geolocation) return alert("GPS not supported");
   
@@ -951,11 +950,10 @@ function startWatchingLocation(siteLat, siteLng) {
     const dist = distanceInMeters(lat, lng, siteLat, siteLng);
     document.getElementById("distanceText").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
     
-    // বাটন এনাবল/ডিজেবল এবং Shift Time চেক
+    // ===== Start বাটন এনাবল/ডিজেবল + Shift Time চেক =====
     const startBtn = document.getElementById("startBtn");
     
     if(dist <= currentSite.radius && startBtn.textContent.includes("Start")) {
-      // Shift Time চেক
       const now = new Date();
       const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
       const shiftTime = currentWorkerData.shiftTime || "09:00";
@@ -974,13 +972,27 @@ function startWatchingLocation(siteLat, siteLng) {
       startBtn.style.opacity = "0.5";
       document.getElementById("statusText").textContent = "Too far from site";
     }
+
+    // ===== ✅ Stop Work বাটনেও Geo-Fence চেক =====
+    const stopBtn = document.getElementById("stopBtn");
+    if(stopBtn && stopBtn.style.display !== "none") {
+      if(dist > currentSite.radius) {
+        stopBtn.disabled = true;
+        stopBtn.style.opacity = "0.5";
+        stopBtn.textContent = "⛔ Too Far — Go Back to Site";
+        document.getElementById("statusText").textContent = `সাইট থেকে ${dist.toFixed(0)}m দূরে — Stop করতে রেডিয়াসে ফিরুন`;
+      } else {
+        stopBtn.disabled = false;
+        stopBtn.style.opacity = "1";
+        stopBtn.textContent = "⏹ Stop Work";
+      }
+    }
     
   }, err => {
     console.log("GPS Error: ", err);
     document.getElementById("distanceText").textContent = "GPS Error: Please allow location access.";
   }, { enableHighAccuracy: true });
 }
-
 
 function goToSite() {
   if(!currentSite || !currentSite.lat || !currentSite.lng) {
@@ -1087,8 +1099,25 @@ function startTimer() {
 // গ্লোবাল ভেরিয়েবল
 let pendingStopData = null;
 
+
 async function stopWork() {
   if(!currentAttendanceDocId) return;
+
+  // ✅ Geo-Fence চেক: সাইটের রেডিয়াসের বাইরে থাকলে Stop করা যাবে না
+  try {
+    const pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000 });
+    });
+    const dist = distanceInMeters(
+      pos.coords.latitude, pos.coords.longitude,
+      parseFloat(currentSite.lat), parseFloat(currentSite.lng)
+    );
+    if(dist > (currentSite.radius || 100)) {
+      return alert(`⛔ আপনি সাইট থেকে ${dist.toFixed(0)} মিটার দূরে আছেন!\nStop Work করতে সাইটের ${currentSite.radius}m রেডিয়াসের ভেতরে ফিরে আসুন।`);
+    }
+  } catch(e) {
+    return alert("📍 লোকেশন যাচাই করা যাচ্ছে না। GPS চালু করে আবার চেষ্টা করুন।");
+  }
 
   const endTime = Date.now();
   const diffMins = Math.floor((endTime - startTime) / 60000);
@@ -1102,7 +1131,7 @@ async function stopWork() {
   let statusMsg = "";
   let finalStatus = "absent";
 
-  // সময় দেখে স্ট্যাটাস ক্যালকুলেশন
+  // সময় দেখে স্ট্যাটাস ক্যালকুলেশন
   if (diffHrs >= fullHr) {
     finalStatus = "present";
     statusMsg = `আপনি ${diffHrs.toFixed(1)} ঘণ্টা কাজ করেছেন। এটি Full Present হিসেবে গণ্য হবে। আপনি কি কাজ বন্ধ করতে চান?`;
@@ -1128,7 +1157,6 @@ async function stopWork() {
   document.getElementById('modalMessage').textContent = statusMsg;
   document.getElementById('confirmModal').style.display = 'flex';
 }
-
 // ক্যানসেল করলে
 function cancelStopWork() {
   document.getElementById('confirmModal').style.display = 'none';
