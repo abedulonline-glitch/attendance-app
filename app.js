@@ -4,10 +4,39 @@ let map, marker, cropper, currentCropType = null;
 let editingSiteId = null; 
 let editingWorkerId = null; // ওয়ার্কার এডিটের জন্য
 let currentLang = localStorage.getItem('appLang') || 'bn'; // ডিফল্ট বাংলা
+// ============ MULTI-TENANT HELPER ============
+function TID() {
+  return localStorage.getItem("tenantId") || "";
+}
 const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
 // ============ INITIALIZATION ============
 function initAdmin(){
+async function initAdmin(){
+  // ✅ Multi-tenant: tenantId ও role লোড
+  try {
+    const uid = firebase.auth().currentUser?.uid;
+    if(uid) {
+      const uDoc = await firebase.firestore().collection("users").doc(uid).get();
+      if(uDoc.exists) {
+        const ud = uDoc.data();
+        if(ud.role === "super_admin") { 
+          location.href = "superadmin.html"; 
+          return; 
+        }
+        localStorage.setItem("tenantId", ud.tenantId || "");
+        localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
+      }
+    }
+  } catch(e) { 
+    console.log("tenant load err", e); 
+  }
+
+  // ✅ Tenant নাম হেডারে দেখানো (যদি এলিমেন্ট থাকে)
+  if(document.getElementById("tenantNameDisplay")) {
+    document.getElementById("tenantNameDisplay").textContent = localStorage.getItem("tenantName") || "—";
+  }
+
   showTab('sites');
   initMap();
   loadSites(); 
@@ -21,8 +50,8 @@ function initAdmin(){
   
   document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
-if(document.getElementById('repMonth')) document.getElementById('repMonth').value = new Date().toISOString().slice(0,7);
-if(document.getElementById('repYear')) document.getElementById('repYear').value = new Date().getFullYear();
+  if(document.getElementById('repMonth')) document.getElementById('repMonth').value = new Date().toISOString().slice(0,7);
+  if(document.getElementById('repYear')) document.getElementById('repYear').value = new Date().getFullYear();
 }
 
 function showTab(id){
@@ -2239,12 +2268,12 @@ async function generateSmartReport() {
     periodLabel = startDate + " to " + endDate;
   }
 
-  const workersSnap = await firebase.firestore().collection("workers").get();
-  const attSnap = await firebase.firestore().collection("attendance")
-    .where("date", ">=", startDate).where("date", "<=", endDate).get();
-  const ledSnap = await firebase.firestore().collection("ledger")
-    .where("date", ">=", startDate).where("date", "<=", endDate).get();
-  const setDoc = await firebase.firestore().collection("settings").doc("global").get();
+  const workersSnap = await firebase.firestore().collection("workers").where("tenantId","==",TID()).get();
+const attSnap = await firebase.firestore().collection("attendance")
+  .where("tenantId","==",TID()).where("date",">=",startDate).where("date","<=",endDate).get();
+const ledSnap = await firebase.firestore().collection("ledger")
+  .where("tenantId","==",TID()).where("date",">=",startDate).where("date","<=",endDate).get();
+const setDoc = await firebase.firestore().collection("settings").doc(TID()).get();
   const globalOtRate = setDoc.exists ? (setDoc.data().otRate || 0) : 0;
 
   const workers = workersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
