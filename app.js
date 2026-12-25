@@ -2232,7 +2232,6 @@ async function generateSmartReport() {
     periodLabel = startDate + " to " + endDate;
   }
 
-  // সব ওয়ার্কার ও ডেটা আনা
   const workersSnap = await firebase.firestore().collection("workers").get();
   const attSnap = await firebase.firestore().collection("attendance")
     .where("date", ">=", startDate).where("date", "<=", endDate).get();
@@ -2243,7 +2242,6 @@ async function generateSmartReport() {
 
   const workers = workersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  // Helper: date অনুযায়ী মাসের দিন সংখ্যা
   const daysInMonthOf = (dateStr) => {
     const [y, m] = dateStr.split('-').map(Number);
     return new Date(y, m, 0).getDate();
@@ -2256,8 +2254,10 @@ async function generateSmartReport() {
     const wId = wd.id;
     const myWa = wd.whatsapp ? String(wd.whatsapp).replace(/\D/g, '') : "";
 
+    // ✅ রানিং + Auto-Closed/Pending বাদ
     const myAtt = attSnap.docs.map(d => d.data()).filter(a => {
-      if(a.startTime && !a.endTime) return false; // রানিং বাদ
+      if(a.startTime && !a.endTime) return false;              // রানিং বাদ
+      if(a.autoClosed || a.status === "pending") return false;  // অটো-ক্লোজড Pending বাদ
       const dWa = a.whatsapp ? String(a.whatsapp).replace(/\D/g, '') : "";
       return (a.workerId === wId) || (myWa && dWa && dWa.includes(myWa.slice(-10)));
     });
@@ -2301,29 +2301,27 @@ async function generateSmartReport() {
     rows.push({ id: wId, name: wd.name, present, half, quarter, otHours, earned, bon, adv, paid, net });
   });
 
-  // individual worker ফিল্টার
   if(workerSel !== 'all') {
     rows = rows.filter(r => r.id === workerSel);
   }
 
-  // টেবিল তৈরি
   let html = `<div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">📅 Period: <b>${periodLabel}</b></div>`;
-html += `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;"><table style="width:100%; min-width:500px; border-collapse:collapse; font-size:11px; color:#fff;">
-  <thead><tr style="background:#0f172a;">
-    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Name</th>
-    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Days</th>
-    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Earned</th>
-    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Adv</th>
-    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Bonus</th>
-    <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Net</th>
-  </tr></thead><tbody>`;
+  html += `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;"><table style="width:100%; min-width:500px; border-collapse:collapse; font-size:11px; color:#fff;">
+    <thead><tr style="background:#0f172a;">
+      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Name</th>
+      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Days</th>
+      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Earned</th>
+      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Adv</th>
+      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Bonus</th>
+      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Net</th>
+    </tr></thead><tbody>`;
   rows.forEach(r => {
     const effDays = r.present + (r.half * 0.5) + (r.quarter * 0.25);
     const isDue = r.net < 0;
     const netColor = isDue ? "#f59e0b" : "#10b981";
     const netText = isDue ? "₹" + Math.abs(r.net).toFixed(0) + " Rec" : "₹" + r.net.toFixed(0);
     html += `<tr>
-      <td style="padding:6px; border:1px solid #334155;">${r.name}</td>
+      <td style="padding:6px; border:1px solid #334155; white-space:nowrap;">${r.name}</td>
       <td style="padding:6px; border:1px solid #334155; text-align:center;">${effDays.toFixed(1)}</td>
       <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.earned.toFixed(0)}</td>
       <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.adv}</td>
@@ -2341,17 +2339,16 @@ html += `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;"><table 
     </span>
   </div>`;
 
-html += `<div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
-  <button onclick="printSmartReport()" style="flex:1; padding:8px; background:#3b82f6; border-radius:6px; min-width:100px;">🖨 Print</button>
-  <button onclick="downloadSmartReportPDF()" style="flex:1; padding:8px; background:#ef4444; border-radius:6px; min-width:100px;">📄 PDF</button>
-  <button onclick="downloadSmartReportCSV()" style="flex:1; padding:8px; background:#10b981; border-radius:6px; min-width:100px;">📊 CSV</button>
-  <button onclick="shareSmartReport()" style="flex:1; padding:8px; background:#8b5cf6; border-radius:6px; min-width:100px;">📤 Share</button>
-</div>`;
+  html += `<div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+    <button onclick="printSmartReport()" style="flex:1; padding:8px; background:#3b82f6; border-radius:6px; min-width:100px;">🖨 Print</button>
+    <button onclick="downloadSmartReportPDF()" style="flex:1; padding:8px; background:#ef4444; border-radius:6px; min-width:100px;">📄 PDF</button>
+    <button onclick="downloadSmartReportCSV()" style="flex:1; padding:8px; background:#10b981; border-radius:6px; min-width:100px;">📊 CSV</button>
+    <button onclick="shareSmartReport()" style="flex:1; padding:8px; background:#8b5cf6; border-radius:6px; min-width:100px;">📤 Share</button>
+  </div>`;
 
-out.innerHTML = html;
-window._smartReportData = { rows, periodLabel, grandNet, totalEarnedAll, totalAdvanceAll, totalBonusAll, totalPaidAll };
+  out.innerHTML = html;
+  window._smartReportData = { rows, periodLabel, grandNet, totalEarnedAll, totalAdvanceAll, totalBonusAll, totalPaidAll };
 }
-
 // শেয়ার ফাংশন
 function shareSmartReport() {
   const d = window._smartReportData;
