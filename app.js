@@ -592,7 +592,10 @@ async function loadAttendance(){
   s.docs.forEach(d => {
     const x = d.data();
     const wName = workers[x.workerId] || "Unknown Worker";
-    const statusColor = x.status === "present" ? "#10b981" : (x.status === "absent" ? "#ef4444" : (x.status === "holiday" ? "#3b82f6" : "#f59e0b"));
+    const statusColor = x.status === "present" ? "#10b981" : 
+  (x.status === "absent" ? "#ef4444" : 
+  (x.status === "holiday" ? "#3b82f6" : 
+  (x.status === "pending" ? "#f59e0b" : "#f59e0b")));
     
     const entryType = x.manual ? `<span style="background:#8b5cf6; color:white; font-size:10px; padding:2px 5px; border-radius:4px;">By Admin</span>` : `<span style="background:#0ea5e9; color:white; font-size:10px; padding:2px 5px; border-radius:4px;">By Worker</span>`;
     
