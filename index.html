@@ -200,6 +200,13 @@ async function workerLogin(){
       msg.style.color = "#ef4444";
       return msg.textContent = "PIN ভুল";
     }
+
+    // ৩.৫. Passkey-চালু ডিভাইসে WhatsApp+PIN দিয়ে লগইন ব্লক
+    const currentDeviceCheck = await getDeviceFingerprint();
+    if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w.passkeyCredentialId) {
+      msg.style.color = "#ef4444";
+      return msg.textContent = "🔒 এই ডিভাইসে Phone Lock চালু আছে! উপরের 'Unlock with Phone Lock' ব্যবহার করুন।";
+    }
     
     // ৪. ডিভাইস ফিঙ্গারপ্রিন্ট
     const currentDevice = await getDeviceFingerprint();
@@ -273,18 +280,41 @@ async function workerLogin(){
 }
 
 // ============ PASSKEY / PHONE LOCK ============
-function checkPasskeyAvailability() {
-  const credId = localStorage.getItem("workerPasskeyId");
-  const workerId = localStorage.getItem("workerId");
+async function checkPasskeyAvailability() {
   const phoneLockBox = document.getElementById("phoneLockBox");
   const waPinForm = document.getElementById("waPinForm");
-
-  if(credId && workerId && window.PublicKeyCredential) {
-    // Passkey আছে → শুধু Phone Lock দেখাবে
-    if(phoneLockBox) phoneLockBox.style.display = "block";
-    if(waPinForm) waPinForm.style.display = "none";
-  } else {
-    // Passkey নেই → WhatsApp+PIN দেখাবে
+  
+  try {
+    // ১. এই ডিভাইসের ফিঙ্গারপ্রিন্ট
+    const currentDevice = localStorage.getItem("deviceId") || await getDeviceFingerprint();
+    localStorage.setItem("deviceId", currentDevice);
+    
+    // ২. Firebase-এ এই ডিভাইসে কোনো Passkey আছে কি না খোঁজা
+    //    (localStorage-এর ওপর ভরসা না করে ডেটাবেস থেকে যাচাই)
+    const snap = await firebase.firestore().collection("workers")
+      .where("trustedDeviceId", "==", currentDevice)
+      .where("deviceLockEnabled", "==", true)
+      .limit(1).get();
+    
+    if(!snap.empty) {
+      const wd = snap.docs[0].data();
+      if(wd.passkeyCredentialId) {
+        // ✅ এই ডিভাইসে Passkey আছে → শুধু Phone Lock দেখাও
+        if(phoneLockBox) phoneLockBox.style.display = "block";
+        if(waPinForm) waPinForm.style.display = "none";
+        localStorage.setItem("workerId", snap.docs[0].id);
+        localStorage.setItem("workerPasskeyId", wd.passkeyCredentialId);
+        return;
+      }
+    }
+    
+    // ❌ Passkey নেই → WhatsApp+PIN দেখাও
+    if(phoneLockBox) phoneLockBox.style.display = "none";
+    if(waPinForm) waPinForm.style.display = "block";
+    
+  } catch(e) {
+    console.log("checkPasskeyAvailability error", e);
+    // এরর হলে নিরাপদ দিক: WhatsApp+PIN দেখাও
     if(phoneLockBox) phoneLockBox.style.display = "none";
     if(waPinForm) waPinForm.style.display = "block";
   }
