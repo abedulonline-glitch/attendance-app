@@ -1047,7 +1047,7 @@ function distanceInMeters(lat1, lon1, lat2, lon2) {
 
 async function checkTodayAttendance(workerId) {
   const today = new Date().toISOString().slice(0, 10);
-  
+
   // ✅ পুরনো রানিং সেশন (১৬h পার হয়নি) থাকলে Start বাটন ব্লক
   const allSnap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId).get();
@@ -1055,44 +1055,40 @@ async function checkTodayAttendance(workerId) {
     const x = d.data();
     return x.startTime && !x.endTime;
   });
-  
-  if(anyRunning) {
+
+  if (anyRunning) {
     const startBtn = document.getElementById("startBtn");
-    if(startBtn) {
+    if (startBtn) {
       startBtn.disabled = true;
       startBtn.style.opacity = "0.5";
     }
     document.getElementById("statusText").textContent = "⏳ আগের সেশন চলমান — ১৬ ঘণ্টা পূর্ণ হলে স্বয়ংক্রিয়ভাবে বন্ধ হবে";
     return;
   }
-  
-  // ... বাকি পুরনো কোড (আজকের ডকুমেন্ট চেক) ...
 
-  
+  // আজকের ডকুমেন্ট চেক
   const snap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId)
     .where("date", "==", today).get();
 
-  if(!snap.empty) {
+  if (!snap.empty) {
     const data = snap.docs[0].data();
     currentAttendanceDocId = snap.docs[0].id;
-    
-    if(data.startTime && !data.endTime) {
-      // কাজ চলছে
+
+    if (data.startTime && !data.endTime) {
       startTime = data.startTime;
       document.getElementById("startBtn").style.display = "none";
       document.getElementById("stopBtn").style.display = "block";
       document.getElementById("statusText").textContent = "Working...";
       startTimer();
-    } else if(data.endTime) {
-      // কাজ শেষ
+    } else if (data.endTime) {
       document.getElementById("startBtn").style.display = "none";
       document.getElementById("statusText").textContent = "Work Completed for Today";
     }
   }
 }
 
- async function startWork() {
+async function startWork() {
   // ✅ পুরনো রানিং সেশন চেক
   const workerId = localStorage.getItem("workerId");
   const allAtt = await firebase.firestore().collection("attendance")
@@ -1101,32 +1097,33 @@ async function checkTodayAttendance(workerId) {
     const x = d.data();
     return x.startTime && !x.endTime;
   });
-  if(runningDoc) {
-    // ১৬h পার হয়েছে কি না দেখি
+
+  if (runningDoc) {
     const a = runningDoc.data();
     const elapsed = Date.now() - a.startTime;
-    if(elapsed < 16 * 3600 * 1000) {
+    if (elapsed < 16 * 3600 * 1000) {
       return alert("⏳ আপনার আগের কাজের সেশন এখনো চলমান! ১৬ ঘণ্টা পূর্ণ হলে স্বয়ংক্রিয়ভাবে বন্ধ হবে।");
     } else {
-      // অটো-ক্লোজ করে দিই
       await checkAndAutoCloseStaleSessions(workerId);
     }
   }
-  
-  // ... বাকি পুরনো কোড (verification, geo-fence) ...
-  
-  // ১. ভেরিফিকেশন চেক
+
+  // ১. ভেরিফিকেশন চেক (Global + Per-Worker Override)
   const settingsDoc = await firebase.firestore().collection("settings").doc("global").get();
-  if(settingsDoc.exists) {
+  if (settingsDoc.exists) {
     const st = settingsDoc.data();
-    if(st.qr && !isQrVerified) return alert("Please scan the site QR code first!");
-    if(st.selfie && !isSelfieVerified) return alert("Please upload a selfie first!");
+    const ov = (currentWorkerData && currentWorkerData.verifyOverride) || {};
+
+    const qrRequired = ov.qr === "on" ? true : ov.qr === "off" ? false : !!st.qr;
+    const selfieRequired = ov.selfie === "on" ? true : ov.selfie === "off" ? false : !!st.selfie;
+
+    if (qrRequired && !isQrVerified) return alert("Please scan the site QR code first!");
+    if (selfieRequired && !isSelfieVerified) return alert("Please upload a selfie first!");
   }
 
   // ২. কাজ শুরু করার লজিক
-  const workerId = localStorage.getItem("workerId");
   const today = new Date().toISOString().slice(0, 10);
-  
+
   startTime = Date.now();
   const docRef = await firebase.firestore().collection("attendance").add({
     workerId: workerId,
@@ -1136,14 +1133,14 @@ async function checkTodayAttendance(workerId) {
     status: "present",
     createdAt: Date.now()
   });
-  
+
   currentAttendanceDocId = docRef.id;
-  
+
   // ৩. UI আপডেট
   document.getElementById("startBtn").style.display = "none";
   document.getElementById("stopBtn").style.display = "block";
   document.getElementById("statusText").textContent = "Working...";
-  
+
   startTimer();
 }
 
