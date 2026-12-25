@@ -714,7 +714,7 @@ async function deleteDoc(col, id){
 }
 
 async function saveSettings(){
-  await firebase.firestore().collection("settings").doc("global").set({
+  await firebase.firestore().collection("settings").doc(TID()).set({
     gps: document.getElementById('setGps').checked,
     qr: document.getElementById('setQr').checked,
     selfie: document.getElementById('setSelfie').checked,
@@ -724,7 +724,7 @@ async function saveSettings(){
 }
 
 async function loadSettings(){
-  const d = await firebase.firestore().collection("settings").doc("global").get();
+  const d = await firebase.firestore().collection("settings").doc(TID()).get();
   if(d.exists){
     const x = d.data();
     document.getElementById('setGps').checked = !!x.gps;
