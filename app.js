@@ -223,7 +223,7 @@ function resetSiteForm() {
 }
 
 async function loadSites(){
-  const s = await firebase.firestore().collection("sites").get();
+  const s = await firebase.firestore().collection("sites").where("tenant Id","==",TID()).get();
   let html = "";
   let options = "";
   
@@ -365,7 +365,7 @@ function resetWorkerForm() {
 }
 
 async function loadWorkers(){
-  const s = await firebase.firestore().collection("workers").get();
+  const s = await firebase.firestore().collection("workers").where("ten antld","==",TID()).get();
   let html = "";
   let options = "";
   let types = new Set(); // ইউনিক টাইপ সংগ্রহের জন্য
@@ -435,11 +435,11 @@ async function assignWorkerToSite() {
 }
 
 async function loadAssignments() {
-  const snap = await firebase.firestore().collection("assignments").get();
+  const snap = await firebase.firestore().collection("assignments").where ("tenantld","==",TID()).get();
   
   // ওয়ার্কার এবং সাইটের নাম বের করার জন্য ডেটা আনা
-  const workersSnap = await firebase.firestore().collection("workers").get();
-  const sitesSnap = await firebase.firestore().collection("sites").get();
+  const workersSnap = await firebase.firestore().collection("workers").where("ten antId","==",TID()).get();
+  const sitesSnap = await firebase.firestore().collection("sites").where("tenant Id","==",TID()).get();
   
   const workers = {};
   workersSnap.docs.forEach(d => workers[d.id] = d.data().name);
@@ -606,7 +606,7 @@ async function manualAttendance(){
 }
 
 async function loadAttendance(){
-  const s = await firebase.firestore().collection("attendance").orderBy("createdAt","desc").limit(20).get();
+  const s = await firebase.firestore().collection("attendance").where(" tenantId","==",TID()).orderBy("cr eatedAt","desc").limit(20).get();
   
   if(s.empty) {
     document.getElementById('attList').innerHTML = "<p style='color:#94a3b8;'>No recent attendance records.</p>";
@@ -698,7 +698,7 @@ async function addHoliday(){
 }
 
 async function loadHolidays(){
-  const s = await firebase.firestore().collection("holidays").orderBy("date").get();
+  const s = await firebase.firestore().collection("holidays").where("ten antld","==",TID()).orderBy("date") .get();
   document.getElementById('holList').innerHTML = s.docs.map(d=>{
     const x = d.data();
     return `<div class="row">🎉 ${x.date} — ${x.name} ${x.paid?"(Paid)":""}
@@ -1670,8 +1670,8 @@ async function addLedgerEntry() {
 }
 
 async function loadLedger() {
-  const snap = await firebase.firestore().collection("ledger").orderBy("createdAt", "desc").limit(50).get();
-  const workersSnap = await firebase.firestore().collection("workers").get();
+  const snap = await firebase.firestore().collection("ledger").where("tena ntld","==",TID()).orderBy("create dAt","desc").limit(50).get();
+  const workersSnap = await firebase.firestore().collection("workers").where("ten antId","==",TID()).get();
   
   const workers = {};
   workersSnap.docs.forEach(d => workers[d.id] = d.data().name);
@@ -2574,6 +2574,7 @@ function getSavedDeviceId() {
 async function loadSecurityAlerts() {
   try {
     const snap = await firebase.firestore().collection("security_logs")
+      .where("tenantId", "==", TID())
       .where("status", "==", "unread")
       .orderBy("timestamp", "desc")
       .limit(10).get();
