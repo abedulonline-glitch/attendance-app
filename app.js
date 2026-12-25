@@ -804,9 +804,22 @@ let startTime = null;
 let currentAttendanceDocId = null;
 let currentWorkerData = null; // প্রোফাইল ডেটা রাখার জন্য
 
-async function initWorker() {
+  async function initWorker() {
   const workerId = localStorage.getItem("workerId");
   if(!workerId) return location.href="index.html";
+
+  // ✅ Stale Session Auto-Close চেক
+  try {
+    const { autoClosedCount, stillRunningOld } = await checkAndAutoCloseStaleSessions(workerId);
+    if(autoClosedCount > 0) {
+      setTimeout(() => {
+        alert("⚠️ আপনার আগের একটি কাজের সেশন ১৬ ঘণ্টা পূর্ণ হওয়ায় স্বয়ংক্রিয়ভাবে বন্ধ হয়েছে।\nঅ্যাডমিন যাচাই করবেন।");
+      }, 1000);
+    }
+    window._staleStillRunning = stillRunningOld; // Start বাটন ব্লকের জন্য
+  } catch(e) { console.log(e); }
+
+  // ... বাকি পুরনো কোড (worker data load, site load, map, etc.) ...
 
   try {
     // ১. ওয়ার্কারের ডেটা লোড
@@ -1024,6 +1037,28 @@ function distanceInMeters(lat1, lon1, lat2, lon2) {
 
 async function checkTodayAttendance(workerId) {
   const today = new Date().toISOString().slice(0, 10);
+  
+  // ✅ পুরনো রানিং সেশন (১৬h পার হয়নি) থাকলে Start বাটন ব্লক
+  const allSnap = await firebase.firestore().collection("attendance")
+    .where("workerId", "==", workerId).get();
+  const anyRunning = allSnap.docs.some(d => {
+    const x = d.data();
+    return x.startTime && !x.endTime;
+  });
+  
+  if(anyRunning) {
+    const startBtn = document.getElementById("startBtn");
+    if(startBtn) {
+      startBtn.disabled = true;
+      startBtn.style.opacity = "0.5";
+    }
+    document.getElementById("statusText").textContent = "⏳ আগের সেশন চলমান — ১৬ ঘণ্টা পূর্ণ হলে স্বয়ংক্রিয়ভাবে বন্ধ হবে";
+    return;
+  }
+  
+  // ... বাকি পুরনো কোড (আজকের ডকুমেন্ট চেক) ...
+}
+  
   const snap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId)
     .where("date", "==", today).get();
@@ -1047,7 +1082,29 @@ async function checkTodayAttendance(workerId) {
   }
 }
 
-async function startWork() {
+ async function startWork() {
+  // ✅ পুরনো রানিং সেশন চেক
+  const workerId = localStorage.getItem("workerId");
+  const allAtt = await firebase.firestore().collection("attendance")
+    .where("workerId", "==", workerId).get();
+  const runningDoc = allAtt.docs.find(d => {
+    const x = d.data();
+    return x.startTime && !x.endTime;
+  });
+  if(runningDoc) {
+    // ১৬h পার হয়েছে কি না দেখি
+    const a = runningDoc.data();
+    const elapsed = Date.now() - a.startTime;
+    if(elapsed < 16 * 3600 * 1000) {
+      return alert("⏳ আপনার আগের কাজের সেশন এখনো চলমান! ১৬ ঘণ্টা পূর্ণ হলে স্বয়ংক্রিয়ভাবে বন্ধ হবে।");
+    } else {
+      // অটো-ক্লোজ করে দিই
+      await checkAndAutoCloseStaleSessions(workerId);
+    }
+  }
+  
+  // ... বাকি পুরনো কোড (verification, geo-fence) ...
+  
   // ১. ভেরিফিকেশন চেক
   const settingsDoc = await firebase.firestore().collection("settings").doc("global").get();
   if(settingsDoc.exists) {
@@ -1291,12 +1348,18 @@ async function loadCalendarAndSalary(workerId, monthParam) {
 
       if (isMyData) {
         const isRunning = data.startTime && !data.endTime;
-        if (isRunning) runningDates.add(data.date);
-        else {
-          attendanceMap[data.date] = data.status;
-          if (data.status === "present") presentCount++;
-          else if (data.status === "half") halfCount++;
-          else if (data.status === "quarter") quarterCount++;
+        if (isRunning) {
+          runningDates.add(data.date);
+        } else {
+          // ✅ Auto-Closed / Pending হলে সেটি pending হিসেবে রাখা
+          if (data.status === "pending" || data.autoClosed) {
+            attendanceMap[data.date] = "pending";
+          } else {
+            attendanceMap[data.date] = data.status;
+            if (data.status === "present") presentCount++;
+            else if (data.status === "half") halfCount++;
+            else if (data.status === "quarter") quarterCount++;
+          }
         }
       }
     });
@@ -1312,22 +1375,19 @@ async function loadCalendarAndSalary(workerId, monthParam) {
       let icon = "";
 
       if (attendanceMap[dayStr]) {
-  if (attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
-  else if (attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
-  else if (attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
-  else if (attendanceMap[dayStr] === "half") { statusClass = "cal-half"; icon = "½"; }
-  else if (attendanceMap[dayStr] === "quarter") { statusClass = "cal-quarter"; icon = "¼"; }
-} else if (runningDates.has(dayStr)) {
-  statusClass = "cal-today"; icon = "⏳";
-} else if (isCurrentMonth && i === currentDay) {
-  statusClass = "cal-today"; icon = "●";
-} else if (i > currentDay) {
-  statusClass = "cal-future";
         if (attendanceMap[dayStr] === "present") { statusClass = "cal-present"; icon = "✓"; }
         else if (attendanceMap[dayStr] === "absent") { statusClass = "cal-absent"; icon = "✗"; }
         else if (attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
         else if (attendanceMap[dayStr] === "half") { statusClass = "cal-half"; icon = "½"; }
         else if (attendanceMap[dayStr] === "quarter") { statusClass = "cal-quarter"; icon = "¼"; }
+        // ✅ Pending / Auto-Closed দিন → ⏳
+        else if (attendanceMap[dayStr] === "pending") { statusClass = "cal-today"; icon = "⏳"; }
+      } else if (runningDates.has(dayStr)) {
+        statusClass = "cal-today"; icon = "⏳";
+      } else if (isCurrentMonth && i === currentDay) {
+        statusClass = "cal-today"; icon = "●";
+      } else if (i > currentDay) {
+        statusClass = "cal-future";
       } else if (!isCurrentMonth) {
         statusClass = "cal-absent"; icon = "✗";
       } else if (i < currentDay) {
@@ -1339,7 +1399,7 @@ async function loadCalendarAndSalary(workerId, monthParam) {
     }
     document.getElementById("calendarGrid").innerHTML = calHtml;
 
-    // ========== ৩. লেজার (monthEnd সহ ঠিক করা) ==========
+    // ========== ৩. লেজার ==========
     const ledSnap = await firebase.firestore().collection("ledger")
       .where("date", ">=", monthStart)
       .where("date", "<=", monthEnd).get();
@@ -1864,7 +1924,12 @@ async function loadAdminCalendar() {
     if(isRunning) {
       runningDates.add(data.date);
     } else {
-      attendanceMap[data.date] = data.status;
+      // ✅ Auto-Closed / Pending হলে pending হিসেবে রাখা
+      if(data.status === "pending" || data.autoClosed) {
+        attendanceMap[data.date] = "pending";
+      } else {
+        attendanceMap[data.date] = data.status;
+      }
     }
   });
 
@@ -1882,6 +1947,10 @@ async function loadAdminCalendar() {
       else if(attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
       else if(attendanceMap[dayStr] === "half") { statusClass = "cal-half"; icon = "½"; }
       else if(attendanceMap[dayStr] === "quarter") { statusClass = "cal-quarter"; icon = "¼"; }
+      // ✅ Pending / Auto-Closed দিন → ⏳
+      else if(attendanceMap[dayStr] === "pending" || attendanceMap[dayStr] === "autoClosed") {
+        statusClass = "cal-today"; icon = "⏳";
+      }
     } else if (i < currentDay) {
       statusClass = "cal-absent"; icon = "✗";
     } else if (i === currentDay) {
@@ -2624,3 +2693,60 @@ async function authenticateWithPasskey(workerId) {
   if(!assertion) throw new Error("Passkey authentication failed");
   return true;
 }
+
+
+ // ============ AUTO-CLOSE STALE SESSIONS (16h) ============
+async function checkAndAutoCloseStaleSessions(workerId) {
+  const SIXTEEN_H = 16 * 3600 * 1000;
+  const now = Date.now();
+  
+  try {
+    const snap = await firebase.firestore().collection("attendance")
+      .where("workerId", "==", workerId)
+      .get();
+    
+    let autoClosedCount = 0;
+    let stillRunningOld = false;
+    
+    for (const doc of snap.docs) {
+      const a = doc.data();
+      // শুধু startTime আছে কিন্তু endTime নেই
+      if(a.startTime && !a.endTime) {
+        const elapsed = now - a.startTime;
+        if(elapsed >= SIXTEEN_H) {
+          // অটো-ক্লোজ: endTime = startTime + 16h
+          const autoEnd = a.startTime + SIXTEEN_H;
+          await doc.ref.update({
+            endTime: autoEnd,
+            durationMin: 16 * 60,
+            status: "pending",      // অ্যাডমিন ম্যানুয়ালি ঠিক করবেন
+            autoClosed: true,
+            autoClosedAt: now,
+            updatedAt: now
+          });
+          autoClosedCount++;
+          
+          // Security log
+          try {
+            await firebase.firestore().collection("security_logs").add({
+              workerId: workerId,
+              event: "stale_session_auto_closed",
+              attendanceDocId: doc.id,
+              date: a.date,
+              timestamp: now,
+              status: "unread"
+            });
+          } catch(e) {}
+        } else {
+          // এখনো ১৬ ঘণ্টা হয়নি → রানিং
+          stillRunningOld = true;
+        }
+      }
+    }
+    
+    return { autoClosedCount, stillRunningOld };
+  } catch(e) {
+    console.log("auto-close check error", e);
+    return { autoClosedCount: 0, stillRunningOld: false };
+  }
+} 
