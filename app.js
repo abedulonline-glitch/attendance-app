@@ -862,7 +862,8 @@ let currentWorkerData = null; // প্রোফাইল ডেটা রাখ
     }
     
     currentWorkerData = wDoc.data();
-
+   if(currentWorkerData.tenantld) localStorage.setItem("tenantld", currentWorkerData.tenantld);
+    
     // First-Time Device Lock Setup Screen
   if(!currentWorkerData.deviceLockEnabled) {
     const setupScreen = document.getElementById("deviceSetupScreen");
@@ -953,7 +954,7 @@ setInterval(() => {
 }
 
 async function checkVerificationSettings() {
-  const settingsDoc = await firebase.firestore().collection("settings").doc("global").get();
+  const settingsDoc = await firebase.firestore().collection("settings").doc(tenantId).get();
   if(!settingsDoc.exists) return;
   
   const st = settingsDoc.data();
@@ -1138,7 +1139,7 @@ async function startWork() {
   }
 
   // ১. ভেরিফিকেশন চেক (Global + Per-Worker Override)
-  const settingsDoc = await firebase.firestore().collection("settings").doc("global").get();
+  const settingsDoc = await firebase.firestore().collection("settings").doc(tenantId).get();
   if (settingsDoc.exists) {
     const st = settingsDoc.data();
     const ov = (currentWorkerData && currentWorkerData.verifyOverride) || {};
@@ -1154,14 +1155,15 @@ async function startWork() {
   const today = new Date().toISOString().slice(0, 10);
 
   startTime = Date.now();
-  const docRef = await firebase.firestore().collection("attendance").add({
-    workerId: workerId,
-    siteId: currentSite.id,
-    date: today,
-    startTime: startTime,
-    status: "present",
-    createdAt: Date.now()
-  });
+const docRef = await firebase.firestore().collection("attendance").add({
+  workerId: workerId,
+  siteId: currentSite.id,
+  date: today,
+  startTime: startTime,
+  status: "present",
+  createdAt: Date.now(),
+  tenantId: currentWorkerData.tenantId || ""
+});
 
   currentAttendanceDocId = docRef.id;
 
@@ -1334,7 +1336,8 @@ async function triggerPanic() {
     await firebase.firestore().collection("emergencies").add({
       workerId: workerId,
       time: Date.now(),
-      status: "pending"
+      status: "pending",
+      tenantId: currentWorkerData.tenantId || ""
     });
     
     alert("🚨 ইমারজেন্সি অ্যালার্ট অ্যাডমিনের কাছে পাঠানো হয়েছে!");
