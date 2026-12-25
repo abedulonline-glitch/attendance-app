@@ -1,4 +1,4 @@
-// এখানে আপনার Firebase config বসান
+// ============ FIREBASE CONFIG ============
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyDtB0LfAYhew04OYai_98XdhFO0JvViTpA",
@@ -19,3 +19,20 @@ if (!firebase.apps.length) {
 
 const auth = firebase.auth();
 const db = firebase.firestore();
+
+// ============ MULTI-TENANT & PAYMENT CONFIG ============
+// ⚠️ এই ইমেইলটি Firebase Auth-এ তৈরি করুন — এটিই Super Admin
+const SUPER_ADMIN_EMAIL = "tajmarble18@gmail.com";   // 👈 এখানে আপনার সুপার অ্যাডমিন ইমেইল বসান
+
+// ⚠️ আপনার UPI ID ও ব্যবসার নাম (কোডে হার্ডকোড — নিরাপদ)
+const UPI_ID = "9851713487@ybl";                 // 👈 এখানে আপনার আসল UPI ID বসান
+const UPI_NAME = "ABEDUL MALLICK";                        // 👈 ব্যবসার নাম
+
+// ডিফল্ট প্ল্যান (Super Admin পরে বদলাতে পারবে)
+const DEFAULT_PLANS = {
+  trial:      { name: "Trial",      sitesLimit: 1,   workersLimit: 5,   priceMonthly: 0,    trialDays: 7 },
+  starter:    { name: "Starter",    sitesLimit: 2,   workersLimit: 10,  priceMonthly: 299,  trialDays: 0 },
+  basic:      { name: "Basic",      sitesLimit: 5,   workersLimit: 30,  priceMonthly: 599,  trialDays: 0 },
+  pro:        { name: "Pro",        sitesLimit: 10,  workersLimit: 70,  priceMonthly: 999,  trialDays: 0 },
+  enterprise: { name: "Enterprise", sitesLimit: 999, workersLimit: 999, priceMonthly: 1999, trialDays: 0 }
+};
