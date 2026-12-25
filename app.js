@@ -1067,7 +1067,7 @@ async function checkTodayAttendance(workerId) {
   }
   
   // ... বাকি পুরনো কোড (আজকের ডকুমেন্ট চেক) ...
-}
+
   
   const snap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId)
