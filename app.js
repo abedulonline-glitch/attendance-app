@@ -1007,7 +1007,14 @@ function startWatchingLocation(siteLat, siteLng) {
   }, err => {
     console.log("GPS Error: ", err);
     document.getElementById("distanceText").textContent = "GPS Error: Please allow location access.";
-  }, { enableHighAccuracy: true });
+    
+    // ✅ ৩০ সেকেন্ড পর রিট্রাই
+    setTimeout(() => {
+      if(document.getElementById("distanceText").textContent.includes("GPS Error")) {
+        startWatchingLocation(siteLat, siteLng);
+      }
+    }, 30000);
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
 }
 
 function goToSite() {
