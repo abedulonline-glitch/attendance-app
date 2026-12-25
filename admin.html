@@ -332,13 +332,14 @@
     <h3 style="color: #60a5fa; margin-top: 0;">Edit Attendance</h3>
     <p id="editAttWorkerName" style="font-size: 14px; color: #cbd5e1; margin-bottom: 15px;"></p>
     <input type="hidden" id="editAttId">
-    <select id="editAttStatus" style="margin-bottom: 15px;">
-      <option value="present">Present (Full Day)</option>
-      <option value="half">Half Day</option>
-      <option value="quarter">Quarter Day</option>
-      <option value="absent">Absent</option>
-      <option value="holiday">Holiday (Paid)</option>
-    </select>
+<select id="editAttStatus" style="margin-bottom: 15px;">
+  <option value="present">Present (Full Day)</option>
+  <option value="half">Half Day</option>
+  <option value="quarter">Quarter Day</option>
+  <option value="absent">Absent</option>
+  <option value="holiday">Holiday (Paid)</option>
+  <option value="pending">Pending (Auto-Closed)</option>  <!-- ✅ নতুন -->
+</select>
     <div style="display: flex; gap: 10px;">
       <button onclick="closeEditAttModal()" style="background: #475569; width: 50%;">Cancel</button>
       <button onclick="updateAttendance()" style="background: #10b981; width: 50%;">Update</button>
