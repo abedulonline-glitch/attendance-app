@@ -11,7 +11,6 @@ function TID() {
 const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
 // ============ INITIALIZATION ============
-function initAdmin(){
 async function initAdmin(){
   // ✅ Multi-tenant: tenantId ও role লোড
   try {
@@ -32,7 +31,7 @@ async function initAdmin(){
     console.log("tenant load err", e); 
   }
 
-  // ✅ Tenant নাম হেডারে দেখানো (যদি এলিমেন্ট থাকে)
+  // ✅ Tenant নাম হেডারে দেখানো
   if(document.getElementById("tenantNameDisplay")) {
     document.getElementById("tenantNameDisplay").textContent = localStorage.getItem("tenantName") || "—";
   }
