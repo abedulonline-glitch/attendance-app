@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super Admin Panel</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { background: #0f172a; color: #fff; padding: 15px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  header h2 { color: #60a5fa; margin: 0; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .stat-box { background: #1e293b; padding: 15px; border-radius: 8px; text-align: center; }
+  .stat-box p { margin: 0; font-size: 12px; color: #94a3b8; }
+  .stat-box h3 { margin: 5px 0 0 0; color: #10b981; font-size: 22px; }
+  .tenant-card { background: #1e293b; padding: 12px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid #3b82f6; }
+  .tenant-card b { color: #60a5fa; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+  .badge-active { background: #10b981; color: white; }
+  .badge-expired { background: #ef4444; color: white; }
+  .badge-trial { background: #f59e0b; color: black; }
+</style>
+</head>
+<body>
+<header>
+  <h2>🔧 Super Admin Panel</h2>
+  <button onclick="logout()" style="width:auto; padding:8px 15px; background:#ef4444; border-radius:8px;">Logout</button>
+</header>
+
+<div class="stat-grid">
+  <div class="stat-box"><p>Total Tenants</p><h3 id="statTotal">0</h3></div>
+  <div class="stat-box"><p>Active</p><h3 id="statActive" style="color:#10b981;">0</h3></div>
+  <div class="stat-box"><p>Expired</p><h3 id="statExpired" style="color:#ef4444;">0</h3></div>
+</div>
+
+<h3 style="color:#60a5fa;">🏢 Tenants (Admins)</h3>
+<div id="tenantsList">Loading...</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+firebase.auth().onAuthStateChanged(async u => {
+  if(!u) return location.href = "index.html";
+  // Verify super admin
+  const userDoc = await firebase.firestore().collection("users").doc(u.uid).get();
+  if(!userDoc.exists || userDoc.data().role !== "super_admin") {
+    alert("⛔ Super Admin access only");
+    return location.href = "index.html";
+  }
+  loadTenants();
+});
+
+function logout() {
+  firebase.auth().signOut().then(() => location.href = "index.html");
+}
+
+async function loadTenants() {
+  const snap = await firebase.firestore().collection("tenants").orderBy("createdAt", "desc").get();
+  let total = snap.size, active = 0, expired = 0;
+  const now = Date.now();
+  let html = "";
+
+  if(snap.empty) {
+    html = "<p style='color:#94a3b8;'>কোনো টেন্যান্ট নেই।</p>";
+  } else {
+    snap.docs.forEach(d => {
+      const t = d.data();
+      const isExpired = t.expiresAt && t.expiresAt < now;
+      const isTrial = t.plan === "trial";
+      if(isExpired) expired++; else active++;
+      const badge = isExpired ? '<span class="badge badge-expired">Expired</span>'
+                  : isTrial ? '<span class="badge badge-trial">Trial</span>'
+                  : '<span class="badge badge-active">Active</span>';
+      const expStr = t.expiresAt ? new Date(t.expiresAt).toLocaleDateString() : "—";
+      html += `<div class="tenant-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <b>${t.name || "Unnamed"}</b> ${badge}
+        </div>
+        <div style="font-size:12px; color:#94a3b8;">📧 ${t.email || "—"} | 📱 ${t.whatsapp || "—"}</div>
+        <div style="font-size:12px; color:#94a3b8; margin-top:4px;">
+          Plan: <b style="color:#60a5fa;">${t.plan || "—"}</b> | 
+          Sites: ${t.sitesLimit} | Workers: ${t.workersLimit} | 
+          Expires: ${expStr}
+        </div>
+      </div>`;
+    });
+  }
+  document.getElementById("statTotal").textContent = total;
+  document.getElementById("statActive").textContent = active;
+  document.getElementById("statExpired").textContent = expired;
+  document.getElementById("tenantsList").innerHTML = html;
+}
+</script>
+</body>
+</html>
