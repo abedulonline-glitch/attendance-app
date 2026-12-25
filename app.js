@@ -194,7 +194,7 @@ async function addSite(){
   
   const siteData = {
     name: name, address: addr, lat: parseFloat(lat), lng: parseFloat(lng),
-    radius: parseInt(radius)||100, imageUrl: imgUrl, updatedAt: Date.now()
+    radius: parseInt(radius)||100, imageUrl: imgUrl, updatedAt: Date.now(),tenantId: TID()
   };
 
   if(editingSiteId) {
@@ -324,7 +324,7 @@ async function addWorker(){
     halfHr: parseFloat(document.getElementById('wHalfHr').value) || 4,
     quarterHr: parseFloat(document.getElementById('wQuarterHr').value) || 2,
     otHr: parseFloat(document.getElementById('wOtHr').value) || 8,
-    shiftTime: document.getElementById('wShiftTime').value || "09:00",
+    shiftTime: document.getElementById('wShiftTime').value || "09:00",tenantId: TID()
 verifyOverride: {
   qr: document.getElementById('wQrOverride') ? document.getElementById('wQrOverride').value : "default",
   selfie: document.getElementById('wSelfieOverride') ? document.getElementById('wSelfieOverride').value : "default"
@@ -427,7 +427,7 @@ async function assignWorkerToSite() {
   }
 
   await firebase.firestore().collection("assignments").add({
-    workerId, siteId, assignedAt: Date.now()
+    workerId, siteId, assignedAt: Date.now(),tenantId: TID()
   });
   
   alert("Worker assigned successfully!");
@@ -593,7 +593,7 @@ async function manualAttendance(){
       // নতুন রেকর্ড তৈরি করা
       await firebase.firestore().collection("attendance").add({
         workerId, siteId, date, status, 
-        manual: true, createdAt: Date.now()
+        manual: true, createdAt: Date.now(),tenantId: TID()
       });
       alert("Attendance saved!");
     }
@@ -693,7 +693,7 @@ async function addHoliday(){
   const paid = document.getElementById('holPaid').checked;
   
   if(!date || !name) return alert("Enter date and name");
-  await firebase.firestore().collection("holidays").add({ date, name, paid });
+  await firebase.firestore().collection("holidays").add({ date, name, paid ,tenantId: TID()});
   alert("Holiday added!"); loadHolidays();
 }
 
@@ -746,7 +746,7 @@ async function generateQR(){
   
   try {
     await firebase.firestore().collection("qr_codes").add({
-      siteId: siteId, date: date, code: code, createdAt: Date.now()
+      siteId: siteId, date: date, code: code, createdAt: Date.now(),tenantId: TID()
     });
     
     // QR কোড ইমেজ হিসেবে তৈরি করা (API ব্যবহার করে, যা ১০০% কাজ করবে)
@@ -810,7 +810,7 @@ async function quickAssign() {
     batch.set(newAssignRef, {
       workerId: workerId, 
       siteId: siteId, 
-      assignedAt: Date.now()
+      assignedAt: Date.now(),tenantId: TID()
     });
 
     await batch.commit();
@@ -1660,7 +1660,7 @@ async function addLedgerEntry() {
   await firebase.firestore().collection("ledger").add({
     workerId, type, amount, date, note,
     status: "pending", // পেমেন্ট নিশ্চিত হওয়ার আগে pending থাকবে
-    createdAt: Date.now()
+    createdAt: Date.now(),tenantId: TID()
   });
 
   alert("Entry added! Worker needs to verify this.");
@@ -2035,7 +2035,7 @@ async function openAttendanceEditor(workerId, dateStr) {
       // নতুন ডেটা তৈরি
       await firebase.firestore().collection("attendance").add({
         workerId: workerId, siteId: document.getElementById('attSite').value,
-        date: dateStr, status: newStatus, manual: true, createdAt: Date.now()
+        date: dateStr, status: newStatus, manual: true, createdAt: Date.now(),tenantId: TID()
       });
     }
     
