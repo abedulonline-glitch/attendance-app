@@ -3488,11 +3488,23 @@ async function loadSubscriptionRequests() {
 window._myRole = localStorage.getItem("userRole") || "admin";
 window._myPerms = JSON.parse(localStorage.getItem("userPermissions") || "{}");
 
+// ============ MANAGER & PERMISSION SYSTEM (CONSOLIDATED) ============
+
+// ✅ গ্লোবাল স্টেট (initAdmin এ আবার সেট হবে, তবে পেজ লোডেই নিরাপদ থাকার জন্য)
+window._myRole = localStorage.getItem("userRole") || "admin";
+try {
+  window._myPerms = JSON.parse(localStorage.getItem("userPermissions") || "{}");
+} catch(e) {
+  window._myPerms = {};
+}
+
+// ✅ পারমিশন চেক হেল্পার
 function hasPerm(key) {
   if(window._myRole !== "manager") return true; // Admin সব পারবে
   return window._myPerms && window._myPerms[key] === true;
 }
 
+// ✅ অডিট লগ হেল্পার
 async function logAudit(action, target, details) {
   try {
     await firebase.firestore().collection("audit_logs").add({
@@ -3506,6 +3518,262 @@ async function logAudit(action, target, details) {
       timestamp: Date.now()
     });
   } catch(e) { console.log("audit log err", e); }
+}
+
+// ✅ Role অনুযায়ী UI (ট্যাব লুকানো/দেখানো) ও হেডার ব্যাজ
+function applyRoleUI() {
+  const role = window._myRole || "admin";
+  const p = window._myPerms || {};
+  const permMap = {
+    sites: "canSites",
+    workers: "canWorkers",
+    assign: "canAssign",
+    attendance: "canAttendance",
+    salary: "canReports",
+    ledger: "canLedgerView",
+    holidays: "canQRHoliday",
+    qr: "canQRHoliday",
+    team: null,
+    activity: null,
+    subscription: null,
+    settings: null
+  };
+
+  document.querySelectorAll("nav.tabs button").forEach(btn => {
+    const oc = btn.getAttribute("onclick") || "";
+    const m = oc.match(/showTab\('([^']+)'\)/);
+    if(!m) return;
+    const tabId = m[1];
+    if(role === "manager") {
+      const permKey = permMap[tabId];
+      btn.style.display = (permKey && p[permKey]) ? "inline-block" : "none";
+    } else {
+      btn.style.display = "inline-block";
+    }
+  });
+
+  if(role === "manager") {
+    const banner = document.getElementById("tenantBanner");
+    if(banner) {
+      banner.innerHTML = `👔 Manager: ${localStorage.getItem("userName")||""} | Tenant: ${localStorage.getItem("tenantName")||""}`;
+    }
+  }
+}
+
+// ✅ রিয়েল-টাইম পারমিশন রিভোক ও সাসপেন্ড ওয়াচার
+function watchManagerAccess() {
+  const uid = firebase.auth().currentUser?.uid;
+  if(!uid) return;
+  firebase.firestore().collection("users").doc(uid).onSnapshot(doc => {
+    if(!doc.exists) return;
+    const d = doc.data();
+    if(d.role !== "manager") return;
+
+    if(d.active === false) {
+      alert("⛔ আপনার অ্যাক্সেস বাতিল করা হয়েছে! লগআউট করা হচ্ছে।");
+      firebase.auth().signOut().then(() => { localStorage.clear(); location.href = "index.html"; });
+      return;
+    }
+
+    let oldP = {};
+    try { oldP = JSON.parse(localStorage.getItem("userPermissions") || "{}"); } catch(e) {}
+    const newP = d.permissions || {};
+    let revoked = false;
+
+    Object.keys(oldP).forEach(k => {
+      if(oldP[k] === true && newP[k] !== true) revoked = true;
+    });
+
+    if(revoked) {
+      alert("⛔ আপনার পারমিশন বাতিল করা হয়েছে! লগআউট করা হচ্ছে।");
+      firebase.auth().signOut().then(() => { localStorage.clear(); location.href = "index.html"; });
+    } else if(JSON.stringify(oldP) !== JSON.stringify(newP)) {
+      localStorage.setItem("userPermissions", JSON.stringify(newP));
+      window._myPerms = newP;
+      applyRoleUI();
+    }
+  });
+}
+
+// ✅ ম্যানেজার তৈরি (Secondary App ব্যবহার করে, যাতে অ্যাডমিন লগআউট না হন)
+async function createManager() {
+  if(window._myRole === "manager") return alert("⛔ শুধু অ্যাডমিন ম্যানেজার তৈরি করতে পারবেন!");
+  const name = document.getElementById("mgrName").value.trim();
+  const email = document.getElementById("mgrEmail").value.trim();
+  const pass = document.getElementById("mgrPass").value;
+  const wa = document.getElementById("mgrWa").value.trim();
+
+  if(!name || !email || pass.length < 6) return alert("নাম, ইমেইল ও ৬+ অক্ষরের পাসওয়ার্ড দিন!");
+
+  const perms = {
+    canSites: document.getElementById("perm_canSites").checked,
+    canWorkers: document.getElementById("perm_canWorkers").checked,
+    canAssign: document.getElementById("perm_canAssign").checked,
+    canAttendance: document.getElementById("perm_canAttendance").checked,
+    canLedgerView: document.getElementById("perm_canLedgerView").checked,
+    canLedgerWrite: document.getElementById("perm_canLedgerWrite").checked,
+    canReports: document.getElementById("perm_canReports").checked,
+    canAlerts: document.getElementById("perm_canAlerts").checked,
+    canQRHoliday: document.getElementById("perm_canQRHoliday").checked
+  };
+
+  try {
+    let secApp;
+    try { secApp = firebase.app("Secondary"); } catch(e) { secApp = firebase.initializeApp(firebaseConfig, "Secondary"); }
+    const secAuth = secApp.auth();
+    const cred = await secAuth.createUserWithEmailAndPassword(email, pass);
+    const newUid = cred.user.uid;
+    await secAuth.signOut();
+
+    await firebase.firestore().collection("users").doc(newUid).set({
+      uid: newUid, name, email, whatsapp: wa,
+      role: "manager", tenantId: TID(), tenantName: localStorage.getItem("tenantName") || "",
+      permissions: perms, active: true,
+      createdBy: firebase.auth().currentUser.uid, createdAt: Date.now()
+    });
+
+    await logAudit("manager_created", name, `Email: ${email}`);
+    alert("✅ ম্যানেজার তৈরি হয়েছে!");
+    ["mgrName","mgrEmail","mgrPass","mgrWa"].forEach(id => document.getElementById(id).value = "");
+    loadManagers();
+  } catch(e) {
+    alert("❌ Error: " + e.message);
+  }
+}
+
+// ✅ ম্যানেজার লিস্ট
+async function loadManagers() {
+  const el = document.getElementById("managersList");
+  if(!el) return;
+  el.innerHTML = "Loading...";
+  try {
+    const snap = await firebase.firestore().collection("users").where("tenantId", "==", TID()).get();
+    const mgrs = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.role === "manager");
+    if(mgrs.length === 0) { el.innerHTML = "<p style='color:#94a3b8;'>কোনো ম্যানেজার নেই।</p>"; return; }
+
+    el.innerHTML = mgrs.map(m => {
+      const p = m.permissions || {};
+      const permLabels = Object.keys(p).filter(k => p[k]).map(k => k.replace("can","")).join(", ");
+      return `<div style="background:#1e293b; padding:12px; border-radius:8px; margin-bottom:8px; border-left:4px solid ${m.active?'#10b981':'#ef4444'};">
+        <div style="display:flex; justify-content:space-between;">
+          <b>${m.name || "Manager"}</b>
+          <span style="font-size:11px; padding:2px 8px; border-radius:4px; background:${m.active?'#10b981':'#ef4444'}; color:#fff;">${m.active?'ACTIVE':'SUSPENDED'}</span>
+        </div>
+        <div style="font-size:12px; color:#94a3b8;">📧 ${m.email} | 📱 ${m.whatsapp||"—"}</div>
+        <div style="font-size:11px; color:#60a5fa; margin-top:4px;">Perms: ${permLabels || "None"}</div>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <button onclick="toggleManagerActive('${m.id}', ${!m.active})" style="width:auto; padding:5px 10px; background:${m.active?'#ef4444':'#10b981'}; font-size:12px;">${m.active?'⛔ Suspend':'✅ Activate'}</button>
+          <button onclick="promptManagerPerms('${m.id}')" style="width:auto; padding:5px 10px; background:#3b82f6; font-size:12px;">✏️ Perms</button>
+          <button onclick="deleteManagerDoc('${m.id}')" style="width:auto; padding:5px 10px; background:#ef4444; font-size:12px;">🗑 Delete</button>
+        </div>
+      </div>`;
+    }).join("");
+  } catch(e) { el.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
+}
+
+async function toggleManagerActive(uid, active) {
+  if(window._myRole === "manager") return;
+  await firebase.firestore().collection("users").doc(uid).update({ active: active });
+  await logAudit(active ? "manager_activated" : "manager_suspended", uid, "");
+  loadManagers();
+}
+
+async function promptManagerPerms(uid) {
+  if(window._myRole === "manager") return;
+  const doc = await firebase.firestore().collection("users").doc(uid).get();
+  const p = doc.data().permissions || {};
+  const keys = ["canSites","canWorkers","canAssign","canAttendance","canLedgerView","canLedgerWrite","canReports","canAlerts","canQRHoliday"];
+  keys.forEach(k => {
+    const cur = p[k] ? "1" : "0";
+    const val = prompt(`${k} (1=ON, 0=OFF):`, cur);
+    if(val !== null) p[k] = (val === "1");
+  });
+  await firebase.firestore().collection("users").doc(uid).update({ permissions: p });
+  await logAudit("manager_perms_updated", uid, JSON.stringify(p));
+  alert("✅ পারমিশন আপডেট হয়েছে!");
+  loadManagers();
+}
+
+async function deleteManagerDoc(uid) {
+  if(window._myRole === "manager") return;
+  if(!confirm("এই ম্যানেজারকে ডিলিট করবেন? (লগইন অ্যাক্সেস মুছে যাবে)")) return;
+  await firebase.firestore().collection("users").doc(uid).delete();
+  await logAudit("manager_deleted", uid, "");
+  loadManagers();
+}
+
+// ✅ Activity & Trash Recovery
+async function loadActivityTab() {
+  const auditEl = document.getElementById("auditLogsList");
+  const trashEl = document.getElementById("trashList");
+  if(auditEl) auditEl.innerHTML = "Loading...";
+  if(trashEl) trashEl.innerHTML = "Loading...";
+
+  try {
+    const aSnap = await firebase.firestore().collection("audit_logs").where("tenantId","==",TID()).get();
+    const logs = aSnap.docs.map(d => d.data()).sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).slice(0,100);
+    if(auditEl) {
+      if(logs.length === 0) auditEl.innerHTML = "<p style='color:#94a3b8;'>কোনো লগ নেই।</p>";
+      else auditEl.innerHTML = logs.map(l => {
+        const dt = new Date(l.timestamp).toLocaleString();
+        return `<div style="border-bottom:1px solid #334155; padding:8px 0; font-size:12px;">
+          <b style="color:#60a5fa;">${l.actorName} (${l.actorRole})</b> — <span style="color:#10b981;">${l.action}</span>
+          <div style="color:#94a3b8;">${l.target||""} ${l.details?"| "+l.details:""}</div>
+          <div style="color:#64748b; font-size:11px;">${dt}</div>
+        </div>`;
+      }).join("");
+    }
+
+    const [wSnap, sSnap] = await Promise.all([
+      firebase.firestore().collection("workers").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("sites").where("tenantId","==",TID()).get()
+    ]);
+    const delW = wSnap.docs.filter(d => d.data().deleted === true);
+    const delS = sSnap.docs.filter(d => d.data().deleted === true);
+
+    if(trashEl) {
+      if(delW.length === 0 && delS.length === 0) {
+        trashEl.innerHTML = "<p style='color:#94a3b8;'>ডিলিট করা কোনো কিছু নেই।</p>";
+      } else {
+        let th = "";
+        delW.forEach(d => {
+          const x = d.data();
+          th += `<div style="background:#0f172a; padding:8px; border-radius:6px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+            <div>👷 <b>${x.name}</b> (${x.whatsapp}) <br><span style="font-size:11px;color:#ef4444;">Deleted by: ${x.deletedBy||"?"}</span></div>
+            <button onclick="restoreWorker('${d.id}')" style="width:auto; padding:5px 10px; background:#10b981; font-size:12px;">♻️ Restore</button>
+          </div>`;
+        });
+        delS.forEach(d => {
+          const x = d.data();
+          th += `<div style="background:#0f172a; padding:8px; border-radius:6px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+            <div>🏗 <b>${x.name}</b> <br><span style="font-size:11px;color:#ef4444;">Deleted by: ${x.deletedBy||"?"}</span></div>
+            <button onclick="restoreSite('${d.id}')" style="width:auto; padding:5px 10px; background:#10b981; font-size:12px;">♻️ Restore</button>
+          </div>`;
+        });
+        trashEl.innerHTML = th;
+      }
+    }
+  } catch(e) {
+    console.log("loadActivityTab err", e);
+  }
+}
+
+async function restoreWorker(id) {
+  if(window._myRole === "manager") return alert("⛔ শুধু অ্যাডমিন রিস্টোর করতে পারবেন!");
+  await firebase.firestore().collection("workers").doc(id).update({ deleted: false, restoredAt: Date.now() });
+  await logAudit("worker_restored", id, "");
+  alert("✅ ওয়ার্কার রিস্টোর হয়েছে!");
+  loadActivityTab();
+  loadWorkers();
+}
+
+async function restoreSite(id) {
+  if(window._myRole === "manager") return alert("⛔ শুধু অ্যাডমিন রিস্টোর করতে পারবেন!");
+  await firebase.firestore().collection("sites").doc(id).update({ deleted: false, restoredAt: Date.now() });
+  await logAudit("site_restored", id, "");
+  alert("✅ সাইট রিস্টোর হয়েছে!");
+  loadActivityTab();
+  loadSites();
 }
 
 function applyRoleUI() {
