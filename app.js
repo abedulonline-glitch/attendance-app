@@ -1,4 +1,5 @@
 // ============ GLOBAL VARIABLES ============
+let subCountdownInterval = null;
 let viewingMonth = new Date().toISOString().slice(0, 7); // বর্তমান মাস
 let map, marker, cropper, currentCropType = null;
 let editingSiteId = null; 
@@ -57,13 +58,18 @@ async function initAdmin(){
   // ✅ NEW: Subscription Expiry চেক ও রেড ব্যানার
   try {
     const t = await getTenantDoc();
-    if(t && t.expiresAt && t.expiresAt < Date.now()) {
+    if(t && t.expiresAt) {
+      const diffDays = (t.expiresAt - Date.now()) / (1000 * 60 * 60 * 24);
       const nav = document.querySelector("nav.tabs");
-      if(nav && !document.getElementById("expBanner")) {
+      if(nav && !document.getElementById("expBanner") && diffDays <= 3) {
+        const expired = diffDays <= 0;
         const b = document.createElement("div");
         b.id = "expBanner";
-        b.style.cssText = "background:#ef4444; color:white; padding:8px; text-align:center; font-size:13px; font-weight:bold;";
-        b.textContent = "⚠️ আপনার সাবস্ক্রিপশনের মেয়াদ শেষ! 💳 Subscription ট্যাব থেকে রিনিউ করুন।";
+        b.style.cssText = `background:${expired?'#ef4444':'#f59e0b'}; color:${expired?'#fff':'#000'}; padding:10px; text-align:center; font-size:13px; font-weight:bold; cursor:pointer;`;
+        b.textContent = expired
+          ? "⛔ সাবস্ক্রিপশনের মেয়াদ শেষ! রিনিউ করতে এখানে ক্লিক করুন।"
+          : `⚠️ মেয়াদ শেষ হতে মাত্র ${Math.ceil(diffDays)} দিন বাকি! আগেই রিনিউ করুন (এখানে ক্লিক করুন)।`;
+        b.onclick = () => showTab('subscription');
         nav.parentNode.insertBefore(b, nav);
       }
     }
@@ -71,6 +77,7 @@ async function initAdmin(){
 }
 
 function showTab(id){
+  if(id !== 'subscription') stopSubscriptionCountdown();
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
   const tabEl = document.getElementById("tab-"+id);
   if(!tabEl) return;
@@ -2882,6 +2889,84 @@ async function getTenantDoc() {
   return d.exists ? { id: d.id, ...d.data() } : null;
 }
 
+// ============ SUBSCRIPTION COUNTDOWN TIMER ============
+function stopSubscriptionCountdown() {
+  if(subCountdownInterval) {
+    clearInterval(subCountdownInterval);
+    subCountdownInterval = null;
+  }
+}
+
+function startSubscriptionCountdown(expiresAt) {
+  stopSubscriptionCountdown();
+  const box = document.getElementById("subCountdownBox");
+  if(!box) return;
+
+  if(!expiresAt) {
+    box.innerHTML = `<div style="color:#94a3b8; font-size:13px;">মেয়াদের তথ্য নেই</div>`;
+    return;
+  }
+
+  function render() {
+    const diff = expiresAt - Date.now();
+    const el = document.getElementById("subCountdownBox");
+    if(!el) return stopSubscriptionCountdown();
+
+    if(diff <= 0) {
+      stopSubscriptionCountdown();
+      el.innerHTML = `
+        <div style="background:#7f1d1d; border:2px solid #ef4444; border-radius:12px; padding:14px; text-align:center;">
+          <div style="font-size:20px; font-weight:900; color:#fecaca;">⛔ EXPIRED</div>
+          <div style="font-size:12px; color:#fca5a5; margin-top:4px;">সাবস্ক্রিপশনের মেয়াদ শেষ! এখনই রিনিউ করুন।</div>
+        </div>`;
+      return;
+    }
+
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    const secs = Math.floor((diff % (1000 * 60)) / 1000);
+
+    // রঙ নির্ধারণ (৩ দিনের কম হলে লাল, ৭ দিনের কম হলে কমলা, নাহলে সবুজ/নীল)
+    let theme = { bg: "#0f172a", border: "#10b981", text: "#34d399", label: "#94a3b8", note: "✅ আপনার সাবস্ক্রিপশন সচল আছে" };
+    if(days < 3) {
+      theme = { bg: "#450a0a", border: "#ef4444", text: "#f87171", label: "#fca5a5", note: "🚨 মেয়াদ শেষ হতে মাত্র " + days + " দিন বাকি! এখনই রিনিউ করুন।" };
+    } else if(days < 7) {
+      theme = { bg: "#451a03", border: "#f59e0b", text: "#fbbf24", label: "#fcd34d", note: "⚠️ মেয়াদ শেষ হতে " + days + " দিন বাকি — আগেই রিনিউ করুন।" };
+    }
+
+    el.innerHTML = `
+      <div style="background:${theme.bg}; border:2px solid ${theme.border}; border-radius:12px; padding:12px; text-align:center;">
+        <div style="font-size:12px; color:${theme.label}; font-weight:bold; margin-bottom:8px; letter-spacing:0.5px;">
+          ⏳ SUBSCRIPTION EXPIRES IN
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px;">
+          <div style="background:rgba(255,255,255,0.06); padding:8px 4px; border-radius:8px;">
+            <div style="font-size:24px; font-weight:900; color:${theme.text}; font-family:monospace;">${String(days).padStart(2,'0')}</div>
+            <div style="font-size:10px; color:${theme.label};">Days</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.06); padding:8px 4px; border-radius:8px;">
+            <div style="font-size:24px; font-weight:900; color:${theme.text}; font-family:monospace;">${String(hours).padStart(2,'0')}</div>
+            <div style="font-size:10px; color:${theme.label};">Hours</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.06); padding:8px 4px; border-radius:8px;">
+            <div style="font-size:24px; font-weight:900; color:${theme.text}; font-family:monospace;">${String(mins).padStart(2,'0')}</div>
+            <div style="font-size:10px; color:${theme.label};">Mins</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.06); padding:8px 4px; border-radius:8px;">
+            <div style="font-size:24px; font-weight:900; color:${theme.text}; font-family:monospace;">${String(secs).padStart(2,'0')}</div>
+            <div style="font-size:10px; color:${theme.label};">Secs</div>
+          </div>
+        </div>
+        <div style="font-size:12px; color:${theme.text}; margin-top:8px; font-weight:bold;">${theme.note}</div>
+        <div style="font-size:11px; color:${theme.label}; margin-top:4px;">মেয়াদ শেষ: ${new Date(expiresAt).toLocaleString()}</div>
+      </div>`;
+  }
+
+  render();
+  subCountdownInterval = setInterval(render, 1000);
+}
+
 async function loadSubscriptionTab() {
   try {
     const t = await getTenantDoc();
@@ -2940,11 +3025,15 @@ async function loadSubscriptionTab() {
         <b>${t.name || "Tenant"}</b>
         <span style="padding:2px 8px; border-radius:4px; font-size:11px; background:${expired?'#ef4444':'#10b981'}; color:white;">${expired?'EXPIRED':'ACTIVE'}</span>
       </div>
-      <div style="font-size:13px; color:#cbd5e1;">Plan: <b style="color:#60a5fa;">${t.plan || "trial"}</b> | Expires: <b>${expStr}</b></div>
+      <div style="font-size:13px; color:#cbd5e1;">Plan: <b style="color:#60a5fa;">${t.plan || "trial"}</b></div>
       <div style="font-size:12px; color:#94a3b8; margin-top:6px;">
         🏗 Sites: ${sSnap.size} / ${t.sitesLimit || 1} &nbsp;|&nbsp; 👷 Workers: ${wSnap.size} / ${t.workersLimit || 5}
       </div>
+      <div id="subCountdownBox" style="margin-top:12px;"></div>
     `;
+
+    // ✅ কাউন্টডাউন টাইমার চালু
+    startSubscriptionCountdown(t.expiresAt);
 
     updateSubAmount();
     loadSubscriptionRequests();
