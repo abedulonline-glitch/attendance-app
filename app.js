@@ -1015,6 +1015,7 @@ async function checkVerificationSettings() {
     document.getElementById("verificationSection").style.display = "block";
   }
 }
+
 function startWatchingLocation(siteLat, siteLng) {
   if(!navigator.geolocation) return alert("GPS not supported");
   
@@ -1032,33 +1033,36 @@ function startWatchingLocation(siteLat, siteLng) {
     
     // দূরত্ব হিসাব
     const dist = distanceInMeters(lat, lng, siteLat, siteLng);
+    window._lastKnownDist = dist; // ✅ stopWork()-এর ফলব্যাকের জন্য
     document.getElementById("distanceText").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
-    
-    // ===== Start বাটন এনাবল/ডিজেবল + Shift Time চেক =====
+
     const startBtn = document.getElementById("startBtn");
-    
-    if(dist <= currentSite.radius && startBtn.textContent.includes("Start")) {
-      const now = new Date();
-      const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
-      const shiftTime = currentWorkerData.shiftTime || "09:00";
-      
-      if(currentTime < shiftTime) {
+    const stopBtn = document.getElementById("stopBtn");
+    const startVisible = startBtn && startBtn.style.display !== "none";
+
+    // ===== Start বাটন (শুধু দৃশ্যমান থাকলে) =====
+    if(startVisible && startBtn.textContent.includes("Start")) {
+      if(dist <= currentSite.radius) {
+        const now = new Date();
+        const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+        const shiftTime = currentWorkerData.shiftTime || "09:00";
+        if(currentTime < shiftTime) {
+          startBtn.disabled = true;
+          startBtn.style.opacity = "0.5";
+          document.getElementById("statusText").textContent = `Your shift starts at ${shiftTime}`;
+        } else {
+          startBtn.disabled = false;
+          startBtn.style.opacity = "1";
+          document.getElementById("statusText").textContent = "Ready to start";
+        }
+      } else {
         startBtn.disabled = true;
         startBtn.style.opacity = "0.5";
-        document.getElementById("statusText").textContent = `Your shift starts at ${shiftTime}`;
-      } else {
-        startBtn.disabled = false;
-        startBtn.style.opacity = "1";
-        document.getElementById("statusText").textContent = "Ready to start";
+        document.getElementById("statusText").textContent = "Too far from site";
       }
-    } else if(dist > currentSite.radius && startBtn.textContent.includes("Start")) {
-      startBtn.disabled = true;
-      startBtn.style.opacity = "0.5";
-      document.getElementById("statusText").textContent = "Too far from site";
     }
 
-    // ===== ✅ Stop Work বাটনেও Geo-Fence চেক =====
-    const stopBtn = document.getElementById("stopBtn");
+    // ===== Stop বাটন (দৃশ্যমান থাকলে) =====
     if(stopBtn && stopBtn.style.display !== "none") {
       if(dist > currentSite.radius) {
         stopBtn.disabled = true;
@@ -1069,6 +1073,7 @@ function startWatchingLocation(siteLat, siteLng) {
         stopBtn.disabled = false;
         stopBtn.style.opacity = "1";
         stopBtn.textContent = "⏹ Stop Work";
+        document.getElementById("statusText").textContent = "Working...";
       }
     }
     
@@ -1116,40 +1121,59 @@ function distanceInMeters(lat1, lon1, lat2, lon2) {
 async function checkTodayAttendance(workerId) {
   const today = new Date().toISOString().slice(0, 10);
 
-  // ✅ পুরনো রানিং সেশন (১৬h পার হয়নি) থাকলে Start বাটন ব্লক
+  // ১. যেকোনো তারিখের চলমান সেশন খোঁজা
   const allSnap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId).get();
-  const anyRunning = allSnap.docs.some(d => {
+
+  let runningDoc = null;
+  allSnap.docs.forEach(d => {
     const x = d.data();
-    return x.startTime && !x.endTime;
+    if(x.startTime && !x.endTime) runningDoc = { id: d.id, data: x };
   });
 
-  if (anyRunning) {
-    const startBtn = document.getElementById("startBtn");
-    if (startBtn) {
-      startBtn.disabled = true;
-      startBtn.style.opacity = "0.5";
+  if(runningDoc) {
+    const a = runningDoc.data;
+    const elapsed = Date.now() - a.startTime;
+
+    if(elapsed >= 16 * 3600 * 1000) {
+      // ১৬ ঘণ্টা পার → অটো-ক্লোজ করে নিচের আজকের চেক চলবে
+      await checkAndAutoCloseStaleSessions(workerId);
+    } else {
+      // ✅ চলমান সেশন রিস্টোর: Start লুকিয়ে Stop দেখাও
+      currentAttendanceDocId = runningDoc.id;
+      startTime = a.startTime;
+
+      const startBtn = document.getElementById("startBtn");
+      const stopBtn = document.getElementById("stopBtn");
+      if(startBtn) startBtn.style.display = "none";
+      if(stopBtn) {
+        stopBtn.style.display = "block";
+        stopBtn.disabled = false;
+        stopBtn.style.opacity = "1";
+        stopBtn.textContent = "⏹ Stop Work";
+      }
+      document.getElementById("statusText").textContent = "Working...";
+      startTimer();
+      return;
     }
-    document.getElementById("statusText").textContent = "⏳ আগের সেশন চলমান — ১৬ ঘণ্টা পূর্ণ হলে স্বয়ংক্রিয়ভাবে বন্ধ হবে";
-    return;
   }
 
-  // আজকের ডকুমেন্ট চেক
+  // ২. আজকের সম্পন্ন সেশন চেক
   const snap = await firebase.firestore().collection("attendance")
     .where("workerId", "==", workerId)
     .where("date", "==", today).get();
 
-  if (!snap.empty) {
+  if(!snap.empty) {
     const data = snap.docs[0].data();
     currentAttendanceDocId = snap.docs[0].id;
 
-    if (data.startTime && !data.endTime) {
+    if(data.startTime && !data.endTime) {
       startTime = data.startTime;
       document.getElementById("startBtn").style.display = "none";
       document.getElementById("stopBtn").style.display = "block";
       document.getElementById("statusText").textContent = "Working...";
       startTimer();
-    } else if (data.endTime) {
+    } else if(data.endTime) {
       document.getElementById("startBtn").style.display = "none";
       document.getElementById("statusText").textContent = "Work Completed for Today";
     }
@@ -1238,20 +1262,33 @@ let pendingStopData = null;
 async function stopWork() {
   if(!currentAttendanceDocId) return;
 
-  // ✅ Geo-Fence চেক: সাইটের রেডিয়াসের বাইরে থাকলে Stop করা যাবে না
+  // ✅ Geo-Fence চেক (GPS না পেলে শেষ পরিচিত দূরত্ব / কনফার্ম)
+  let dist = (typeof window._lastKnownDist === "number") ? window._lastKnownDist : null;
+  let geoOk = false;
+
   try {
     const pos = await new Promise((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 8000 });
     });
-    const dist = distanceInMeters(
+    dist = distanceInMeters(
       pos.coords.latitude, pos.coords.longitude,
       parseFloat(currentSite.lat), parseFloat(currentSite.lng)
     );
-    if(dist > (currentSite.radius || 100)) {
-      return alert(`⛔ আপনি সাইট থেকে ${dist.toFixed(0)} মিটার দূরে আছেন!\nStop Work করতে সাইটের ${currentSite.radius}m রেডিয়াসের ভেতরে ফিরে আসুন।`);
-    }
+    geoOk = true;
+    window._lastKnownDist = dist;
   } catch(e) {
-    return alert("📍 লোকেশন যাচাই করা যাচ্ছে না। GPS চালু করে আবার চেষ্টা করুন।");
+    // GPS ব্যর্থ → dist আগের মান থাকতে পারে
+  }
+
+  const radius = currentSite.radius || 100;
+
+  if(dist !== null && dist > radius) {
+    return alert(`⛔ আপনি সাইট থেকে ${dist.toFixed(0)} মিটার দূরে আছেন!\nStop Work করতে সাইটের ${radius}m রেডিয়াসের ভেতরে ফিরে আসুন।`);
+  }
+
+  if(!geoOk && dist === null) {
+    const ok = confirm("📍 লোকেশন যাচাই করা যাচ্ছে না (GPS বন্ধ/অনুমতি নেই)। তবুও কি Stop Work করবেন?");
+    if(!ok) return;
   }
 
   const endTime = Date.now();
@@ -1292,6 +1329,7 @@ async function stopWork() {
   document.getElementById('modalMessage').textContent = statusMsg;
   document.getElementById('confirmModal').style.display = 'flex';
 }
+
 // ক্যানসেল করলে
 function cancelStopWork() {
   document.getElementById('confirmModal').style.display = 'none';
