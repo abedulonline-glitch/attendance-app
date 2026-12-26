@@ -25,6 +25,8 @@ async function initAdmin(){
         }
         localStorage.setItem("tenantId", ud.tenantId || "");
         localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
+        // ✅ NEW: tenantWhatsapp সেভ (Unique Amount হিসাবের জন্য)
+        localStorage.setItem("tenantWhatsapp", ud.whatsapp || "");
       }
     }
   } catch(e) { 
@@ -47,10 +49,25 @@ async function initAdmin(){
   loadLedger();
   loadSecurityAlerts();
   
-  document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
-  document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
+  if(document.getElementById('attDate')) document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
+  if(document.getElementById('holDate')) document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
   if(document.getElementById('repMonth')) document.getElementById('repMonth').value = new Date().toISOString().slice(0,7);
   if(document.getElementById('repYear')) document.getElementById('repYear').value = new Date().getFullYear();
+
+  // ✅ NEW: Subscription Expiry চেক ও রেড ব্যানার
+  try {
+    const t = await getTenantDoc();
+    if(t && t.expiresAt && t.expiresAt < Date.now()) {
+      const nav = document.querySelector("nav.tabs");
+      if(nav && !document.getElementById("expBanner")) {
+        const b = document.createElement("div");
+        b.id = "expBanner";
+        b.style.cssText = "background:#ef4444; color:white; padding:8px; text-align:center; font-size:13px; font-weight:bold;";
+        b.textContent = "⚠️ আপনার সাবস্ক্রিপশনের মেয়াদ শেষ! 💳 Subscription ট্যাব থেকে রিনিউ করুন।";
+        nav.parentNode.insertBefore(b, nav);
+      }
+    }
+  } catch(e) {}
 }
 
 function showTab(id){
@@ -58,6 +75,10 @@ function showTab(id){
   const tabEl = document.getElementById("tab-"+id);
   if(!tabEl) return;
   tabEl.classList.add("active");
+  
+ if(id === 'subscription') {
+  loadSubscriptionTab();
+}
   
   if(id === 'ledger') { 
     if(document.getElementById('ledgerDate')) document.getElementById('ledgerDate').value = new Date().toISOString().slice(0,10); 
@@ -196,6 +217,20 @@ async function addSite(){
     radius: parseInt(radius)||100, imageUrl: imgUrl, updatedAt: Date.now(),tenantId: TID()
   };
 
+try {
+  const t = await getTenantDoc();
+  if(t && t.expiresAt && t.expiresAt < Date.now()) {
+    const nav = document.querySelector("nav.tabs");
+    if(nav && !document.getElementById("expBanner")) {
+      const b = document.createElement("div");
+      b.id = "expBanner";
+      b.style.cssText = "background:#ef4444; color:white; padding:8px; text-align:center; font-size:13px; font-weight:bold;";
+      b.textContent = "⚠️ আপনার সাবস্ক্রিপশনের মেয়াদ শেষ! 💳 Subscription ট্যাব থেকে রিনিউ করুন।";
+      nav.parentNode.insertBefore(b, nav);
+    }
+  }
+} catch(e) {}
+  
   if(editingSiteId) {
     await firebase.firestore().collection("sites").doc(editingSiteId).update(siteData);
     alert("Site Updated!");
@@ -299,8 +334,18 @@ async function addWorker(){
   
   if(!name || !wa || !rate) return alert("Fill all fields!");
 
-  // ⚠️ একই নাম্বার আগে থেকে আছে কি না (শুধু এই টেন্যান্টের ভেতরে)
+  // নতুন ওয়ার্কার যোগ করার ক্ষেত্রে চেকগুলো
   if(!editingWorkerId) {
+    // ✅ ১. Subscription Worker Limit চেক
+    const t = await getTenantDoc();
+    if(t) {
+      const cnt = (await firebase.firestore().collection("workers").where("tenantId","==",TID()).get()).size;
+      if(cnt >= (t.workersLimit || 5)) {
+        return alert(`❌ ওয়ার্কার লিমিট শেষ (${t.workersLimit})। 💳 Subscription ট্যাব থেকে প্ল্যান আপগ্রেড করুন।`);
+      }
+    }
+
+    // ✅ ২. একই নাম্বার আগে থেকে আছে কি না (শুধু এই টেন্যান্টের ভেতরে)
     const existing = await firebase.firestore().collection("workers")
       .where("tenantId", "==", TID()).get();
     const dup = existing.docs.some(d => String(d.data().whatsapp) === String(wa));
@@ -323,7 +368,7 @@ async function addWorker(){
     quarterHr: parseFloat(document.getElementById('wQuarterHr').value) || 2,
     otHr: parseFloat(document.getElementById('wOtHr').value) || 8,
     shiftTime: document.getElementById('wShiftTime').value || "09:00",
-    tenantId: TID(),   // ✅ কমা যোগ করা হয়েছে
+    tenantId: TID(),
     verifyOverride: {
       qr: document.getElementById('wQrOverride') ? document.getElementById('wQrOverride').value : "default",
       selfie: document.getElementById('wSelfieOverride') ? document.getElementById('wSelfieOverride').value : "default"
@@ -2786,3 +2831,177 @@ async function checkAndAutoCloseStaleSessions(workerId) {
     return { autoClosedCount: 0, stillRunningOld: false };
   }
 } 
+
+// ============ SUBSCRIPTION ENGINE (PHASE 2) ============
+const DURATION_MONTHS = { monthly: 1, quarterly: 3, halfyearly: 6, yearly: 12 };
+
+function calcUniqueAmount(base, whatsapp) {
+  const digits = String(whatsapp || "00").replace(/\D/g, "");
+  const last2 = parseInt(digits.slice(-2), 10) || 0;
+  return Number((base - 1 + (last2 / 100)).toFixed(2));
+}
+
+async function getTenantDoc() {
+  const id = TID();
+  if(!id) return null;
+  const d = await firebase.firestore().collection("tenants").doc(id).get();
+  return d.exists ? { id: d.id, ...d.data() } : null;
+}
+
+async function loadSubscriptionTab() {
+  try {
+    const t = await getTenantDoc();
+    const plansDoc = await firebase.firestore().collection("settings").doc("plans").get();
+    
+    // ✅ plans লোড করা
+    const plans = (plansDoc.exists && plansDoc.data().plans) ? plansDoc.data().plans : DEFAULT_PLANS;
+
+    // ✅ ২.৫: _cachedPlans সেট করা (এখানে যোগ করা হলো)
+    window._cachedPlans = plans;
+
+    // Populate plan select
+    const planSel = document.getElementById("subPlan");
+    if(planSel) {
+      planSel.innerHTML = Object.keys(plans).filter(k => k !== "trial").map(k => 
+        `<option value="${k}">${plans[k].name} — ₹${plans[k].priceMonthly}/mo (${plans[k].workersLimit} workers, ${plans[k].sitesLimit} sites)</option>`
+      ).join("");
+    }
+
+    // Status Box
+    const box = document.getElementById("subStatusBox");
+    if(!t || !box) return;
+    const expired = t.expiresAt && t.expiresAt < Date.now();
+    const expStr = t.expiresAt ? new Date(t.expiresAt).toLocaleString() : "—";
+
+    // Count usage
+    const [sSnap, wSnap] = await Promise.all([
+      firebase.firestore().collection("sites").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("workers").where("tenantId","==",TID()).get()
+    ]);
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+        <b>${t.name || "Tenant"}</b>
+        <span style="padding:2px 8px; border-radius:4px; font-size:11px; background:${expired?'#ef4444':'#10b981'}; color:white;">${expired?'EXPIRED':'ACTIVE'}</span>
+      </div>
+      <div style="font-size:13px; color:#cbd5e1;">Plan: <b style="color:#60a5fa;">${t.plan || "trial"}</b> | Expires: <b>${expStr}</b></div>
+      <div style="font-size:12px; color:#94a3b8; margin-top:6px;">
+        🏗 Sites: ${sSnap.size} / ${t.sitesLimit || 1} &nbsp;|&nbsp; 👷 Workers: ${wSnap.size} / ${t.workersLimit || 5}
+      </div>
+    `;
+
+    updateSubAmount();
+    loadSubscriptionRequests();
+  } catch(e) { console.log("loadSubscriptionTab err", e); }
+}
+
+function updateSubAmount() {
+  try {
+    const planKey = document.getElementById("subPlan")?.value;
+    const durKey = document.getElementById("subDuration")?.value;
+    if(!planKey || !durKey) return;
+    const wa = localStorage.getItem("tenantWhatsapp") || "00";
+    const baseMonthly = (window._cachedPlans?.[planKey]?.priceMonthly) ?? (DEFAULT_PLANS[planKey]?.priceMonthly || 0);
+    const months = DURATION_MONTHS[durKey] || 1;
+    const baseTotal = baseMonthly * months;
+    const uniqueAmt = calcUniqueAmount(baseTotal, wa);
+
+    document.getElementById("subAmountDisplay").textContent = `Pay: ₹${uniqueAmt.toFixed(2)} (Base ₹${baseTotal})`;
+
+    // QR
+    const upiUrl = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${uniqueAmt.toFixed(2)}&cu=INR&tn=${encodeURIComponent("Sub " + TID().slice(0,6))}`;
+    const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUrl)}`;
+    document.getElementById("subQrBox").innerHTML = `
+      <img src="${qrApi}" style="background:white; padding:8px; border-radius:8px; width:200px; height:200px;">
+      <div style="font-size:12px; color:#94a3b8; margin-top:4px;">UPI: ${UPI_ID}</div>
+    `;
+    window._currentSubAmount = uniqueAmt;
+    window._currentUpiUrl = upiUrl;
+  } catch(e) { console.log("updateSubAmount err", e); }
+}
+
+function openUpiApp() {
+  if(window._currentUpiUrl) window.location.href = window._currentUpiUrl;
+}
+
+async function submitSubscriptionRequest() {
+  const planKey = document.getElementById("subPlan").value;
+  const durKey = document.getElementById("subDuration").value;
+  const utr = document.getElementById("subUtr").value.trim();
+  const fileInput = document.getElementById("subScreenshot");
+  const file = fileInput.files[0];
+
+  if(!utr) return alert("UTR / Transaction ID দিন!");
+  if(!window._currentSubAmount) return alert("Amount হিসাব হয়নি");
+
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = "Uploading...";
+
+  try {
+    let screenshotUrl = "";
+    if(file) {
+      const reader = new FileReader();
+      const base64 = await new Promise((res, rej) => {
+        reader.onload = e => res(e.target.result.split(',')[1]);
+        reader.onerror = rej;
+        reader.readAsDataURL(file);
+      });
+      const fd = new FormData();
+      fd.append("image", base64);
+      const r = await fetch(IMGBB_URL + IMGBB_API_KEY, { method: "POST", body: fd });
+      const j = await r.json();
+      if(j.success) screenshotUrl = j.data.url;
+    }
+
+    const t = await getTenantDoc();
+    const wa = t?.whatsapp || localStorage.getItem("tenantWhatsapp") || "";
+
+    await firebase.firestore().collection("subscription_requests").add({
+      tenantId: TID(),
+      tenantName: t?.name || "",
+      email: t?.email || "",
+      whatsapp: wa,
+      plan: planKey,
+      duration: durKey,
+      amount: window._currentSubAmount,
+      utr: utr,
+      screenshotUrl: screenshotUrl,
+      status: "pending",
+      createdAt: Date.now()
+    });
+
+    document.getElementById("subUtr").value = "";
+    fileInput.value = "";
+    alert("✅ Payment Proof জমা হয়েছে! Super Admin যাচাই করলে সাবস্ক্রিপশন চালু হবে।");
+    loadSubscriptionRequests();
+  } catch(e) {
+    alert("❌ Error: " + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "✅ Submit Payment Proof";
+  }
+}
+
+async function loadSubscriptionRequests() {
+  const el = document.getElementById("subRequestsList");
+  if(!el) return;
+  try {
+    const snap = await firebase.firestore().collection("subscription_requests")
+      .where("tenantId", "==", TID()).get();
+    if(snap.empty) { el.innerHTML = "<p style='color:#94a3b8;font-size:13px;'>কোনো রিকোয়েস্ট নেই।</p>"; return; }
+    const docs = snap.docs.sort((a,b) => (b.data().createdAt||0) - (a.data().createdAt||0));
+    el.innerHTML = docs.map(d => {
+      const r = d.data();
+      const color = r.status === "approved" ? "#10b981" : r.status === "rejected" ? "#ef4444" : "#f59e0b";
+      const label = r.status === "approved" ? "✅ Approved" : r.status === "rejected" ? "❌ Rejected" : "⏳ Pending";
+      const dt = new Date(r.createdAt).toLocaleString();
+      return `<div style="border-bottom:1px solid #334155; padding:8px 0; font-size:13px;">
+        <div style="display:flex; justify-content:space-between;">
+          <b>${r.plan.toUpperCase()} (${r.duration})</b>
+          <span style="color:${color}; font-weight:bold;">${label}</span>
+        </div>
+        <div style="color:#94a3b8; font-size:11px;">₹${r.amount} | UTR: ${r.utr} | ${dt}</div>
+        ${r.rejectReason ? `<div style="color:#ef4444; font-size:11px;">কারণ: ${r.rejectReason}</div>` : ""}
+      </div>`;
+    }).join("");
+  } catch(e) { console.log("loadSubRequests err", e); }
+}
