@@ -100,6 +100,13 @@
     <h3>👷 Add / Edit Worker</h3>
     <input id="wName" placeholder="Worker Name">
     <input id="wWa" placeholder="WhatsApp (10 digit)">
+
+        <!-- Worker PIN -->
+    <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
+      <h4 style="margin: 0 0 6px 0; font-size: 14px; color: #60a5fa;">🔑 Worker Login PIN</h4>
+      <input type="text" id="wPin" placeholder="PIN (ডিফল্ট 1234)" maxlength="6" inputmode="numeric" style="margin: 0;">
+      <p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0;">ওয়ার্কার লগইনের জন্য ৪–৬ ডিজিটের PIN (খালি রাখলে ডিফল্ট 1234)</p>
+    </div>
     
     <div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-top: 20px; border: 1px solid #3b82f6;">
       <h4 style="margin-top: 0;">🔗 Assign this Worker to a Site</h4>
@@ -292,10 +299,6 @@
       <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">OT Rate (₹/hr) <input type="number" id="setOtRate" value="100" style="width: 80px; margin:0;"></label>
       <button onclick="saveSettings()" style="background: #10b981;">Save Settings</button>
     </div>
-    <h3>🔐 Reset Worker PIN</h3>
-    <select id="resetWorker"></select>
-    <input id="newPin" placeholder="New PIN (e.g. 1234)">
-    <button onclick="resetPin()">Reset PIN</button>
   </section>
 
 <!-- Subscription Tab -->
