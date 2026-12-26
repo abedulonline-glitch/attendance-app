@@ -330,9 +330,8 @@ async function addWorker(){
   
   if(!name || !wa || !rate) return alert("Fill all fields!");
 
-  // নতুন ওয়ার্কার যোগ করার ক্ষেত্রে চেকগুলো
   if(!editingWorkerId) {
-    // ✅ ১. Subscription Worker Limit চেক
+    // ১. Worker Limit চেক
     const t = await getTenantDoc();
     if(t) {
       const cnt = (await firebase.firestore().collection("workers").where("tenantId","==",TID()).get()).size;
@@ -341,16 +340,20 @@ async function addWorker(){
       }
     }
 
-    // ✅ ২. একই নাম্বার আগে থেকে আছে কি না (শুধু এই টেন্যান্টের ভেতরে)
+    // ২. ডুপ্লিকেট চেক + সরাসরি এডিট অপশন
     const existing = await firebase.firestore().collection("workers")
       .where("tenantId", "==", TID()).get();
-    const dup = existing.docs.some(d => String(d.data().whatsapp) === String(wa));
-    if(dup) {
-      return alert("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন! ভিন্ন নাম্বার ব্যবহার করুন।");
+    const dupDoc = existing.docs.find(d => String(d.data().whatsapp) === String(wa));
+    if(dupDoc) {
+      const goEdit = confirm("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন!\n\nআপনি কি তাকে এডিট করতে চান?");
+      if(goEdit) {
+        const d = dupDoc.data();
+        editWorker(dupDoc.id, d.name, d.whatsapp, d.workerType||"", d.salaryType, d.rate, d.imageUrl||"");
+      }
+      return;
     }
   }
   
-  // নতুন ফিল্ডসহ workerData তৈরি
   const workerData = {
     name: name, 
     whatsapp: wa, 
@@ -373,82 +376,82 @@ async function addWorker(){
 
   if(editingWorkerId) {
     await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
-    alert("Worker Updated!");
+    alert("✅ Worker Updated!");
   } else {
     workerData.pin = "1234";
     workerData.active = true;
     workerData.joinedAt = Date.now();
     await firebase.firestore().collection("workers").add(workerData);
-    alert("Worker Added!");
+    alert("✅ Worker Added!");
   }
   
-  loadWorkers();
+  await loadWorkers();
   resetWorkerForm();
+  document.getElementById('workersList').scrollIntoView({ behavior: 'smooth' });
 }
 
 function resetWorkerForm() {
-  document.getElementById('wName').value = '';
-  document.getElementById('wWa').value = '';
-  document.getElementById('wType').value = '';
-  document.getElementById('wRate').value = '';
-  document.getElementById('wImgPreview').style.display = 'none';
-  document.getElementById('wImgPreview').dataset.url = '';
+  ['wName','wWa','wType','wRate','wShiftTime','wFullHr','wHalfHr','wQuarterHr','wOtHr'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
+  const img = document.getElementById('wImgPreview');
+  if(img) { img.style.display = 'none'; img.dataset.url = ''; }
   editingWorkerId = null;
   document.getElementById('saveWorkerBtn').textContent = "Save Worker";
   document.getElementById('saveWorkerBtn').style.background = "#10b981";
   document.getElementById('cancelWorkerBtn').style.display = "none";
-  document.getElementById('wShiftTime').value = '';
-
-  // নতুন: Verification Override রিসেট
   if(document.getElementById('wQrOverride')) document.getElementById('wQrOverride').value = 'default';
   if(document.getElementById('wSelfieOverride')) document.getElementById('wSelfieOverride').value = 'default';
 }
 
 async function loadWorkers(){
-  const s = await firebase.firestore().collection("workers").where("ten antld","==",TID()).get();
+  const s = await firebase.firestore().collection("workers")
+    .where("tenantId", "==", TID())   // ✅ স্পেস ও বানান ঠিক করা হয়েছে
+    .get();
+
   let html = "";
   let options = "";
-  let types = new Set(); // ইউনিক টাইপ সংগ্রহের জন্য
-
-  // ✅ NEW: Smart Report-এর সার্চের জন্য গ্লোবাল অ্যারে রিসেট
+  let types = new Set();
   window._allWorkers = [];
-  
+
   s.docs.forEach(d => {
     const x = d.data();
+    window._allWorkers.push({ id: d.id, name: x.name, whatsapp: x.whatsapp });
     if(x.workerType) types.add(x.workerType);
 
-    // ✅ NEW: প্রতিটি ওয়ার্কারের id, name, whatsapp গ্লোবাল অ্যারেতে সেভ
-    window._allWorkers.push({ id: d.id, name: x.name, whatsapp: x.whatsapp });
-    
-    html += `<div class="row">
+    html += `<div class="row" style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#1e293b; border-radius:8px; margin-bottom:8px;">
       <div>
         👷 <b>${x.name}</b> (${x.whatsapp}) <br>
-        <span style="font-size:12px;color:#94a3b8;">${x.workerType} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
+        <span style="font-size:12px;color:#94a3b8;">${x.workerType || "Labour"} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
       </div>
       <div>
-        <button onclick="editWorker('${d.id}', '${x.name}', '${x.whatsapp}', '${x.workerType||''}', '${x.salaryType}', '${x.rate}', '${x.imageUrl||''}', ${x.fullHr||8}, ${x.halfHr||4}, ${x.quarterHr||2}, ${x.otHr||8}, '${x.shiftTime||"09:00"}')" style="background:#3b82f6; margin-right:5px;">✏️ Edit</button>
-        <button onclick="openRateModal('${d.id}', '${x.name}', '${x.rate}')" style="background:#f59e0b; margin-right:5px;">💵 Rate</button>
-        <button onclick="deleteWorker('${d.id}')" style="background:#ef4444;">🗑</button>
+        <button onclick="editWorker('${d.id}','${x.name}','${x.whatsapp}','${x.workerType||''}','${x.salaryType}','${x.rate}','${x.imageUrl||''}')" style="background:#3b82f6; margin-right:4px; padding:6px 10px;">✏️ Edit</button>
+        <button onclick="openRateModal('${d.id}','${x.name}','${x.rate}')" style="background:#f59e0b; margin-right:4px; padding:6px 10px;">💵 Rate</button>
+        <button onclick="deleteWorker('${d.id}')" style="background:#ef4444; padding:6px 10px;">🗑</button>
       </div>
     </div>`;
     options += `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
   });
-  
-  document.getElementById('ledgerWorker').innerHTML = options;
-  document.getElementById('workersList').innerHTML = html;
-  document.getElementById('attWorker').innerHTML = options;
-  document.getElementById('resetWorker').innerHTML = options;
-  document.getElementById('assignWorker').innerHTML = options;
+
+  document.getElementById('workersList').innerHTML = html
+    ? `<h4 style="color:#60a5fa; margin-bottom:8px;">📋 ওয়ার্কার লিস্ট (${s.size} জন)</h4>` + html
+    : `<p style="color:#94a3b8;">এখনো কোনো ওয়ার্কার নেই।</p>`;
+
+  ['ledgerWorker','attWorker','resetWorker','assignWorker'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = options;
+  });
 
   // Smart Report Worker ড্রপডাউন আপডেট
   if(document.getElementById('repWorker')) {
     document.getElementById('repWorker').innerHTML = '<option value="all">All Workers</option>' + options;
   }
-  
-  // Datalist আপডেট করা
+
+  // Datalist আপডেট
   let typeOptions = "";
   types.forEach(t => { typeOptions += `<option value="${t}">`; });
-  document.getElementById('workerTypes').innerHTML = typeOptions;
+  if(document.getElementById('workerTypes')) document.getElementById('workerTypes').innerHTML = typeOptions;
 }
 
 // ============ ASSIGNMENT LOGIC ============
@@ -514,27 +517,22 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   document.getElementById('wSalType').value = salType;
   document.getElementById('wRate').value = rate;
 
-  // ✅ Firestore থেকে সম্পূর্ণ ডেটা লোড (otHr, shiftTime, attendance rules, verifyOverride)
+  // Firestore থেকে সম্পূর্ণ ডেটা লোড
   try {
     const wDoc = await firebase.firestore().collection("workers").doc(id).get();
     if(wDoc.exists) {
       const wd = wDoc.data();
-
-      // Attendance Rules লোড
       if(document.getElementById('wFullHr')) document.getElementById('wFullHr').value = wd.fullHr || 8;
       if(document.getElementById('wHalfHr')) document.getElementById('wHalfHr').value = wd.halfHr || 4;
       if(document.getElementById('wQuarterHr')) document.getElementById('wQuarterHr').value = wd.quarterHr || 2;
       if(document.getElementById('wOtHr')) document.getElementById('wOtHr').value = wd.otHr || 8;
       if(document.getElementById('wShiftTime')) document.getElementById('wShiftTime').value = wd.shiftTime || "09:00";
 
-      // Verification Override লোড
       const ov = wd.verifyOverride || {};
       if(document.getElementById('wQrOverride')) document.getElementById('wQrOverride').value = ov.qr || 'default';
       if(document.getElementById('wSelfieOverride')) document.getElementById('wSelfieOverride').value = ov.selfie || 'default';
     }
-  } catch(e) {
-    console.log("Worker data load error:", e);
-  }
+  } catch(e) { console.log("editWorker load error:", e); }
   
   if(imgUrl) {
     document.getElementById('wImgPreview').src = imgUrl;
@@ -546,26 +544,24 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   }
 
   // অ্যাসাইন করা সাইট খোঁজা
-  const assignSnap = await firebase.firestore().collection("assignments")
-    .where("workerId", "==", id)
-    .orderBy("assignedAt", "desc")
-    .limit(1).get();
-    
-  // সাইট, রেডিয়াস এবং ড্রপডাউন সেট করা
-  if (!assignSnap.empty) {
-    const currentSiteId = assignSnap.docs[0].data().siteId;
-    document.getElementById('quickAssignSite').value = currentSiteId;
-    
-    // সাইটের রেডিয়াস লোড করা
-    const siteDoc = await firebase.firestore().collection("sites").doc(currentSiteId).get();
-    if(siteDoc.exists) {
-      document.getElementById('quickAssignRadius').value = siteDoc.data().radius || 100;
+  try {
+    const assignSnap = await firebase.firestore().collection("assignments")
+      .where("workerId", "==", id)
+      .orderBy("assignedAt", "desc")
+      .limit(1).get();
+      
+    if (!assignSnap.empty) {
+      const currentSiteId = assignSnap.docs[0].data().siteId;
+      document.getElementById('quickAssignSite').value = currentSiteId;
+      const siteDoc = await firebase.firestore().collection("sites").doc(currentSiteId).get();
+      if(siteDoc.exists) {
+        document.getElementById('quickAssignRadius').value = siteDoc.data().radius || 100;
+      }
+    } else {
+      document.getElementById('quickAssignSite').selectedIndex = 0;
+      document.getElementById('quickAssignRadius').value = 100;
     }
-  } else {
-    // যদি কোনো সাইটে অ্যাসাইন না থাকে
-    document.getElementById('quickAssignSite').selectedIndex = 0;
-    document.getElementById('quickAssignRadius').value = 100; // ডিফল্ট
-  }
+  } catch(e) { console.log("editWorker assign load err:", e); }
 
   document.getElementById('saveWorkerBtn').textContent = "Update Worker";
   document.getElementById('saveWorkerBtn').style.background = "#3b82f6";
