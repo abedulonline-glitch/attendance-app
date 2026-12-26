@@ -235,6 +235,7 @@ async function addSite(){
   loadSites();
   resetSiteForm();
 }
+
 function resetSiteForm() {
   document.getElementById('siteName').value = '';
   document.getElementById('siteAddr').value = '';
@@ -273,6 +274,7 @@ async function loadSites(){
   document.getElementById('assignSite').innerHTML = options;
   document.getElementById('quickAssignSite').innerHTML = options;
 }
+
 
 function editSite(id, lat, lng, name, address, radius, imgUrl) {
   editingSiteId = id;
