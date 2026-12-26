@@ -230,7 +230,7 @@ async function adminLogin() {
     const uid = cred.user.uid;
     const userDoc = await firebase.firestore().collection("users").doc(uid).get();
 
-    // Super Admin auto-setup on first login
+    // Super Admin first-time setup
     if(email === SUPER_ADMIN_EMAIL && !userDoc.exists) {
       await firebase.firestore().collection("users").doc(uid).set({
         uid, email, role: "super_admin", createdAt: Date.now()
@@ -240,19 +240,34 @@ async function adminLogin() {
     }
 
     if(!userDoc.exists) {
+      await firebase.auth().signOut();
       msg.style.color = "#ef4444";
-      return msg.textContent = "❌ এই অ্যাকাউন্ট কনফিগার হয়নি। নতুন রেজিস্ট্রেশন করুন।";
+      return msg.textContent = "❌ এই অ্যাকাউন্ট কনফিগার হয়নি।";
     }
 
     const ud = userDoc.data();
+
+    if(ud.active === false) {
+      await firebase.auth().signOut();
+      msg.style.color = "#ef4444";
+      return msg.textContent = "⛔ আপনার অ্যাক্সেস নিষ্ক্রিয় করা হয়েছে! অ্যাডমিনের সাথে যোগাযোগ করুন।";
+    }
+
     if(ud.role === "super_admin") {
       window.location.href = "superadmin.html";
-    } else {
-      localStorage.setItem("tenantId", ud.tenantId || "");
-      localStorage.setItem("tenantName", ud.name || ud.email || "");
-      localStorage.setItem("tenantWhatsapp", ud.whatsapp || "");
-      window.location.href = "admin.html";
+      return;
     }
+
+    // Admin ও Manager উভয়েই admin.html-এ যাবে
+    localStorage.setItem("tenantId", ud.tenantId || "");
+    localStorage.setItem("tenantName", ud.tenantName || ud.name || ud.email || "");
+    localStorage.setItem("tenantWhatsapp", ud.whatsapp || "");
+    localStorage.setItem("userRole", ud.role || "admin");
+    localStorage.setItem("userName", ud.name || ud.email || "");
+    localStorage.setItem("userId", uid);
+    localStorage.setItem("userPermissions", JSON.stringify(ud.permissions || {}));
+    window.location.href = "admin.html";
+
   } catch(e) {
     msg.style.color = "#ef4444";
     msg.textContent = "ভুল ইমেইল বা পাসওয়ার্ড!";
