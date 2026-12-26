@@ -346,6 +346,28 @@
   </div>
 </div>
 
+<!-- ================= DEBUG ERROR BANNER ================= -->
+<div id="debugErrorBox" style="display:none; position:fixed; top:0; left:0; right:0; z-index:99999; background:#b91c1c; color:#fff; padding:10px; font-size:12px; font-family:monospace; max-height:45vh; overflow:auto; white-space:pre-wrap;"></div>
+
+<script>
+(function(){
+  function showErr(title, msg, url, line) {
+    var box = document.getElementById('debugErrorBox');
+    if(!box) return;
+    box.style.display = 'block';
+    box.textContent += "❌ " + title + "\n" + msg + "\nFile: " + (url||'') + " | Line: " + (line||'') + "\n\n";
+  }
+  window.onerror = function(msg, url, line, col) {
+    showErr("Script Error", msg, url, line + ":" + col);
+    return false;
+  };
+  window.addEventListener('unhandledrejection', function(e) {
+    var r = e.reason || {};
+    showErr("Promise Error", r.message || String(r), r.fileName || '', r.lineNumber || '');
+  });
+})();
+</script>
+
 <!-- Scripts -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -354,20 +376,33 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app.js"></script>
+
+<!-- app.js লোড না হলে বা SyntaxError থাকলে ধরা পড়বে -->
 <script>
-  // Eruda Mobile Console (ডিবাগিং শেষ হলে এই ২ লাইন মুছে দেবেন)
-  if (typeof eruda === 'undefined') {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/eruda';
-    s.onload = () => eruda.init();
-    document.body.appendChild(s);
+window.addEventListener('error', function(e) {
+  if (e.target && e.target.tagName === 'SCRIPT') {
+    var box = document.getElementById('debugErrorBox');
+    if(box) {
+      box.style.display = 'block';
+      box.textContent += "❌ SCRIPT LOAD ERROR: " + e.target.src + "\n\n";
+    }
   }
+}, true);
 </script>
+<script src="app.js"></script>
+
 <script>
-  firebase.auth().onAuthStateChanged(u=>{ 
-    if(!u) location.href="index.html"; 
-    else { initAdmin(); }
+  firebase.auth().onAuthStateChanged(function(u){
+    if(!u) { location.href = "index.html"; return; }
+    if(typeof initAdmin === 'function') {
+      initAdmin();
+    } else {
+      var box = document.getElementById('debugErrorBox');
+      if(box) {
+        box.style.display = 'block';
+        box.textContent += "❌ initAdmin ফাংশন পাওয়া যায়নি!\napp.js-এ SyntaxError আছে — উপরের এরর লাইনটি দেখুন।\n\n";
+      }
+    }
   });
 </script>
 </body>
