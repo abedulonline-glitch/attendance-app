@@ -39,10 +39,10 @@
   <div>
     <button onclick="shareApp()" style="background: #8b5cf6; margin-right: 5px;">🔗 Share App</button>
     <button onclick="firebase.auth().signOut().then(()=>location.href='index.html')">Logout</button>
-    <button onclick="location.href='#security'; showTab('settings');" style="background: #ef4444; margin-right: 5px; position: relative;">
-      🚨 Alerts
-      <span id="securityBadge" style="display:none; position:absolute; top:-5px; right:-5px; background:yellow; color:black; border-radius:50%; padding:2px 6px; font-size:10px; font-weight:bold;"></span>
-    </button>
+   <button onclick="openAlertsModal()" style="background: #ef4444; margin-right: 5px; position: relative;">
+  🚨 Alerts
+  <span id="securityBadge" style="display:none; position:absolute; top:-5px; right:-5px; background:yellow; color:black; border-radius:50%; padding:2px 6px; font-size:10px; font-weight:bold;"></span>
+   </button>
     
     <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
       <option value="bn">🇧🇩 বাংলা</option>
@@ -348,6 +348,18 @@
     <div id="subRequestsList">Loading...</div>
   </div>
 </section>
+
+  <!-- Alerts & Emergencies Modal -->
+<div id="alertsModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:10000; justify-content:center; align-items:center; padding:15px;">
+  <div style="background:#0f172a; width:100%; max-width:460px; max-height:90vh; overflow-y:auto; padding:16px; border-radius:12px; border:1px solid #ef4444;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="color:#ef4444; margin:0;">🚨 Alerts & Emergencies</h3>
+      <button onclick="closeAlertsModal()" style="width:auto; padding:5px 10px; background:#475569; border-radius:6px;">✖</button>
+    </div>
+    <div id="alertsModalContent">Loading...</div>
+  </div>
+</div>
+
 </main>
 
 <!-- Image Crop Modal -->
