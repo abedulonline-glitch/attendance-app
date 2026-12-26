@@ -297,15 +297,15 @@ async function addWorker(){
   const rate = parseFloat(document.getElementById('wRate').value);
   const imgUrl = document.getElementById('wImgPreview').dataset.url || "";
   
- 
   if(!name || !wa || !rate) return alert("Fill all fields!");
 
-  // ⚠️ নতুন চেক: একই নাম্বার আগে থেকে আছে কি না
+  // ⚠️ একই নাম্বার আগে থেকে আছে কি না (শুধু এই টেন্যান্টের ভেতরে)
   if(!editingWorkerId) {
     const existing = await firebase.firestore().collection("workers")
-      .where("whatsapp", "==", wa).get();
-    if(!existing.empty) {
-      return alert("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন! ভিন্ন নাম্বার ব্যবহার করুন।");
+      .where("tenantId", "==", TID()).get();
+    const dup = existing.docs.some(d => String(d.data().whatsapp) === String(wa));
+    if(dup) {
+      return alert("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন! ভিন্ন নাম্বার ব্যবহার করুন।");
     }
   }
   
@@ -318,16 +318,16 @@ async function addWorker(){
     rate: rate, 
     imageUrl: imgUrl, 
     updatedAt: Date.now(),
-    // নতুন যোগ করা ফিল্ডগুলো
     fullHr: parseFloat(document.getElementById('wFullHr').value) || 8,
     halfHr: parseFloat(document.getElementById('wHalfHr').value) || 4,
     quarterHr: parseFloat(document.getElementById('wQuarterHr').value) || 2,
     otHr: parseFloat(document.getElementById('wOtHr').value) || 8,
-    shiftTime: document.getElementById('wShiftTime').value || "09:00",tenantId: TID()
-verifyOverride: {
-  qr: document.getElementById('wQrOverride') ? document.getElementById('wQrOverride').value : "default",
-  selfie: document.getElementById('wSelfieOverride') ? document.getElementById('wSelfieOverride').value : "default"
-}
+    shiftTime: document.getElementById('wShiftTime').value || "09:00",
+    tenantId: TID(),   // ✅ কমা যোগ করা হয়েছে
+    verifyOverride: {
+      qr: document.getElementById('wQrOverride') ? document.getElementById('wQrOverride').value : "default",
+      selfie: document.getElementById('wSelfieOverride') ? document.getElementById('wSelfieOverride').value : "default"
+    }
   };
 
   if(editingWorkerId) {
