@@ -26,7 +26,7 @@ async function initAdmin(){
         localStorage.setItem("tenantId", ud.tenantId || "");
         localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
         // ✅ NEW: tenantWhatsapp সেভ (Unique Amount হিসাবের জন্য)
-        localStorage.setItem("tenantWhatsapp", ud.whatsapp || "");
+                if(ud.whatsapp) localStorage.setItem("tenantWhatsapp", ud.whatsapp);
       }
     }
   } catch(e) { 
@@ -2843,12 +2843,34 @@ async function getTenantDoc() {
 async function loadSubscriptionTab() {
   try {
     const t = await getTenantDoc();
+
+    // ✅ tenants ডকুমেন্ট থেকে whatsapp নেওয়া (users ডকুমেন্টে না থাকলেও কাজ করবে)
+    if(t) {
+      const waVal = t.whatsapp || t.phone || localStorage.getItem("tenantWhatsapp") || "";
+      if(waVal) {
+        window._tenantWhatsapp = waVal;
+        localStorage.setItem("tenantWhatsapp", waVal);
+      }
+    }
+
+    // পুরনো অ্যাডমিনের users ডকুমেন্টে whatsapp না থাকলে সেটি বসিয়ে দেওয়া
+    try {
+      const uid = firebase.auth().currentUser?.uid;
+      if(uid && t && t.whatsapp) {
+        const uRef = firebase.firestore().collection("users").doc(uid);
+        const uSnap = await uRef.get();
+        if(uSnap.exists && !uSnap.data().whatsapp) {
+          await uRef.update({ whatsapp: t.whatsapp });
+        }
+      }
+    } catch(e) {}
+
     const plansDoc = await firebase.firestore().collection("settings").doc("plans").get();
     
     // ✅ plans লোড করা
     const plans = (plansDoc.exists && plansDoc.data().plans) ? plansDoc.data().plans : DEFAULT_PLANS;
 
-    // ✅ ২.৫: _cachedPlans সেট করা (এখানে যোগ করা হলো)
+    // ✅ ২.৫: _cachedPlans সেট করা
     window._cachedPlans = plans;
 
     // Populate plan select
@@ -2892,7 +2914,7 @@ function updateSubAmount() {
     const planKey = document.getElementById("subPlan")?.value;
     const durKey = document.getElementById("subDuration")?.value;
     if(!planKey || !durKey) return;
-    const wa = localStorage.getItem("tenantWhatsapp") || "00";
+        const wa = window._tenantWhatsapp || localStorage.getItem("tenantWhatsapp") || "00";
     const baseMonthly = (window._cachedPlans?.[planKey]?.priceMonthly) ?? (DEFAULT_PLANS[planKey]?.priceMonthly || 0);
     const months = DURATION_MONTHS[durKey] || 1;
     const baseTotal = baseMonthly * months;
