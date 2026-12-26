@@ -209,28 +209,20 @@ async function addSite(){
   const lng = document.getElementById('siteLng').value;
   const radius = document.getElementById('siteRadius').value;
   const imgUrl = document.getElementById('siteImgPreview').dataset.url || "";
-  
+
   if(!name || !lat || !lng) return alert("Name, Lat, Lng required!");
-  
+
   const siteData = {
-    name: name, address: addr, lat: parseFloat(lat), lng: parseFloat(lng),
-    radius: parseInt(radius)||100, imageUrl: imgUrl, updatedAt: Date.now(),tenantId: TID()
+    name: name,
+    address: addr,
+    lat: parseFloat(lat),
+    lng: parseFloat(lng),
+    radius: parseInt(radius) || 100,
+    imageUrl: imgUrl,
+    updatedAt: Date.now(),
+    tenantId: TID()
   };
 
-try {
-  const t = await getTenantDoc();
-  if(t && t.expiresAt && t.expiresAt < Date.now()) {
-    const nav = document.querySelector("nav.tabs");
-    if(nav && !document.getElementById("expBanner")) {
-      const b = document.createElement("div");
-      b.id = "expBanner";
-      b.style.cssText = "background:#ef4444; color:white; padding:8px; text-align:center; font-size:13px; font-weight:bold;";
-      b.textContent = "⚠️ আপনার সাবস্ক্রিপশনের মেয়াদ শেষ! 💳 Subscription ট্যাব থেকে রিনিউ করুন।";
-      nav.parentNode.insertBefore(b, nav);
-    }
-  }
-} catch(e) {}
-  
   if(editingSiteId) {
     await firebase.firestore().collection("sites").doc(editingSiteId).update(siteData);
     alert("Site Updated!");
@@ -239,11 +231,10 @@ try {
     await firebase.firestore().collection("sites").add(siteData);
     alert("Site saved!");
   }
-  
+
   loadSites();
   resetSiteForm();
 }
-
 function resetSiteForm() {
   document.getElementById('siteName').value = '';
   document.getElementById('siteAddr').value = '';
@@ -257,10 +248,13 @@ function resetSiteForm() {
 }
 
 async function loadSites(){
-  const s = await firebase.firestore().collection("sites").where("tenant Id","==",TID()).get();
+  const s = await firebase.firestore().collection("sites")
+    .where("tenantId", "==", TID())
+    .get();
+
   let html = "";
   let options = "";
-  
+
   s.docs.forEach(d => {
     const x = d.data();
     html += `<div class="row">
@@ -272,12 +266,12 @@ async function loadSites(){
     </div>`;
     options += `<option value="${d.id}">${x.name}</option>`;
   });
-  
+
   document.getElementById('sitesList').innerHTML = html;
   document.getElementById('attSite').innerHTML = options;
   document.getElementById('qrSite').innerHTML = options;
   document.getElementById('assignSite').innerHTML = options;
- document.getElementById('quickAssignSite').innerHTML = options;
+  document.getElementById('quickAssignSite').innerHTML = options;
 }
 
 function editSite(id, lat, lng, name, address, radius, imgUrl) {
