@@ -1045,34 +1045,33 @@ function startWatchingLocation(siteLat, siteLng) {
     const dist = distanceInMeters(lat, lng, siteLat, siteLng);
     window._lastKnownDist = dist; // ✅ stopWork()-এর ফলব্যাকের জন্য
     document.getElementById("distanceText").textContent = `Distance: ${dist.toFixed(0)} meters (Radius: ${currentSite.radius}m)`;
-
+    
+    // ===== Start বাটন এনাবল/ডিজেবল + Shift Time চেক =====
     const startBtn = document.getElementById("startBtn");
-    const stopBtn = document.getElementById("stopBtn");
     const startVisible = startBtn && startBtn.style.display !== "none";
-
-    // ===== Start বাটন (শুধু দৃশ্যমান থাকলে) =====
-    if(startVisible && startBtn.textContent.includes("Start")) {
-      if(dist <= currentSite.radius) {
-        const now = new Date();
-        const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
-        const shiftTime = currentWorkerData.shiftTime || "09:00";
-        if(currentTime < shiftTime) {
-          startBtn.disabled = true;
-          startBtn.style.opacity = "0.5";
-          document.getElementById("statusText").textContent = `Your shift starts at ${shiftTime}`;
-        } else {
-          startBtn.disabled = false;
-          startBtn.style.opacity = "1";
-          document.getElementById("statusText").textContent = "Ready to start";
-        }
-      } else {
+    
+    if(startVisible && dist <= currentSite.radius && startBtn.textContent.includes("Start")) {
+      const now = new Date();
+      const currentTime = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+      const shiftTime = currentWorkerData.shiftTime || "09:00";
+      
+      if(currentTime < shiftTime) {
         startBtn.disabled = true;
         startBtn.style.opacity = "0.5";
-        document.getElementById("statusText").textContent = "Too far from site";
+        document.getElementById("statusText").textContent = `Your shift starts at ${shiftTime}`;
+      } else {
+        startBtn.disabled = false;
+        startBtn.style.opacity = "1";
+        document.getElementById("statusText").textContent = "Ready to start";
       }
+    } else if(startVisible && dist > currentSite.radius && startBtn.textContent.includes("Start")) {
+      startBtn.disabled = true;
+      startBtn.style.opacity = "0.5";
+      document.getElementById("statusText").textContent = "Too far from site";
     }
 
-    // ===== Stop বাটন (দৃশ্যমান থাকলে) =====
+    // ===== ✅ Stop Work বাটনেও Geo-Fence চেক =====
+    const stopBtn = document.getElementById("stopBtn");
     if(stopBtn && stopBtn.style.display !== "none") {
       if(dist > currentSite.radius) {
         stopBtn.disabled = true;
@@ -1085,6 +1084,51 @@ function startWatchingLocation(siteLat, siteLng) {
         stopBtn.textContent = "⏹ Stop Work";
         document.getElementById("statusText").textContent = "Working...";
       }
+    }
+
+    // ===== ✅ QR ও Selfie বাটনেও Geo-Fence লক =====
+    const qrBtn = document.getElementById("qrScanBtn");
+    const selfieBtn = document.getElementById("selfieBtn");
+    const geoWarn = document.getElementById("geoVerifyWarning");
+
+    if(dist > currentSite.radius) {
+      if(qrBtn) {
+        qrBtn.disabled = true;
+        qrBtn.style.opacity = "0.5";
+        qrBtn.textContent = "⛔ Too Far — Come to Site for QR";
+      }
+      if(selfieBtn) {
+        selfieBtn.disabled = true;
+        selfieBtn.style.opacity = "0.5";
+        selfieBtn.textContent = "⛔ Too Far — Come to Site for Selfie";
+      }
+      if(geoWarn) {
+        geoWarn.style.display = "block";
+        geoWarn.textContent = `⛔ আপনি সাইট থেকে ${dist.toFixed(0)}m দূরে! QR বা সেলফি নেওয়ার আগে সাইটের ${currentSite.radius}m রেডিয়াসে ফিরে আসুন।`;
+      }
+      // স্ক্যানার খোলা থাকলে সাথে সাথে বন্ধ করে দাও
+      if(typeof qrScanner !== "undefined" && qrScanner) {
+        try {
+          qrScanner.stop().then(() => {
+            qrScanner = null;
+            const r = document.getElementById("reader");
+            if(r) r.style.display = "none";
+            alert("⛔ আপনি রেডিয়াসের বাইরে চলে গেছেন! QR স্ক্যানার বন্ধ করা হয়েছে।");
+          }).catch(()=>{});
+        } catch(e) {}
+      }
+    } else {
+      if(qrBtn) {
+        qrBtn.disabled = false;
+        qrBtn.style.opacity = "1";
+        qrBtn.textContent = "📷 Scan QR";
+      }
+      if(selfieBtn) {
+        selfieBtn.disabled = false;
+        selfieBtn.style.opacity = "1";
+        selfieBtn.textContent = "🤳 Take Selfie";
+      }
+      if(geoWarn) geoWarn.style.display = "none";
     }
     
   }, err => {
@@ -1099,7 +1143,6 @@ function startWatchingLocation(siteLat, siteLng) {
     }, 30000);
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
 }
-
 function goToSite() {
   if(!currentSite || !currentSite.lat || !currentSite.lng) {
     return alert("Site location not found! Please contact admin.");
@@ -1766,7 +1809,41 @@ let qrScanner = null;
 let isQrVerified = false;
 let isSelfieVerified = false;
 
+// ============ LIVE GEO-FENCE CHECK FOR QR/SELFIE ============
+async function getLiveGeoStatus() {
+  const radius = (currentSite && parseFloat(currentSite.radius)) || 100;
+  let dist = (typeof window._lastKnownDist === "number") ? window._lastKnownDist : null;
+
+  try {
+    const pos = await new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 6000, maximumAge: 3000 });
+    });
+    dist = distanceInMeters(
+      pos.coords.latitude, pos.coords.longitude,
+      parseFloat(currentSite.lat), parseFloat(currentSite.lng)
+    );
+    window._lastKnownDist = dist;
+  } catch(e) {}
+
+  if(dist === null) {
+    return { ok: false, dist: null, radius, msg: "📍 লোকেশন যাচাই করা যাচ্ছে না! GPS চালু করে আবার চেষ্টা করুন।" };
+  }
+  if(dist > radius) {
+    return { ok: false, dist, radius, msg: `⛔ আপনি সাইট থেকে ${dist.toFixed(0)} মিটার দূরে আছেন!\nQR স্ক্যান বা সেলফি নিতে সাইটের ${radius}m রেডিয়াসের ভেতরে ফিরে আসুন।` };
+  }
+  return { ok: true, dist, radius };
+}
+
+// ✅ Selfie বাটনের জন্য Geo-Checked ওপেনার
+async function openSelfieCamera() {
+  const geo = await getLiveGeoStatus();
+  if(!geo.ok) return alert(geo.msg);
+  document.getElementById("selfieInput").click();
+}
+
 function scanQR() {
+ const geo = await getLiveGeoStatus();
+  if(!geo.ok) return alert(geo.msg);
   if(qrScanner) return;
   document.getElementById("reader").style.display = "block";
   qrScanner = new Html5Qrcode("reader");
@@ -1796,6 +1873,12 @@ function scanQR() {
 async function uploadSelfie(event) {
   const file = event.target.files[0];
   if(!file) return;
+// ✅ Geo-Fence ডাবল চেক (কেউ ফাইল ইনপুট বাইপাস করলেও আটকাবে)
+  const geo = await getLiveGeoStatus();
+  if(!geo.ok) {
+    event.target.value = "";
+    return alert(geo.msg);
+  }
   
   document.getElementById("selfieStatus").textContent = "Uploading...";
   
