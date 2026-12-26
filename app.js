@@ -334,11 +334,14 @@ async function addWorker(){
   const salType = document.getElementById('wSalType').value;
   const rate = parseFloat(document.getElementById('wRate').value);
   const imgUrl = document.getElementById('wImgPreview').dataset.url || "";
+  const pinVal = document.getElementById('wPin') ? document.getElementById('wPin').value.trim() : "";
   
   if(!name || !wa || !rate) return alert("Fill all fields!");
+  if(pinVal && !/^\d{4,6}$/.test(pinVal)) return alert("PIN ৪ থেকে ৬ ডিজিটের সংখ্যা হতে হবে!");
 
+  // নতুন ওয়ার্কার যোগ করার ক্ষেত্রে চেকগুলো
   if(!editingWorkerId) {
-    // ১. Worker Limit চেক
+    // ১. Subscription Worker Limit চেক
     const t = await getTenantDoc();
     if(t) {
       const cnt = (await firebase.firestore().collection("workers").where("tenantId","==",TID()).get()).size;
@@ -347,13 +350,14 @@ async function addWorker(){
       }
     }
 
-    // ২. ডুপ্লিকেট চেক + সরাসরি এডিট অপশন
+    // ২. একই নাম্বার আগে থেকে আছে কি না
     const existing = await firebase.firestore().collection("workers")
       .where("tenantId", "==", TID()).get();
-    const dupDoc = existing.docs.find(d => String(d.data().whatsapp) === String(wa));
-    if(dupDoc) {
-      const goEdit = confirm("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন!\n\nআপনি কি তাকে এডিট করতে চান?");
+    const dup = existing.docs.some(d => String(d.data().whatsapp) === String(wa));
+    if(dup) {
+      const goEdit = confirm("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন!\n\nতাকে কি এডিট করতে চান?");
       if(goEdit) {
+        const dupDoc = existing.docs.find(d => String(d.data().whatsapp) === String(wa));
         const d = dupDoc.data();
         editWorker(dupDoc.id, d.name, d.whatsapp, d.workerType||"", d.salaryType, d.rate, d.imageUrl||"");
       }
@@ -361,6 +365,7 @@ async function addWorker(){
     }
   }
   
+  // workerData তৈরি
   const workerData = {
     name: name, 
     whatsapp: wa, 
@@ -382,10 +387,11 @@ async function addWorker(){
   };
 
   if(editingWorkerId) {
+    if(pinVal) workerData.pin = pinVal; // ✅ PIN পরিবর্তন করা হয়েছে
     await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
     alert("✅ Worker Updated!");
   } else {
-    workerData.pin = "1234";
+    workerData.pin = pinVal || "1234"; // ✅ নতুন ওয়ার্কারের PIN
     workerData.active = true;
     workerData.joinedAt = Date.now();
     await firebase.firestore().collection("workers").add(workerData);
@@ -394,7 +400,6 @@ async function addWorker(){
   
   await loadWorkers();
   resetWorkerForm();
-  document.getElementById('workersList').scrollIntoView({ behavior: 'smooth' });
 }
 
 function resetWorkerForm() {
@@ -410,6 +415,9 @@ function resetWorkerForm() {
   document.getElementById('cancelWorkerBtn').style.display = "none";
   if(document.getElementById('wQrOverride')) document.getElementById('wQrOverride').value = 'default';
   if(document.getElementById('wSelfieOverride')) document.getElementById('wSelfieOverride').value = 'default';
+
+  // ✅ নতুন যোগ করা PIN রিসেট লাইন
+  if(document.getElementById('wPin')) document.getElementById('wPin').value = '';
 }
 
 async function loadWorkers(){
@@ -524,7 +532,6 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   document.getElementById('wSalType').value = salType;
   document.getElementById('wRate').value = rate;
 
-  // Firestore থেকে সম্পূর্ণ ডেটা লোড
   try {
     const wDoc = await firebase.firestore().collection("workers").doc(id).get();
     if(wDoc.exists) {
@@ -534,6 +541,8 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
       if(document.getElementById('wQuarterHr')) document.getElementById('wQuarterHr').value = wd.quarterHr || 2;
       if(document.getElementById('wOtHr')) document.getElementById('wOtHr').value = wd.otHr || 8;
       if(document.getElementById('wShiftTime')) document.getElementById('wShiftTime').value = wd.shiftTime || "09:00";
+      // ✅ বর্তমান PIN লোড করা হলো
+      if(document.getElementById('wPin')) document.getElementById('wPin').value = wd.pin || "1234";
 
       const ov = wd.verifyOverride || {};
       if(document.getElementById('wQrOverride')) document.getElementById('wQrOverride').value = ov.qr || 'default';
@@ -550,20 +559,14 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
     document.getElementById('wImgPreview').dataset.url = '';
   }
 
-  // অ্যাসাইন করা সাইট খোঁজা
   try {
     const assignSnap = await firebase.firestore().collection("assignments")
-      .where("workerId", "==", id)
-      .orderBy("assignedAt", "desc")
-      .limit(1).get();
-      
+      .where("workerId", "==", id).orderBy("assignedAt", "desc").limit(1).get();
     if (!assignSnap.empty) {
       const currentSiteId = assignSnap.docs[0].data().siteId;
       document.getElementById('quickAssignSite').value = currentSiteId;
       const siteDoc = await firebase.firestore().collection("sites").doc(currentSiteId).get();
-      if(siteDoc.exists) {
-        document.getElementById('quickAssignRadius').value = siteDoc.data().radius || 100;
-      }
+      if(siteDoc.exists) document.getElementById('quickAssignRadius').value = siteDoc.data().radius || 100;
     } else {
       document.getElementById('quickAssignSite').selectedIndex = 0;
       document.getElementById('quickAssignRadius').value = 100;
