@@ -224,6 +224,7 @@ async function cropAndUpload(e) {
 
 // ============ SITES (Add, Edit, Delete) ============
 async function addSite(){
+  if(!hasPerm('canSites')) return alert("⛔ সাইট পরিবর্তনের অনুমতি নেই!");
   const name = document.getElementById('siteName').value;
   const addr = document.getElementById('siteAddr').value;
   const lat = document.getElementById('siteLat').value;
@@ -252,6 +253,8 @@ async function addSite(){
     await firebase.firestore().collection("sites").add(siteData);
     alert("Site saved!");
   }
+
+   await logAudit("site_saved", name, "");
 
   loadSites();
   resetSiteForm();
@@ -351,6 +354,7 @@ async function deleteSite(id) {
 
 // ============ WORKERS (Add, Edit, Delete) ============
 async function addWorker(){
+ if(!hasPerm('canWorkers')) return alert("⛔ ওয়ার্কার পরিবর্তনের অনুমতি নেই!");
   const name = document.getElementById('wName').value;
   const wa = document.getElementById('wWa').value;
   const type = document.getElementById('wType').value;
@@ -420,6 +424,8 @@ async function addWorker(){
     await firebase.firestore().collection("workers").add(workerData);
     alert("✅ Worker Added!");
   }
+  
+  await logAudit("worker_saved", name, wa);
   
   await loadWorkers();
   resetWorkerForm();
@@ -642,6 +648,7 @@ async function resetPin(){
 }
 
 async function manualAttendance(){
+ if(!hasPerm('canAttendance')) return alert("⛔ অ্যাটেনডেন্সের অনুমতি নেই!");
   const date = document.getElementById('attDate').value;
   const workerId = document.getElementById('attWorker').value;
   const siteId = document.getElementById('attSite').value;
@@ -676,6 +683,8 @@ async function manualAttendance(){
     
     loadAttendance();
     
+ await logAudit("attendance_manual", workerId, date + " " + status);
+  
   } catch(e) {
     alert("Error: " + e.message);
   }
@@ -749,6 +758,7 @@ function closeEditAttModal() {
 
 // Update Attendance in DB
 async function updateAttendance() {
+if(!hasPerm('canAttendance')) return alert("⛔ অ্যাটেনডেন্সের অনুমতি নেই!");
   const id = document.getElementById('editAttId').value;
   const newStatus = document.getElementById('editAttStatus').value;
   
@@ -758,12 +768,15 @@ async function updateAttendance() {
     manual: true // এডিট করলে সেটি ম্যানুয়াল হিসেবে গণ্য হবে
   });
   
+ await logAudit("attendance_updated", id, newStatus);
+  
   alert("Attendance updated successfully!");
   closeEditAttModal();
   loadAttendance();
 }
 
 async function addHoliday(){
+ if(!hasPerm('canQRHoliday')) return alert("⛔ ছুটি যোগের অনুমতি নেই!");
   const date = document.getElementById('holDate').value;
   const name = document.getElementById('holName').value;
   const paid = document.getElementById('holPaid').checked;
@@ -771,6 +784,7 @@ async function addHoliday(){
   if(!date || !name) return alert("Enter date and name");
   await firebase.firestore().collection("holidays").add({ date, name, paid ,tenantId: TID()});
   alert("Holiday added!"); loadHolidays();
+  await logAudit("holiday_added", date, name);
 }
 
 async function loadHolidays(){
@@ -811,6 +825,7 @@ async function loadSettings(){
 }
 
 async function generateQR(){
+ if(!hasPerm('canQRHoliday')) return alert("⛔ QR তৈরির অনুমতি নেই!");
   const siteId = document.getElementById('qrSite').value;
   if(!siteId) return alert("Please select a site!");
   
@@ -839,7 +854,9 @@ async function generateQR(){
     
   } catch(e) {
     qrBox.innerHTML = `<p style="color: red;">Error: ${e.message}</p>`;
-  }
+
+   }
+   await logAudit("qr_generated", siteId, code);
 }
 
 // গ্লোবাল ভেরিয়েবল
@@ -1936,6 +1953,7 @@ async function uploadSelfie(event) {
 
 // ============ LEDGER LOGIC ============
 async function addLedgerEntry() {
+ if(!hasPerm('canLedgerWrite')) return alert("⛔ টাকা লেনদেনের অনুমতি নেই!");
   const workerId = document.getElementById('ledgerWorker').value;
   const type = document.getElementById('ledgerType').value;
   const amount = parseFloat(document.getElementById('ledgerAmount').value);
@@ -1950,11 +1968,12 @@ async function addLedgerEntry() {
     createdAt: Date.now(),tenantId: TID()
   });
 
+  await logAudit("ledger_added", workerId, type + " ₹" + amount);
   alert("Entry added! Worker needs to verify this.");
   document.getElementById('ledgerAmount').value = '';
   document.getElementById('ledgerNote').value = '';
   loadLedger();
-}
+  }
 
 async function loadLedger() {
   const snap = await firebase.firestore().collection("ledger").where("tena ntld","==",TID()).orderBy("create dAt","desc").limit(50).get();
