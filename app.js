@@ -990,6 +990,9 @@ setInterval(() => {
 }
 
 async function checkVerificationSettings() {
+  // ✅ tenantId ঠিকভাবে বের করা হলো (এরর সমাধান)
+  const tenantId = (currentWorkerData && currentWorkerData.tenantId) || (typeof TID === 'function' ? TID() : "") || "";
+
   const settingsDoc = await firebase.firestore().collection("settings").doc(tenantId).get();
   if(!settingsDoc.exists) return;
   
@@ -1011,8 +1014,7 @@ async function checkVerificationSettings() {
   if(showVerification) {
     document.getElementById("verificationSection").style.display = "block";
   }
- }
-
+}
 function startWatchingLocation(siteLat, siteLng) {
   if(!navigator.geolocation) return alert("GPS not supported");
   
@@ -1174,6 +1176,9 @@ async function startWork() {
     }
   }
 
+  // ✅ tenantId ঠিকভাবে বের করা হলো (এরর সমাধান)
+  const tenantId = (currentWorkerData && currentWorkerData.tenantId) || (typeof TID === 'function' ? TID() : "") || "";
+
   // ১. ভেরিফিকেশন চেক (Global + Per-Worker Override)
   const settingsDoc = await firebase.firestore().collection("settings").doc(tenantId).get();
   if (settingsDoc.exists) {
@@ -1191,15 +1196,15 @@ async function startWork() {
   const today = new Date().toISOString().slice(0, 10);
 
   startTime = Date.now();
-const docRef = await firebase.firestore().collection("attendance").add({
-  workerId: workerId,
-  siteId: currentSite.id,
-  date: today,
-  startTime: startTime,
-  status: "present",
-  createdAt: Date.now(),
-  tenantId: currentWorkerData.tenantId || ""
-});
+  const docRef = await firebase.firestore().collection("attendance").add({
+    workerId: workerId,
+    siteId: currentSite.id,
+    date: today,
+    startTime: startTime,
+    status: "present",
+    createdAt: Date.now(),
+    tenantId: tenantId
+  });
 
   currentAttendanceDocId = docRef.id;
 
@@ -1210,7 +1215,6 @@ const docRef = await firebase.firestore().collection("attendance").add({
 
   startTimer();
 }
-
 function startTimer() {
   if(timerInterval) clearInterval(timerInterval);
   
