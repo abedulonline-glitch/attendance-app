@@ -1888,9 +1888,11 @@ async function openSelfieCamera() {
   document.getElementById("selfieInput").click();
 }
 
-function scanQR() {
- const geo = await getLiveGeoStatus();
+async function scanQR() {
+  // ✅ Geo-Fence চেক: রেডিয়াসের বাইরে থাকলে ক্যামেরা খুলবে না
+  const geo = await getLiveGeoStatus();
   if(!geo.ok) return alert(geo.msg);
+
   if(qrScanner) return;
   document.getElementById("reader").style.display = "block";
   qrScanner = new Html5Qrcode("reader");
@@ -1899,24 +1901,33 @@ function scanQR() {
     { facingMode: "environment" },
     { fps: 10, qrbox: 250 },
     async (decodedText) => {
-      // QR স্ক্যান সফল হলে
-      await qrScanner.stop();
+      // QR স্ক্যান সফল হলে ক্যামেরা বন্ধ করা
+      try {
+        await qrScanner.stop();
+      } catch(e) {}
       qrScanner = null;
-      document.getElementById("reader").style.display = "none";
+      const readerEl = document.getElementById("reader");
+      if(readerEl) {
+        readerEl.style.display = "none";
+        readerEl.innerHTML = "";
+      }
       
-      // এখানে ডেটাবেসের সাথে QR কোড মিলানো হবে
-      const snap = await firebase.firestore().collection("qr_codes").where("code", "==", decodedText).get();
+      // ডেটাবেসের সাথে QR কোড মিলানো
+      const snap = await firebase.firestore().collection("qr_codes")
+        .where("code", "==", decodedText).get();
       if(!snap.empty) {
         isQrVerified = true;
-        document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981;'>✅ QR Verified!</p>";
+        document.getElementById("qrVerifyBox").innerHTML = "<p style='color:#10b981; font-weight:bold;'>✅ QR Verified!</p>";
       } else {
-        alert("Invalid QR Code!");
+        alert("❌ Invalid QR Code!");
       }
     },
-    (error) => { console.log(error); }
+    (error) => { 
+      // ক্যামেরা চলাকালীন QR না পেলে বারবার লগ আসে, তাই এটি শুধু console-এ রাখা হয়েছে
+      console.log(error); 
+    }
   ).catch(err => alert("Camera error: " + err));
 }
-
 async function uploadSelfie(event) {
   const file = event.target.files[0];
   if(!file) return;
