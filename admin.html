@@ -64,7 +64,9 @@
   <button onclick="showTab('ledger')">Ledger</button>
   <button onclick="showTab('holidays')">Holidays</button>
   <button onclick="showTab('qr')">QR Code</button>
- <button onclick="showTab('subscription')">💳 Subscription</button>
+  <button onclick="showTab('subscription')">💳 Subscription</button>
+  <button onclick="showTab('team')">👥 Team</button>
+  <button onclick="showTab('activity')">📜 Activity</button>
   <button onclick="showTab('settings')">Settings</button>
 </nav>
 
@@ -359,6 +361,47 @@
     <div id="alertsModalContent">Loading...</div>
   </div>
 </div>
+
+  <!-- Team / Managers Tab -->
+  <section id="tab-team" class="tab">
+    <h3>👥 Manage Managers</h3>
+    <div style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
+      <h4 style="margin:0 0 10px 0; color:#60a5fa;">➕ Add New Manager</h4>
+      <input type="text" id="mgrName" placeholder="ম্যানেজারের নাম">
+      <input type="email" id="mgrEmail" placeholder="ইমেইল (লগইনের জন্য)">
+      <input type="password" id="mgrPass" placeholder="পাসওয়ার্ড (৬+ অক্ষর)">
+      <input type="text" id="mgrWa" placeholder="WhatsApp (ঐচ্ছিক)">
+
+      <div style="background:#0f172a; padding:10px; border-radius:8px; margin:10px 0; border:1px solid #334155;">
+        <p style="font-size:12px; color:#60a5fa; margin:0 0 8px 0; font-weight:bold;">🔐 Permissions (টগল করুন)</p>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🏗 Sites <input type="checkbox" id="perm_canSites" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">👷 Workers (Add/Edit) <input type="checkbox" id="perm_canWorkers" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🔗 Assign <input type="checkbox" id="perm_canAssign" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">📋 Attendance <input type="checkbox" id="perm_canAttendance" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">💸 Ledger View <input type="checkbox" id="perm_canLedgerView" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px; color:#f59e0b;">💰 Ledger Write (Advance/Bonus) <input type="checkbox" id="perm_canLedgerWrite" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">📊 Reports/Salary <input type="checkbox" id="perm_canReports" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🚨 Alerts <input type="checkbox" id="perm_canAlerts" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; font-size:13px;">📱 QR & Holidays <input type="checkbox" id="perm_canQRHoliday" style="width:auto;"></label>
+      </div>
+
+      <button onclick="createManager()" style="background:#10b981;">➕ Create Manager</button>
+    </div>
+    <div id="managersList">Loading...</div>
+  </section>
+
+  <!-- Activity & Recovery Tab -->
+  <section id="tab-activity" class="tab">
+    <h3>📜 Activity Log & Recovery</h3>
+    <div style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
+      <h4 style="margin:0 0 10px 0; color:#f59e0b;">🗑️ Deleted Workers / Sites (Recovery)</h4>
+      <div id="trashList">Loading...</div>
+    </div>
+    <div style="background:#1e293b; padding:15px; border-radius:10px;">
+      <h4 style="margin:0 0 10px 0; color:#60a5fa;">📋 Audit Trail (Recent 100)</h4>
+      <div id="auditLogsList">Loading...</div>
+    </div>
+  </section>
 
 </main>
 
