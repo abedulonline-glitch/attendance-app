@@ -1414,25 +1414,108 @@ async function loadWorkerProfile(workerId) {
 }
 
 // Panic বাটনের লজিক
-async function triggerPanic() {
-  if(!confirm("আপনি কি নিশ্চিত যে আপনি ইমারজেন্সি অ্যালার্ট পাঠাতে চান?")) return;
-  
-  const workerId = localStorage.getItem("workerId");
-  
+// ============ PANIC BUTTON WITH VOICE RECORDING ============
+let panicMediaRecorder = null;
+let panicChunks = [];
+let panicVoiceBase64 = "";
+let panicRecTimer = null;
+
+function triggerPanic() {
+  document.getElementById("panicModal").style.display = "flex";
+}
+
+function closePanicModal() {
+  if(panicMediaRecorder && panicMediaRecorder.state === "recording") {
+    panicMediaRecorder.stop();
+  }
+  if(panicRecTimer) clearTimeout(panicRecTimer);
+  document.getElementById("panicModal").style.display = "none";
+  panicVoiceBase64 = "";
+  const playBtn = document.getElementById("panicPlayBtn");
+  if(playBtn) playBtn.style.display = "none";
+  document.getElementById("panicRecStatus").textContent = "🎙️ ভয়েস রেকর্ডিং (সর্বোচ্চ ১৫ সেকেন্ড)";
+}
+
+async function togglePanicRecording() {
+  const btn = document.getElementById("panicRecBtn");
+  const status = document.getElementById("panicRecStatus");
+
+  if(panicMediaRecorder && panicMediaRecorder.state === "recording") {
+    panicMediaRecorder.stop();
+    return;
+  }
+
   try {
-    // এখানে আমরা একটি ইমারজেন্সি কালেকশনে ডেটা পাঠাচ্ছি
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    panicChunks = [];
+    panicMediaRecorder = new MediaRecorder(stream);
+
+    panicMediaRecorder.ondataavailable = e => { if(e.data.size > 0) panicChunks.push(e.data); };
+    panicMediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      if(panicRecTimer) clearTimeout(panicRecTimer);
+      btn.textContent = "🎙️ Record Voice";
+
+      const blob = new Blob(panicChunks, { type: "audio/webm" });
+      if(blob.size > 300 * 1024) {
+        status.textContent = "⚠️ অডিও বড় হয়ে গেছে, ছোট রেকর্ড করুন";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        panicVoiceBase64 = reader.result.split(",")[1];
+        status.textContent = "✅ ভয়েস রেকর্ড হয়েছে";
+        const playBtn = document.getElementById("panicPlayBtn");
+        if(playBtn) playBtn.style.display = "block";
+      };
+      reader.readAsDataURL(blob);
+    };
+
+    panicMediaRecorder.start();
+    btn.textContent = "⏹ Stop Recording";
+    status.textContent = "🔴 Recording... (15s)";
+    panicRecTimer = setTimeout(() => {
+      if(panicMediaRecorder && panicMediaRecorder.state === "recording") panicMediaRecorder.stop();
+    }, 15000);
+
+  } catch(e) {
+    alert("মাইক্রোফোন পারমিশন দিন: " + e.message);
+  }
+}
+
+function playPanicPreview() {
+  if(!panicVoiceBase64) return;
+  const audio = new Audio("data:audio/webm;base64," + panicVoiceBase64);
+  audio.play();
+}
+
+async function sendPanicAlert() {
+  const reason = document.getElementById("panicReason").value;
+  const note = document.getElementById("panicNote").value.trim();
+  const workerId = localStorage.getItem("workerId");
+  const workerName = (currentWorkerData && currentWorkerData.name) || "";
+  const whatsapp = (currentWorkerData && currentWorkerData.whatsapp) || "";
+  const tenantId = (currentWorkerData && currentWorkerData.tenantId) || TID() || "";
+  const siteName = (currentSite && currentSite.name) || "";
+
+  let lat = null, lng = null;
+  if(workerMarker) {
+    const p = workerMarker.getLatLng();
+    lat = p.lat; lng = p.lng;
+  } else if(currentSite) {
+    lat = currentSite.lat; lng = currentSite.lng;
+  }
+
+  try {
     await firebase.firestore().collection("emergencies").add({
-      workerId: workerId,
+      workerId, workerName, whatsapp, siteName, tenantId,
+      reason, note, lat, lng,
+      voiceBase64: panicVoiceBase64 || "",
       time: Date.now(),
-      status: "pending",
-      tenantId: currentWorkerData.tenantId || ""
+      status: "pending"
     });
-    
-    alert("🚨 ইমারজেন্সি অ্যালার্ট অ্যাডমিনের কাছে পাঠানো হয়েছে!");
-    
-    // মোবাইলের ডায়ালার ওপেন করার জন্য (ঐচ্ছিক, চাইলে নম্বর বদলাতে পারেন)
-    // window.location.href = "tel:100"; 
-    
+    closePanicModal();
+    alert("🚨 ইমার্জেন্সি অ্যালার্ট অ্যাডমিনের কাছে পাঠানো হয়েছে!");
   } catch(e) {
     alert("Failed to send alert: " + e.message);
   }
