@@ -64,6 +64,7 @@
   <button onclick="showTab('ledger')">Ledger</button>
   <button onclick="showTab('holidays')">Holidays</button>
   <button onclick="showTab('qr')">QR Code</button>
+ <button onclick="showTab('subscription')">💳 Subscription</button>
   <button onclick="showTab('settings')">Settings</button>
 </nav>
 
@@ -296,6 +297,54 @@
     <input id="newPin" placeholder="New PIN (e.g. 1234)">
     <button onclick="resetPin()">Reset PIN</button>
   </section>
+
+<!-- Subscription Tab -->
+<section id="tab-subscription" class="tab">
+  <h3>💳 Subscription & Payment</h3>
+
+  <!-- Current Status -->
+  <div id="subStatusBox" style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
+    Loading subscription...
+  </div>
+
+  <!-- Choose Plan -->
+  <div style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
+    <h4 style="margin:0 0 10px 0; color:#60a5fa;">🔄 Renew / Upgrade Plan</h4>
+    <label style="font-size:12px; color:#94a3b8;">Select Plan</label>
+    <select id="subPlan" onchange="updateSubAmount()" style="width:100%; padding:8px; margin-bottom:10px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+      <option value="starter">Starter</option>
+      <option value="basic">Basic</option>
+      <option value="pro">Pro</option>
+      <option value="enterprise">Enterprise</option>
+    </select>
+
+    <label style="font-size:12px; color:#94a3b8;">Duration</label>
+    <select id="subDuration" onchange="updateSubAmount()" style="width:100%; padding:8px; margin-bottom:10px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+      <option value="monthly">Monthly (1 Month)</option>
+      <option value="quarterly">Quarterly (3 Months)</option>
+      <option value="halfyearly">Half-Yearly (6 Months)</option>
+      <option value="yearly">Yearly (12 Months)</option>
+    </select>
+
+    <div id="subAmountDisplay" style="margin:10px 0; font-size:18px; font-weight:bold; color:#10b981;">₹0</div>
+
+    <!-- QR & UPI App -->
+    <div id="subQrBox" style="text-align:center; margin:10px 0;"></div>
+    <button onclick="openUpiApp()" style="width:100%; padding:10px; background:#8b5cf6; border-radius:8px; margin-bottom:10px;">📲 Pay via GPay / PhonePe / Paytm</button>
+    <p style="font-size:12px; color:#f59e0b; margin:0 0 10px 0;">⚠️ ঠিক উপরের Unique Amount-টিই পাঠাতে হবে। UTR/Transaction ID অবশ্যই সেভ করুন।</p>
+
+    <!-- Submit Proof -->
+    <input type="text" id="subUtr" placeholder="UTR / Transaction ID" style="width:100%; margin-bottom:8px;">
+    <input type="file" id="subScreenshot" accept="image/*" style="width:100%; margin-bottom:8px; font-size:13px;">
+    <button onclick="submitSubscriptionRequest()" style="width:100%; padding:10px; background:#10b981; border-radius:8px; font-weight:bold;">✅ Submit Payment Proof</button>
+  </div>
+
+  <!-- Requests History -->
+  <div style="background:#1e293b; padding:15px; border-radius:10px;">
+    <h4 style="margin:0 0 10px 0; color:#60a5fa;">📜 Payment History</h4>
+    <div id="subRequestsList">Loading...</div>
+  </div>
+</section>
 </main>
 
 <!-- Image Crop Modal -->
