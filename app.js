@@ -2745,32 +2745,146 @@ function getSavedDeviceId() {
   return localStorage.getItem("deviceId") || "";
 }
 
+// ============ ALERTS & EMERGENCIES (ADMIN) ============
+let alertCheckInterval = null;
+
 async function loadSecurityAlerts() {
   try {
-    const snap = await firebase.firestore().collection("security_logs")
-      .where("tenantId", "==", TID())
-      .where("status", "==", "unread")
-      .orderBy("timestamp", "desc")
-      .limit(10).get();
-    
-    if(snap.empty) {
-      const badge = document.getElementById("securityBadge");
-      if(badge) badge.style.display = "none";
-      return;
-    }
-    
-    // localStorage-এ unread count রাখা
-    localStorage.setItem("unreadSecurityAlerts", snap.size.toString());
-    
-    // ব্যাজ দেখানো
+    const [secSnap, emSnap] = await Promise.all([
+      firebase.firestore().collection("security_logs")
+        .where("tenantId", "==", TID()).get(),
+      firebase.firestore().collection("emergencies")
+        .where("tenantId", "==", TID()).get()
+    ]);
+
+    const unreadLogs = secSnap.docs.filter(d => d.data().status === "unread");
+    const pendingEmergencies = emSnap.docs.filter(d => d.data().status === "pending");
+
+    const total = unreadLogs.length + pendingEmergencies.length;
     const badge = document.getElementById("securityBadge");
     if(badge) {
-      badge.style.display = "inline-block";
-      badge.textContent = snap.size;
+      if(total > 0) {
+        badge.style.display = "inline-block";
+        badge.textContent = total;
+      } else {
+        badge.style.display = "none";
+      }
     }
-    
-    console.log(`🚨 ${snap.size} unread security alerts`);
+    localStorage.setItem("unreadSecurityAlerts", total.toString());
+
+    // নতুন Panic এলে বিপ শব্দ
+    if(pendingEmergencies.length > (window._lastPanicCount || 0)) {
+      playAdminAlertSound();
+      if(!document.getElementById("alertsModal").style.display.includes("flex")) {
+        openAlertsModal();
+      }
+    }
+    window._lastPanicCount = pendingEmergencies.length;
+
+    if(!alertCheckInterval) {
+      alertCheckInterval = setInterval(loadSecurityAlerts, 15000);
+    }
   } catch(e) { console.log("security alerts load err", e); }
+}
+
+function playAdminAlertSound() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.3, 0.6].forEach(t => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.value = 880;
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + t);
+      osc.stop(ctx.currentTime + t + 0.2);
+    });
+  } catch(e) {}
+}
+
+async function openAlertsModal() {
+  document.getElementById("alertsModal").style.display = "flex";
+  await renderAlertsModalContent();
+}
+
+function closeAlertsModal() {
+  document.getElementById("alertsModal").style.display = "none";
+}
+
+async function renderAlertsModalContent() {
+  const box = document.getElementById("alertsModalContent");
+  box.innerHTML = "⏳ Loading...";
+  try {
+    const [secSnap, emSnap] = await Promise.all([
+      firebase.firestore().collection("security_logs").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("emergencies").where("tenantId","==",TID()).get()
+    ]);
+
+    const emergencies = emSnap.docs.filter(d => d.data().status === "pending")
+      .sort((a,b) => (b.data().time||0) - (a.data().time||0));
+    const logs = secSnap.docs.filter(d => d.data().status === "unread")
+      .sort((a,b) => (b.data().timestamp||0) - (a.data().timestamp||0));
+
+    let html = "";
+
+    if(emergencies.length === 0 && logs.length === 0) {
+      html = `<p style="color:#10b981; text-align:center; padding:20px;">✅ কোনো নতুন অ্যালার্ট নেই!</p>`;
+    }
+
+    // Emergencies
+    emergencies.forEach(d => {
+      const e = d.data();
+      const mapLink = e.lat && e.lng ? `https://www.google.com/maps?q=${e.lat},${e.lng}` : null;
+      const dt = new Date(e.time).toLocaleString();
+      html += `<div style="background:#450a0a; border:1px solid #ef4444; padding:10px; border-radius:8px; margin-bottom:10px;">
+        <div style="font-weight:bold; color:#fca5a5;">🚨 ${e.reason || "Emergency"} — ${e.workerName || "Worker"}</div>
+        <div style="font-size:12px; color:#fecaca;">📱 ${e.whatsapp || "—"} | 🏗 ${e.siteName || "—"} | 🕒 ${dt}</div>
+        ${e.note ? `<div style="font-size:12px; color:#fff; margin-top:4px;">📝 ${e.note}</div>` : ""}
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+          ${e.whatsapp ? `<a href="tel:${e.whatsapp}" style="padding:6px 10px; background:#10b981; color:#fff; border-radius:6px; text-decoration:none; font-size:12px;">📞 Call</a>` : ""}
+          ${mapLink ? `<a href="${mapLink}" target="_blank" style="padding:6px 10px; background:#3b82f6; color:#fff; border-radius:6px; text-decoration:none; font-size:12px;">🗺️ Map</a>` : ""}
+          ${e.voiceBase64 ? `<button onclick="playAlertVoice('${d.id}')" style="width:auto; padding:6px 10px; background:#8b5cf6; border-radius:6px; font-size:12px;">🔊 Play Voice</button>` : ""}
+          <button onclick="resolveEmergency('${d.id}')" style="width:auto; padding:6px 10px; background:#475569; border-radius:6px; font-size:12px;">✅ Resolve</button>
+        </div>
+      </div>`;
+    });
+
+    // Security logs
+    logs.forEach(d => {
+      const l = d.data();
+      const dt = new Date(l.timestamp || l.autoClosedAt || Date.now()).toLocaleString();
+      html += `<div style="background:#1e293b; border-left:4px solid #f59e0b; padding:10px; border-radius:6px; margin-bottom:8px;">
+        <div style="font-weight:bold; color:#fbbf24; font-size:13px;">⚠️ ${l.event || "Security Alert"}</div>
+        <div style="font-size:12px; color:#94a3b8;">${l.workerName || ""} ${l.whatsapp ? "("+l.whatsapp+")" : ""} | ${dt}</div>
+        <button onclick="markSecurityLogRead('${d.id}')" style="width:auto; margin-top:6px; padding:5px 10px; background:#10b981; border-radius:6px; font-size:12px;">✔ Mark Read</button>
+      </div>`;
+    });
+
+    box.innerHTML = html;
+  } catch(e) { box.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
+}
+
+async function resolveEmergency(docId) {
+  await firebase.firestore().collection("emergencies").doc(docId).update({ status: "resolved", resolvedAt: Date.now() });
+  await renderAlertsModalContent();
+  await loadSecurityAlerts();
+}
+
+async function markSecurityLogRead(docId) {
+  await firebase.firestore().collection("security_logs").doc(docId).update({ status: "read", readAt: Date.now() });
+  await renderAlertsModalContent();
+  await loadSecurityAlerts();
+}
+
+let alertVoiceCache = {};
+async function playAlertVoice(docId) {
+  if(!alertVoiceCache[docId]) {
+    const d = await firebase.firestore().collection("emergencies").doc(docId).get();
+    alertVoiceCache[docId] = d.data().voiceBase64 || "";
+  }
+  if(alertVoiceCache[docId]) {
+    new Audio("data:audio/webm;base64," + alertVoiceCache[docId]).play();
+  }
 }
 
 
