@@ -4,7 +4,6 @@ let viewingMonth = new Date().toISOString().slice(0, 7); // বর্তমা�
 let map, marker, cropper, currentCropType = null;
 let editingSiteId = null; 
 let editingWorkerId = null; // ওয়ার্কার এডিটের জন্য
-let currentLang = localStorage.getItem('appLang') || 'bn'; // ডিফল্ট বাংলা
 // ============ MULTI-TENANT HELPER ============
 function TID() {
   return localStorage.getItem("tenantId") || "";
