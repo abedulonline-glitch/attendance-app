@@ -484,6 +484,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <script src="firebase-config.js"></script>
 
+<!-- ✅ Locales ও i18n ইঞ্জিন (app.js-এর আগে অবশ্যই) -->
+<script src="locales.js"></script>
+<script src="i18n.js"></script>
+
+<script src="app.js"></script>
+
 <!-- app.js লোড না হলে বা SyntaxError থাকলে ধরা পড়বে -->
 <script>
 window.addEventListener('error', function(e) {
