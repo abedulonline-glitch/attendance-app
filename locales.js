@@ -3,6 +3,12 @@ const LOCALES = {
 
   // ==================== 🇧🇩 বাংলা (BN) ====================
   bn: {
+    "admin.worker_list_header": "📋 ওয়ার্কার লিস্ট ({count} জন)",
+    "admin.no_workers": "এখনো কোনো ওয়ার্কার নেই।",
+    "salary.hourly": "ঘণ্টা",
+    "salary.daily": "দৈনিক",
+    "salary.monthly": "মাসিক",
+    "worker.default_type": "শ্রমিক",
     "app.title": "অ্যাটেনডেন্স অ্যাপ",
     "admin.panel": "🛠 অ্যাডমিন প্যানেল",
     "admin.tenant": "টেন্যান্ট",
@@ -136,6 +142,12 @@ const LOCALES = {
 
   // ==================== 🇬🇧 English (EN) ====================
   en: {
+    "admin.worker_list_header": "📋 Worker List ({count} persons)",
+    "admin.no_workers": "No workers yet.",
+    "salary.hourly": "hourly",
+    "salary.daily": "daily",
+    "salary.monthly": "monthly",
+    "worker.default_type": "Labour",
     "app.title": "Attendance App",
     "admin.panel": "🛠 Admin Panel",
     "admin.tenant": "Tenant",
@@ -269,6 +281,12 @@ const LOCALES = {
 
   // ==================== 🇮🇳 हिन्दी (HI) ====================
   hi: {
+   "admin.worker_list_header": "📋 वर्कर सूची ({count} व्यक्ति)",
+    "admin.no_workers": "अभी कोई वर्कर नहीं है।",
+    "salary.hourly": "प्रति घंटा",
+    "salary.daily": "दैनिक",
+    "salary.monthly": "मासिक",
+    "worker.default_type": "श्रमिक",
     "app.title": "अटेंडेंस ऐप",
     "admin.panel": "🛠 एडमिन पैनल",
     "admin.tenant": "टेनेंट",
@@ -402,6 +420,12 @@ const LOCALES = {
 
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
   ur: {
+   "admin.worker_list_header": "📋 ورکرز کی فہرست ({count} افراد)",
+    "admin.no_workers": "ابھی کوئی ورکر نہیں ہے۔",
+    "salary.hourly": "فی گھنٹہ",
+    "salary.daily": "روزانہ",
+    "salary.monthly": "ماہانہ",
+    "worker.default_type": "مزدور",
     "app.title": "حاضری ایپ",
     "admin.panel": "🛠 ایڈمن پینل",
     "admin.tenant": "ٹیننٹ",
@@ -535,6 +559,12 @@ const LOCALES = {
 
   // ==================== 🇮🇳 தமிழ் (TA) ====================
   ta: {
+    "admin.worker_list_header": "📋 தொழிலாளர் பட்டியல் ({count} நபர்கள்)",
+    "admin.no_workers": "இன்னும் தொழிலாளர்கள் இல்லை.",
+    "salary.hourly": "மணிநேரம்",
+    "salary.daily": "தினசரி",
+    "salary.monthly": "மாதாந்திர",
+    "worker.default_type": "தொழிலாளர்",
     "app.title": "வருகை செயலி",
     "admin.panel": "🛠 நிர்வாக பேனல்",
     "admin.tenant": "குத்தகைதாரர்",
@@ -668,6 +698,12 @@ const LOCALES = {
 
   // ==================== 🇮🇳 తెలుగు (TE) ====================
   te: {
+    "admin.worker_list_header": "📋 కార్మికుల జాబితా ({count} మంది)",
+    "admin.no_workers": "ఇంకా కార్మికులు లేరు.",
+    "salary.hourly": "గంటకు",
+    "salary.daily": "రోజువారీ",
+    "salary.monthly": "నెలవారీ",
+    "worker.default_type": "కార్మికుడు",
     "app.title": "హాజరు యాప్",
     "admin.panel": "🛠 అడ్మిన్ ప్యానెల్",
     "admin.tenant": "టెనెంట్",
