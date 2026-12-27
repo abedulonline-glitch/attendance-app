@@ -55,6 +55,7 @@
 <nav class="tabs">
   <button onclick="showTab('sites')" data-i18n="nav.sites">Sites</button>
   <button onclick="showTab('workers')" data-i18n="nav.workers">Workers</button>
+  <button onclick="showTab('parties')" data-i18n="nav.parties">🏪 Parties</button>
   <button onclick="showTab('assign')" data-i18n="nav.assign">Assign</button>
   <button onclick="showTab('attendance')" data-i18n="nav.attendance">Attendance</button>
   <button onclick="showTab('salary')" data-i18n="nav.salary">Salary</button>
@@ -100,6 +101,19 @@
     <input id="wName" data-i18n-placeholder="admin.worker_name" placeholder="Worker Name">
     <input id="wWa" data-i18n-placeholder="admin.worker_wa" placeholder="WhatsApp (10 digit)">
 
+        <!-- Worker Mode (Site vs Market Visit) -->
+    <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
+      <h4 style="margin: 0 0 8px 0; font-size: 14px; color: #60a5fa;" data-i18n="admin.worker_mode">🧑‍💼 Worker Mode</h4>
+      <select id="wMode" onchange="toggleWorkerModeFields()" style="width:100%; padding:8px; border-radius:6px; background:#1e293b; color:#fff; border:1px solid #334155;">
+        <option value="site">🏗 Site Worker (Geo-fenced)</option>
+        <option value="market_visit">🛒 Market Visit Worker (Field)</option>
+      </select>
+      <div id="fuelRateBox" style="display:none; margin-top:8px;">
+        <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.fuel_rate_label">Fuel Rate (₹/km) — খালি রাখলে টেন্যান্ট ডিফল্ট</label>
+        <input type="number" id="wFuelRate" placeholder="e.g. 6" step="0.5" style="margin-top:4px;">
+      </div>
+    </div>
+    
     <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
       <h4 style="margin: 0 0 6px 0; font-size: 14px; color: #60a5fa;" data-i18n="admin.worker_pin">🔑 Worker Login PIN</h4>
       <input type="text" id="wPin" data-i18n-placeholder="admin.pin_ph" placeholder="PIN (ডিফল্ট 1234)" maxlength="6" inputmode="numeric" style="margin: 0;">
@@ -358,6 +372,38 @@
       <div id="auditLogsList">Loading...</div>
     </div>
   </section>
+
+    <!-- Parties (Shop Master) Tab -->
+  <section id="tab-parties" class="tab">
+    <h3 data-i18n="admin.add_party">🏪 Add / Edit Party (Shop)</h3>
+    <input id="partyName" data-i18n-placeholder="admin.party_name" placeholder="দোকানের নাম">
+    <input id="partyOwner" data-i18n-placeholder="admin.party_owner" placeholder="মালিকের নাম">
+    <input id="partyPhone" data-i18n-placeholder="admin.party_phone" placeholder="ফোন (১০ ডিজিট)" inputmode="numeric">
+    <input id="partyAddr" data-i18n-placeholder="admin.party_addr" placeholder="ঠিকানা">
+
+    <div class="map-controls">
+      <button onclick="getPartyLocation()" data-i18n="admin.my_loc">📍 My Location</button>
+      <span style="font-size:12px; color:#94a3b8;" data-i18n="admin.drag_pin">(Drag pin to set exact location)</span>
+    </div>
+    <div id="partyMap" style="height:250px; width:100%; border-radius:8px; margin-bottom:10px;"></div>
+    <div style="display:flex; gap:10px;">
+      <input id="partyLat" placeholder="Latitude" readonly style="background:#334155;">
+      <input id="partyLng" placeholder="Longitude" readonly style="background:#334155;">
+      <input id="partyRadius" placeholder="Radius (m)" value="50" type="number">
+    </div>
+
+    <label style="font-size:14px; margin-top:10px; display:block;" data-i18n="admin.party_photo">দোকানের ছবি:</label>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <input type="file" id="partyImgInput" accept="image/*" style="display:none;" onchange="loadImageForCrop(event, 'party')">
+      <button onclick="document.getElementById('partyImgInput').click()" style="width:auto;" data-i18n="admin.cam_gal">📷 Camera / Gallery</button>
+      <img id="partyImgPreview" class="img-preview">
+    </div>
+
+    <button onclick="addParty()" id="savePartyBtn" style="margin-top:20px; background:#10b981;" data-i18n="admin.save_party">Save Party</button>
+    <button onclick="resetPartyForm()" id="cancelPartyBtn" style="margin-top:10px; background:#ef4444; display:none;" data-i18n="admin.cancel_edit">Cancel Edit</button>
+    <div id="partiesList" style="margin-top:20px;"></div>
+  </section>
+
 </main>
 
 <!-- Modals (Alerts, Crop, EditAtt, Rate) আগের মতোই থাকবে -->
