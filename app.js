@@ -2093,28 +2093,6 @@ async function acceptPayment(ledgerId, amount) {
   loadCalendarAndSalary(workerId); // অ্যাডভান্স ও ক্লোজিং ব্যালেন্স আপডেটের জন্য
 }
 
-// ============ LANGUAGE SWITCHER ============
-function changeLanguage(lang) {
-  currentLang = lang;
-  localStorage.setItem('appLang', lang);
-  applyLanguage();
-}
-
-function applyLanguage() {
-  const elements = document.querySelectorAll('[data-i18n]');
-  elements.forEach(el => {
-    const key = el.getAttribute('data-i18n');
-    if(translations[currentLang] && translations[currentLang][key]) {
-      el.textContent = translations[currentLang][key];
-    }
-  });
-}
-
-// পেজ লোড হওয়ার সময় ভাষা সেট করা
-document.addEventListener("DOMContentLoaded", () => {
-  applyLanguage();
-});
-
 // ============ WORKER PAYMENT VERIFICATION ============
 async function loadPendingPayments(workerId) {
   try {
