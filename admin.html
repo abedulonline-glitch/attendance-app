@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin Dashboard</title>
+<title data-i18n="app.title">Admin Dashboard</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
@@ -32,13 +32,13 @@
 
 <body>
 <header>
-  <h2>🛠 Admin Panel</h2>
-  <p id="tenantBanner" style="color:#60a5fa; font-size:13px; margin:0;">Tenant: <span id="tenantNameDisplay">—</span></p>
+  <h2 data-i18n="admin.panel">🛠 Admin Panel</h2>
+  <p id="tenantBanner" style="color:#60a5fa; font-size:13px; margin:0;"><span data-i18n="admin.tenant">Tenant</span>: <span id="tenantNameDisplay">—</span></p>
   <div>
-    <button onclick="shareApp()" style="background: #8b5cf6; margin-right: 5px;">🔗 Share App</button>
-    <button onclick="firebase.auth().signOut().then(()=>location.href='index.html')">Logout</button>
+    <button onclick="shareApp()" style="background: #8b5cf6; margin-right: 5px;" data-i18n="admin.share">🔗 Share App</button>
+    <button onclick="firebase.auth().signOut().then(()=>location.href='index.html')" data-i18n="btn.logout">Logout</button>
     <button onclick="openAlertsModal()" style="background: #ef4444; margin-right: 5px; position: relative;">
-      🚨 Alerts
+      <span data-i18n="admin.alerts">🚨 Alerts</span>
       <span id="securityBadge" style="display:none; position:absolute; top:-5px; right:-5px; background:yellow; color:black; border-radius:50%; padding:2px 6px; font-size:10px; font-weight:bold;"></span>
     </button>
     <select onchange="changeLanguage(this.value)" style="width: auto; padding: 5px; background: transparent; border: 1px solid #3b82f6; color: white; border-radius: 5px; cursor: pointer;">
@@ -53,29 +53,29 @@
 </header>
 
 <nav class="tabs">
-  <button onclick="showTab('sites')">Sites</button>
-  <button onclick="showTab('workers')">Workers</button>
-  <button onclick="showTab('assign')">Assign</button>
-  <button onclick="showTab('attendance')">Attendance</button>
-  <button onclick="showTab('salary')">Salary</button>
-  <button onclick="showTab('ledger')">Ledger</button>
-  <button onclick="showTab('holidays')">Holidays</button>
-  <button onclick="showTab('qr')">QR Code</button>
-  <button onclick="showTab('subscription')">💳 Subscription</button>
-  <button onclick="showTab('team')">👥 Team</button>
-  <button onclick="showTab('activity')">📜 Activity</button>
-  <button onclick="showTab('settings')">Settings</button>
+  <button onclick="showTab('sites')" data-i18n="nav.sites">Sites</button>
+  <button onclick="showTab('workers')" data-i18n="nav.workers">Workers</button>
+  <button onclick="showTab('assign')" data-i18n="nav.assign">Assign</button>
+  <button onclick="showTab('attendance')" data-i18n="nav.attendance">Attendance</button>
+  <button onclick="showTab('salary')" data-i18n="nav.salary">Salary</button>
+  <button onclick="showTab('ledger')" data-i18n="nav.ledger">Ledger</button>
+  <button onclick="showTab('holidays')" data-i18n="nav.holidays">Holidays</button>
+  <button onclick="showTab('qr')" data-i18n="nav.qr">QR Code</button>
+  <button onclick="showTab('subscription')" data-i18n="nav.subscription">💳 Subscription</button>
+  <button onclick="showTab('team')" data-i18n="nav.team">👥 Team</button>
+  <button onclick="showTab('activity')" data-i18n="nav.activity">📜 Activity</button>
+  <button onclick="showTab('settings')" data-i18n="nav.settings">Settings</button>
 </nav>
 
 <main>
   <!-- Sites Tab -->
   <section id="tab-sites" class="tab active">
-    <h3>🏗 Add / Edit Site</h3>
-    <input id="siteName" placeholder="Site Name (e.g. Location-1 Party)">
-    <input id="siteAddr" placeholder="Address Details">
+    <h3 data-i18n="admin.add_site">🏗 Add / Edit Site</h3>
+    <input id="siteName" data-i18n-placeholder="admin.site_name" placeholder="Site Name (e.g. Location-1 Party)">
+    <input id="siteAddr" data-i18n-placeholder="admin.site_addr" placeholder="Address Details">
     <div class="map-controls">
-      <button onclick="getMyLocation()">📍 My Location</button>
-      <span style="font-size: 12px; color: #94a3b8; align-self: center;">(Drag pin to set exact location)</span>
+      <button onclick="getMyLocation()" data-i18n="admin.my_loc">📍 My Location</button>
+      <span style="font-size: 12px; color: #94a3b8; align-self: center;" data-i18n="admin.drag_pin">(Drag pin to set exact location)</span>
     </div>
     <div id="map"></div>
     <div style="display: flex; gap: 10px;">
@@ -83,37 +83,37 @@
       <input id="siteLng" placeholder="Longitude" readonly style="background: #334155;">
       <input id="siteRadius" placeholder="Radius (m)" value="100" type="number">
     </div>
-    <label style="font-size: 14px; margin-top: 10px; display: block;">Site Image:</label>
+    <label style="font-size: 14px; margin-top: 10px; display: block;" data-i18n="admin.site_img">Site Image:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
       <input type="file" id="siteImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'site')">
-      <button onclick="document.getElementById('siteImgInput').click()" style="width: auto;">📷 Camera / Gallery</button>
+      <button onclick="document.getElementById('siteImgInput').click()" style="width: auto;" data-i18n="admin.cam_gal">📷 Camera / Gallery</button>
       <img id="siteImgPreview" class="img-preview">
     </div>
-    <button onclick="addSite()" id="saveSiteBtn" style="margin-top: 20px; background: #10b981;">Save Site</button>
-    <button onclick="resetSiteForm()" id="cancelSiteBtn" style="margin-top: 10px; background: #ef4444; display: none;">Cancel Edit</button>
+    <button onclick="addSite()" id="saveSiteBtn" style="margin-top: 20px; background: #10b981;" data-i18n="admin.save_site">Save Site</button>
+    <button onclick="resetSiteForm()" id="cancelSiteBtn" style="margin-top: 10px; background: #ef4444; display: none;" data-i18n="admin.cancel_edit">Cancel Edit</button>
     <div id="sitesList" style="margin-top: 20px;"></div>
   </section>
 
   <!-- Workers Tab -->
   <section id="tab-workers" class="tab">
-    <h3>👷 Add / Edit Worker</h3>
-    <input id="wName" placeholder="Worker Name">
-    <input id="wWa" placeholder="WhatsApp (10 digit)">
+    <h3 data-i18n="admin.add_worker">👷 Add / Edit Worker</h3>
+    <input id="wName" data-i18n-placeholder="admin.worker_name" placeholder="Worker Name">
+    <input id="wWa" data-i18n-placeholder="admin.worker_wa" placeholder="WhatsApp (10 digit)">
 
     <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
-      <h4 style="margin: 0 0 6px 0; font-size: 14px; color: #60a5fa;">🔑 Worker Login PIN</h4>
-      <input type="text" id="wPin" placeholder="PIN (ডিফল্ট 1234)" maxlength="6" inputmode="numeric" style="margin: 0;">
-      <p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0;">ওয়ার্কার লগইনের জন্য ৪–৬ ডিজিটের PIN (খালি রাখলে ডিফল্ট 1234)</p>
+      <h4 style="margin: 0 0 6px 0; font-size: 14px; color: #60a5fa;" data-i18n="admin.worker_pin">🔑 Worker Login PIN</h4>
+      <input type="text" id="wPin" data-i18n-placeholder="admin.pin_ph" placeholder="PIN (ডিফল্ট 1234)" maxlength="6" inputmode="numeric" style="margin: 0;">
+      <p style="font-size: 11px; color: #94a3b8; margin: 4px 0 0 0;" data-i18n="admin.pin_help">ওয়ার্কার লগইনের জন্য ৪–৬ ডিজিটের PIN</p>
     </div>
 
     <div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-top: 20px; border: 1px solid #3b82f6;">
-      <h4 style="margin-top: 0;">🔗 Assign this Worker to a Site</h4>
+      <h4 style="margin-top: 0;" data-i18n="admin.assign_box">🔗 Assign this Worker to a Site</h4>
       <select id="quickAssignSite" style="margin-bottom: 10px;"></select>
       <input type="number" id="quickAssignRadius" placeholder="Radius (meters) e.g. 100" value="100" style="margin-bottom: 10px;">
-      <button onclick="quickAssign()" style="background: #8b5cf6;">Assign to Site</button>
+      <button onclick="quickAssign()" style="background: #8b5cf6;" data-i18n="admin.assign_btn">Assign to Site</button>
     </div>
 
-    <input id="wType" placeholder="Worker Type (Select or Type new)" list="workerTypes">
+    <input id="wType" data-i18n-placeholder="admin.worker_type" placeholder="Worker Type" list="workerTypes">
     <datalist id="workerTypes"></datalist>
 
     <select id="wSalType">
@@ -124,7 +124,7 @@
     <input id="wRate" placeholder="Rate ₹" type="number">
 
     <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
-      <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #60a5fa;">⏱️ Attendance Rules (Hours)</h4>
+      <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #60a5fa;" data-i18n="admin.att_rules">⏱️ Attendance Rules (Hours)</h4>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
         <input type="number" id="wFullHr" placeholder="Full Day (e.g. 8)" step="0.5" style="margin:0;">
         <input type="number" id="wHalfHr" placeholder="Half Day (e.g. 4)" step="0.5" style="margin:0;">
@@ -135,8 +135,8 @@
     </div>
 
     <div style="background: #0f172a; padding: 10px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155;">
-      <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #60a5fa;">📋 Verification Rules (Optional)</h4>
-      <p style="font-size: 11px; color: #94a3b8; margin: 0 0 10px 0;">Global = Admin Settings অনুযায়ী | ON = বাধ্যতামূলক | OFF = বন্ধ</p>
+      <h4 style="margin: 0 0 4px 0; font-size: 14px; color: #60a5fa;" data-i18n="admin.ver_rules">📋 Verification Rules (Optional)</h4>
+      <p style="font-size: 11px; color: #94a3b8; margin: 0 0 10px 0;" data-i18n="admin.ver_note">Global = Admin Settings অনুযায়ী | ON = বাধ্যতামূলক | OFF = বন্ধ</p>
       <div style="margin-bottom: 8px;">
         <label style="font-size: 12px; color: #94a3b8; display: block; margin-bottom: 4px;">QR Code</label>
         <select id="wQrOverride" style="width: 100%; padding: 6px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #334155;">
@@ -156,30 +156,30 @@
       <p style="font-size: 11px; color: #64748b; margin: 8px 0 0 0;">📍 GPS verification is always enabled (Global)</p>
     </div>
 
-    <label style="font-size: 14px; margin-top: 10px; display: block;">Worker Photo:</label>
+    <label style="font-size: 14px; margin-top: 10px; display: block;" data-i18n="admin.worker_photo">Worker Photo:</label>
     <div style="display: flex; align-items: center; gap: 10px;">
       <input type="file" id="wImgInput" accept="image/*" style="display: none;" onchange="loadImageForCrop(event, 'worker')">
-      <button onclick="document.getElementById('wImgInput').click()" style="width: auto;">📷 Camera / Gallery</button>
+      <button onclick="document.getElementById('wImgInput').click()" style="width: auto;" data-i18n="admin.cam_gal">📷 Camera / Gallery</button>
       <img id="wImgPreview" class="img-preview">
     </div>
 
-    <button onclick="addWorker()" id="saveWorkerBtn" style="margin-top: 20px; background: #10b981;">Save Worker</button>
-    <button onclick="resetWorkerForm()" id="cancelWorkerBtn" style="margin-top: 10px; background: #ef4444; display: none;">Cancel Edit</button>
+    <button onclick="addWorker()" id="saveWorkerBtn" style="margin-top: 20px; background: #10b981;" data-i18n="admin.save_worker">Save Worker</button>
+    <button onclick="resetWorkerForm()" id="cancelWorkerBtn" style="margin-top: 10px; background: #ef4444; display: none;" data-i18n="admin.cancel_edit">Cancel Edit</button>
     <div id="workersList" style="margin-top: 20px;"></div>
   </section>
 
   <!-- Assign Tab -->
   <section id="tab-assign" class="tab">
-    <h3>🔗 Assign Worker to Site</h3>
+    <h3 data-i18n="admin.assign_title">🔗 Assign Worker to Site</h3>
     <select id="assignWorker"></select>
     <select id="assignSite"></select>
-    <button onclick="assignWorkerToSite()" style="background: #10b981;">Assign Now</button>
+    <button onclick="assignWorkerToSite()" style="background: #10b981;" data-i18n="admin.assign_now">Assign Now</button>
     <div id="assignList" style="margin-top: 20px;"></div>
   </section>
 
   <!-- Attendance Tab -->
   <section id="tab-attendance" class="tab">
-    <h3>📋 Manual Attendance</h3>
+    <h3 data-i18n="admin.manual_att">📋 Manual Attendance</h3>
     <input type="date" id="attDate">
     <select id="attWorker" onchange="loadAdminCalendar()"></select>
     <select id="attSite"></select>
@@ -190,36 +190,36 @@
       <option value="absent">Absent</option>
       <option value="holiday">Holiday (Paid)</option>
     </select>
-    <button onclick="manualAttendance()">Save Attendance</button>
+    <button onclick="manualAttendance()" data-i18n="admin.save_att">Save Attendance</button>
     <div id="attList" style="display: none;"></div>
     <div style="margin-top: 20px; background: #1e293b; padding: 15px; border-radius: 8px;">
-      <h4 style="margin-top: 0; font-size: 14px; color: #60a5fa;">📅 Monthly Calendar (Click to Edit)</h4>
+      <h4 style="margin-top: 0; font-size: 14px; color: #60a5fa;" data-i18n="admin.month_cal">📅 Monthly Calendar (Click to Edit)</h4>
       <div id="adminCalendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;"></div>
     </div>
   </section>
 
-  <!-- Salary Tab (Smart Reports) -->
+  <!-- Salary Tab -->
   <section id="tab-salary" class="tab">
     <div id="smartReportSection" style="background:#1e293b; padding:15px; border-radius:10px; margin-top:20px;">
-      <h3 style="color:#60a5fa; margin-top:0;">📊 Smart Reports</h3>
+      <h3 style="color:#60a5fa; margin-top:0;" data-i18n="admin.smart_rep">📊 Smart Reports</h3>
       <div style="display:flex; gap:10px; margin-bottom:10px;">
         <div style="flex:1;">
-          <label style="font-size:12px; color:#94a3b8;">Period Type</label>
+          <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.period_type">Period Type</label>
           <select id="repPeriodType" onchange="toggleCustomDates()" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
-            <option value="monthly">Monthly</option>
-            <option value="yearly">Yearly</option>
-            <option value="custom">Custom Range</option>
+            <option value="monthly" data-i18n="admin.monthly">Monthly</option>
+            <option value="yearly" data-i18n="admin.yearly">Yearly</option>
+            <option value="custom" data-i18n="admin.custom">Custom Range</option>
           </select>
         </div>
         <div style="flex:1; position:relative;">
-          <label style="font-size:12px; color:#94a3b8;">Worker</label>
+          <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.worker_label">Worker</label>
           <div id="workerSelectorBtn" onclick="toggleWorkerDropdown()" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
-            <span id="workerSelectedLabel">All Workers</span>
+            <span id="workerSelectedLabel" data-i18n="admin.all_workers">All Workers</span>
             <span style="font-size:10px;">▼</span>
           </div>
           <input type="hidden" id="repWorker" value="all">
           <div id="workerDropdown" style="display:none; position:absolute; top:100%; left:0; right:0; background:#1e293b; border:1px solid #334155; border-radius:8px; margin-top:4px; z-index:100; max-height:300px; overflow-y:auto; box-shadow:0 4px 12px rgba(0,0,0,0.5);">
-            <input type="text" id="workerSearchInput" placeholder="🔍 Search name or number..." oninput="filterWorkerList()" style="width:100%; padding:8px; border:none; border-bottom:1px solid #334155; background:#0f172a; color:#fff; border-radius:8px 8px 0 0; box-sizing:border-box;">
+            <input type="text" id="workerSearchInput" data-i18n-placeholder="admin.search_worker" placeholder="🔍 Search..." oninput="filterWorkerList()" style="width:100%; padding:8px; border:none; border-bottom:1px solid #334155; background:#0f172a; color:#fff; border-radius:8px 8px 0 0; box-sizing:border-box;">
             <div id="workerDropdownList"></div>
           </div>
         </div>
@@ -242,14 +242,14 @@
           <input type="date" id="repTo" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
         </div>
       </div>
-      <button onclick="generateSmartReport()" style="width:100%; padding:10px; background:#10b981; border-radius:8px; font-weight:bold;">🔍 Generate Report</button>
+      <button onclick="generateSmartReport()" style="width:100%; padding:10px; background:#10b981; border-radius:8px; font-weight:bold;" data-i18n="admin.gen_rep">🔍 Generate Report</button>
       <div id="smartReportOutput" style="margin-top:15px;"></div>
     </div>
   </section>
 
   <!-- Ledger Tab -->
   <section id="tab-ledger" class="tab">
-    <h3>💸 Worker Ledger & Payments</h3>
+    <h3 data-i18n="admin.ledger_title">💸 Worker Ledger & Payments</h3>
     <select id="ledgerWorker"></select>
     <select id="ledgerType">
       <option value="advance">Advance (অ্যাডভান্স)</option>
@@ -259,54 +259,49 @@
     <input type="number" id="ledgerAmount" placeholder="Amount ₹">
     <input type="date" id="ledgerDate">
     <input type="text" id="ledgerNote" placeholder="Note (Optional)">
-    <button onclick="addLedgerEntry()" style="background: #10b981;">Add Entry & Send Request</button>
+    <button onclick="addLedgerEntry()" style="background: #10b981;" data-i18n="admin.add_ledger">Add Entry & Send Request</button>
     <div id="ledgerList" style="margin-top: 20px;"></div>
   </section>
 
   <!-- Holidays Tab -->
   <section id="tab-holidays" class="tab">
-    <h3>🎉 Company Holidays</h3>
+    <h3 data-i18n="admin.holiday_title">🎉 Company Holidays</h3>
     <input type="date" id="holDate">
     <input id="holName" placeholder="Holiday Name (e.g. Eid, Diwali)">
     <label><input type="checkbox" id="holPaid" checked> Paid Holiday</label>
-    <button onclick="addHoliday()">Add Holiday</button>
+    <button onclick="addHoliday()" data-i18n="admin.add_holiday">Add Holiday</button>
     <div id="holList" style="margin-top: 20px;"></div>
   </section>
 
   <!-- QR Tab -->
   <section id="tab-qr" class="tab">
-    <h3>📱 Daily QR Code</h3>
+    <h3 data-i18n="admin.qr_title">📱 Daily QR Code</h3>
     <select id="qrSite"></select>
-    <button onclick="generateQR()">Generate Today's QR</button>
+    <button onclick="generateQR()" data-i18n="admin.gen_qr">Generate Today's QR</button>
     <div id="qrBox"></div>
   </section>
 
   <!-- Settings Tab -->
   <section id="tab-settings" class="tab">
-    <h3>⚙️ Settings</h3>
+    <h3 data-i18n="admin.settings_title">⚙️ Settings</h3>
     <div style="background: #1e293b; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">GPS Required <input type="checkbox" id="setGps" checked style="width: auto;"></label>
-      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">QR Required <input type="checkbox" id="setQr" checked style="width: auto;"></label>
-      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">Selfie Required <input type="checkbox" id="setSelfie" style="width: auto;"></label>
-      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;">OT Rate (₹/hr) <input type="number" id="setOtRate" value="100" style="width: 80px; margin:0;"></label>
-      <button onclick="saveSettings()" style="background: #10b981;">Save Settings</button>
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span data-i18n="admin.gps_req">GPS Required</span> <input type="checkbox" id="setGps" checked style="width: auto;"></label>
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span data-i18n="admin.qr_req">QR Required</span> <input type="checkbox" id="setQr" checked style="width: auto;"></label>
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span data-i18n="admin.selfie_req">Selfie Required</span> <input type="checkbox" id="setSelfie" style="width: auto;"></label>
+      <label style="display: flex; justify-content: space-between; margin-bottom: 10px;"><span data-i18n="admin.ot_rate">OT Rate (₹/hr)</span> <input type="number" id="setOtRate" value="100" style="width: 80px; margin:0;"></label>
+      <button onclick="saveSettings()" style="background: #10b981;" data-i18n="admin.save_settings">Save Settings</button>
     </div>
   </section>
 
   <!-- Subscription Tab -->
   <section id="tab-subscription" class="tab">
-    <h3>💳 Subscription & Payment</h3>
+    <h3 data-i18n="admin.sub_title">💳 Subscription & Payment</h3>
     <div id="subStatusBox" style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">Loading subscription...</div>
     <div style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
-      <h4 style="margin:0 0 10px 0; color:#60a5fa;">🔄 Renew / Upgrade Plan</h4>
-      <label style="font-size:12px; color:#94a3b8;">Select Plan</label>
-      <select id="subPlan" onchange="updateSubAmount()" style="width:100%; padding:8px; margin-bottom:10px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
-        <option value="starter">Starter</option>
-        <option value="basic">Basic</option>
-        <option value="pro">Pro</option>
-        <option value="enterprise">Enterprise</option>
-      </select>
-      <label style="font-size:12px; color:#94a3b8;">Duration</label>
+      <h4 style="margin:0 0 10px 0; color:#60a5fa;" data-i18n="admin.renew_plan">🔄 Renew / Upgrade Plan</h4>
+      <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.select_plan">Select Plan</label>
+      <select id="subPlan" onchange="updateSubAmount()" style="width:100%; padding:8px; margin-bottom:10px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;"></select>
+      <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.duration">Duration</label>
       <select id="subDuration" onchange="updateSubAmount()" style="width:100%; padding:8px; margin-bottom:10px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
         <option value="monthly">Monthly (1 Month)</option>
         <option value="quarterly">Quarterly (3 Months)</option>
@@ -315,85 +310,79 @@
       </select>
       <div id="subAmountDisplay" style="margin:10px 0; font-size:18px; font-weight:bold; color:#10b981;">₹0</div>
       <div id="subQrBox" style="text-align:center; margin:10px 0;"></div>
-      <button onclick="openUpiApp()" style="width:100%; padding:10px; background:#8b5cf6; border-radius:8px; margin-bottom:10px;">📲 Pay via GPay / PhonePe / Paytm</button>
-      <p style="font-size:12px; color:#f59e0b; margin:0 0 10px 0;">⚠️ ঠিক উপরের Unique Amount-টিই পাঠাতে হবে। UTR/Transaction ID অবশ্যই সেভ করুন।</p>
+      <button onclick="openUpiApp()" style="width:100%; padding:10px; background:#8b5cf6; border-radius:8px; margin-bottom:10px;" data-i18n="admin.pay_upi">📲 Pay via GPay / PhonePe / Paytm</button>
       <input type="text" id="subUtr" placeholder="UTR / Transaction ID" style="width:100%; margin-bottom:8px;">
       <input type="file" id="subScreenshot" accept="image/*" style="width:100%; margin-bottom:8px; font-size:13px;">
-      <button onclick="submitSubscriptionRequest()" style="width:100%; padding:10px; background:#10b981; border-radius:8px; font-weight:bold;">✅ Submit Payment Proof</button>
+      <button onclick="submitSubscriptionRequest()" style="width:100%; padding:10px; background:#10b981; border-radius:8px; font-weight:bold;" data-i18n="admin.submit_proof">✅ Submit Payment Proof</button>
     </div>
     <div style="background:#1e293b; padding:15px; border-radius:10px;">
-      <h4 style="margin:0 0 10px 0; color:#60a5fa;">📜 Payment History</h4>
+      <h4 style="margin:0 0 10px 0; color:#60a5fa;" data-i18n="admin.pay_hist">📜 Payment History</h4>
       <div id="subRequestsList">Loading...</div>
     </div>
   </section>
 
-  <!-- Team / Managers Tab -->
+  <!-- Team Tab -->
   <section id="tab-team" class="tab">
-    <h3>👥 Manage Managers</h3>
+    <h3 data-i18n="admin.team_title">👥 Manage Managers</h3>
     <div style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
-      <h4 style="margin:0 0 10px 0; color:#60a5fa;">➕ Add New Manager</h4>
-      <input type="text" id="mgrName" placeholder="ম্যানেজারের নাম">
-      <input type="email" id="mgrEmail" placeholder="ইমেইল (লগইনের জন্য)">
-      <input type="password" id="mgrPass" placeholder="পাসওয়ার্ড (৬+ অক্ষর)">
-      <input type="text" id="mgrWa" placeholder="WhatsApp (ঐচ্ছিক)">
+      <h4 style="margin:0 0 10px 0; color:#60a5fa;" data-i18n="admin.add_mgr">➕ Add New Manager</h4>
+      <input type="text" id="mgrName" data-i18n-placeholder="admin.mgr_name" placeholder="Manager Name">
+      <input type="email" id="mgrEmail" data-i18n-placeholder="admin.mgr_email" placeholder="Email">
+      <input type="password" id="mgrPass" data-i18n-placeholder="admin.mgr_pass" placeholder="Password">
+      <input type="text" id="mgrWa" data-i18n-placeholder="admin.mgr_wa" placeholder="WhatsApp (Optional)">
       <div style="background:#0f172a; padding:10px; border-radius:8px; margin:10px 0; border:1px solid #334155;">
-        <p style="font-size:12px; color:#60a5fa; margin:0 0 8px 0; font-weight:bold;">🔐 Permissions (টগল করুন)</p>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🏗 Sites <input type="checkbox" id="perm_canSites" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">👷 Workers (Add/Edit) <input type="checkbox" id="perm_canWorkers" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🔗 Assign <input type="checkbox" id="perm_canAssign" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">📋 Attendance <input type="checkbox" id="perm_canAttendance" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">💸 Ledger View <input type="checkbox" id="perm_canLedgerView" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px; color:#f59e0b;">💰 Ledger Write (Advance/Bonus) <input type="checkbox" id="perm_canLedgerWrite" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">📊 Reports/Salary <input type="checkbox" id="perm_canReports" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🚨 Alerts <input type="checkbox" id="perm_canAlerts" style="width:auto;"></label>
-        <label style="display:flex; justify-content:space-between; font-size:13px;">📱 QR & Holidays <input type="checkbox" id="perm_canQRHoliday" style="width:auto;"></label>
+        <p style="font-size:12px; color:#60a5fa; margin:0 0 8px 0; font-weight:bold;" data-i18n="admin.perms">🔐 Permissions</p>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🏗 <span data-i18n="nav.sites">Sites</span> <input type="checkbox" id="perm_canSites" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">👷 <span data-i18n="nav.workers">Workers</span> <input type="checkbox" id="perm_canWorkers" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🔗 <span data-i18n="nav.assign">Assign</span> <input type="checkbox" id="perm_canAssign" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">📋 <span data-i18n="nav.attendance">Attendance</span> <input type="checkbox" id="perm_canAttendance" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">💸 <span data-i18n="nav.ledger">Ledger</span> <input type="checkbox" id="perm_canLedgerView" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">📊 <span data-i18n="nav.salary">Salary</span> <input type="checkbox" id="perm_canReports" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:13px;">🚨 <span data-i18n="admin.alerts">Alerts</span> <input type="checkbox" id="perm_canAlerts" style="width:auto;"></label>
+        <label style="display:flex; justify-content:space-between; font-size:13px;">📱 <span data-i18n="nav.qr">QR & Holidays</span> <input type="checkbox" id="perm_canQRHoliday" style="width:auto;"></label>
       </div>
-      <button onclick="createManager()" style="background:#10b981;">➕ Create Manager</button>
+      <button onclick="createManager()" style="background:#10b981;" data-i18n="admin.create_mgr">➕ Create Manager</button>
     </div>
     <div id="managersList">Loading...</div>
   </section>
 
-  <!-- Activity & Recovery Tab -->
+  <!-- Activity Tab -->
   <section id="tab-activity" class="tab">
-    <h3>📜 Activity Log & Recovery</h3>
+    <h3 data-i18n="admin.act_title">📜 Activity Log & Recovery</h3>
     <div style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
-      <h4 style="margin:0 0 10px 0; color:#f59e0b;">🗑️ Deleted Workers / Sites (Recovery)</h4>
+      <h4 style="margin:0 0 10px 0; color:#f59e0b;" data-i18n="admin.trash">🗑️ Deleted Workers / Sites (Recovery)</h4>
       <div id="trashList">Loading...</div>
     </div>
     <div style="background:#1e293b; padding:15px; border-radius:10px;">
-      <h4 style="margin:0 0 10px 0; color:#60a5fa;">📋 Audit Trail (Recent 100)</h4>
+      <h4 style="margin:0 0 10px 0; color:#60a5fa;" data-i18n="admin.audit">📋 Audit Trail (Recent 100)</h4>
       <div id="auditLogsList">Loading...</div>
     </div>
   </section>
 </main>
 
-<!-- Alerts & Emergencies Modal -->
+<!-- Modals (Alerts, Crop, EditAtt, Rate) আগের মতোই থাকবে -->
 <div id="alertsModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:10000; justify-content:center; align-items:center; padding:15px;">
   <div style="background:#0f172a; width:100%; max-width:460px; max-height:90vh; overflow-y:auto; padding:16px; border-radius:12px; border:1px solid #ef4444;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 style="color:#ef4444; margin:0;">🚨 Alerts & Emergencies</h3>
+      <h3 style="color:#ef4444; margin:0;" data-i18n="admin.alerts">🚨 Alerts & Emergencies</h3>
       <button onclick="closeAlertsModal()" style="width:auto; padding:5px 10px; background:#475569; border-radius:6px;">✖</button>
     </div>
     <div id="alertsModalContent">Loading...</div>
   </div>
 </div>
 
-<!-- Image Crop Modal -->
 <div id="cropModal" class="modal">
   <div style="width: 90%; max-width: 500px; background: #1e293b; padding: 15px; border-radius: 8px;">
     <h3 style="margin-top: 0; text-align: center;">Crop Image</h3>
-    <div style="max-height: 60vh; overflow: hidden;">
-      <img id="imageToCrop" style="max-width: 100%;">
-    </div>
+    <div style="max-height: 60vh; overflow: hidden;"><img id="imageToCrop" style="max-width: 100%;"></div>
     <button onclick="cropAndUpload(event)" style="width: 100%; background: #3b82f6;">Crop & Save</button>
     <button onclick="closeModal()" style="width: 100%; background: #ef4444; margin-top: 5px;">Cancel</button>
   </div>
 </div>
 
-<!-- Edit Attendance Modal -->
 <div id="editAttModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
   <div style="background: #1e293b; width: 100%; max-width: 350px; padding: 20px; border-radius: 12px; text-align: center;">
-    <h3 style="color: #60a5fa; margin-top: 0;">Edit Attendance</h3>
+    <h3 style="color: #60a5fa; margin-top: 0;" data-i18n="admin.edit_att">Edit Attendance</h3>
     <p id="editAttWorkerName" style="font-size: 14px; color: #cbd5e1; margin-bottom: 15px;"></p>
     <input type="hidden" id="editAttId">
     <select id="editAttStatus" style="margin-bottom: 15px;">
@@ -405,50 +394,28 @@
       <option value="pending">Pending (Auto-Closed)</option>
     </select>
     <div style="display: flex; gap: 10px;">
-      <button onclick="closeEditAttModal()" style="background: #475569; width: 50%;">Cancel</button>
-      <button onclick="updateAttendance()" style="background: #10b981; width: 50%;">Update</button>
+      <button onclick="closeEditAttModal()" style="background: #475569; width: 50%;" data-i18n="btn.cancel">Cancel</button>
+      <button onclick="updateAttendance()" style="background: #10b981; width: 50%;" data-i18n="btn.update">Update</button>
     </div>
   </div>
 </div>
 
-<!-- Change Rate Modal -->
 <div id="rateModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center; padding: 20px;">
   <div style="background: #1e293b; width: 100%; max-width: 350px; padding: 20px; border-radius: 12px; text-align: center;">
-    <h3 style="color: #60a5fa; margin-top: 0;">Change Rate</h3>
+    <h3 style="color: #60a5fa; margin-top: 0;" data-i18n="admin.change_rate">Change Rate</h3>
     <p id="rateWorkerName" style="font-size: 14px; color: #cbd5e1; margin-bottom: 15px;"></p>
     <input type="hidden" id="rateWorkerId">
     <input type="date" id="rateEffectiveDate" style="margin-bottom: 10px;" required>
-    <input type="number" id="rateNewAmount" placeholder="New Rate ₹" style="margin-bottom: 15px;" required>
+    <input type="number" id="rateNewAmount" data-i18n-placeholder="admin.new_rate" placeholder="New Rate ₹" style="margin-bottom: 15px;" required>
     <div style="display: flex; gap: 10px;">
-      <button onclick="closeRateModal()" style="background: #475569; width: 50%;">Cancel</button>
-      <button onclick="saveNewRate()" style="background: #10b981; width: 50%;">Save Rate</button>
+      <button onclick="closeRateModal()" style="background: #475569; width: 50%;" data-i18n="btn.cancel">Cancel</button>
+      <button onclick="saveNewRate()" style="background: #10b981; width: 50%;" data-i18n="admin.save_rate">Save Rate</button>
     </div>
   </div>
 </div>
 
-<!-- ================= DEBUG ERROR BANNER ================= -->
 <div id="debugErrorBox" style="display:none; position:fixed; top:0; left:0; right:0; z-index:99999; background:#b91c1c; color:#fff; padding:10px; font-size:12px; font-family:monospace; max-height:45vh; overflow:auto; white-space:pre-wrap;"></div>
 
-<script>
-(function(){
-  function showErr(title, msg, url, line) {
-    var box = document.getElementById('debugErrorBox');
-    if(!box) return;
-    box.style.display = 'block';
-    box.textContent += "❌ " + title + "\n" + msg + "\nFile: " + (url||'') + " | Line: " + (line||'') + "\n\n";
-  }
-  window.onerror = function(msg, url, line, col) {
-    showErr("Script Error", msg, url, line + ":" + col);
-    return false;
-  };
-  window.addEventListener('unhandledrejection', function(e) {
-    var r = e.reason || {};
-    showErr("Promise Error", r.message || String(r), r.fileName || '', r.lineNumber || '');
-  });
-})();
-</script>
-
-<!-- Scripts (শুধু একবার করে লোড হবে) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
@@ -456,26 +423,13 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <script src="firebase-config.js"></script>
-
-<!-- ✅ Locales ও i18n ইঞ্জিন (app.js-এর আগে) -->
 <script src="locales.js"></script>
 <script src="i18n.js"></script>
-
-<!-- ✅ app.js শুধু একবার লোড হবে -->
-<script src="app.js?v=3"></script>
-
+<script src="app.js?v=4"></script>
 <script>
   firebase.auth().onAuthStateChanged(function(u){
     if(!u) { location.href = "index.html"; return; }
-    if(typeof initAdmin === 'function') {
-      initAdmin();
-    } else {
-      var box = document.getElementById('debugErrorBox');
-      if(box) {
-        box.style.display = 'block';
-        box.textContent += "❌ initAdmin ফাংশন পাওয়া যায়নি!\napp.js-এ SyntaxError আছে — উপরের এরর লাইনটি দেখুন।\n\n";
-      }
-    }
+    if(typeof initAdmin === 'function') { initAdmin(); }
   });
 </script>
 </body>
