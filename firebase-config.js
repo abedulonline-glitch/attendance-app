@@ -30,9 +30,9 @@ const UPI_NAME = "ABEDUL MALLICK";                        // 👈 ব্যব�
 
 // ডিফল্ট প্ল্যান (Super Admin পরে বদলাতে পারবে)
 const DEFAULT_PLANS = {
-  trial:      { name: "Trial",      sitesLimit: 1,   workersLimit: 5,   priceMonthly: 0,    trialDays: 7 },
-  starter:    { name: "Starter",    sitesLimit: 2,   workersLimit: 10,  priceMonthly: 299,  trialDays: 0 },
-  basic:      { name: "Basic",      sitesLimit: 5,   workersLimit: 30,  priceMonthly: 599,  trialDays: 0 },
-  pro:        { name: "Pro",        sitesLimit: 10,  workersLimit: 70,  priceMonthly: 999,  trialDays: 0 },
-  enterprise: { name: "Enterprise", sitesLimit: 999, workersLimit: 999, priceMonthly: 1999, trialDays: 0 }
+  trial:      { name: "Trial",      sitesLimit: 1,   workersLimit: 5,   priceMonthly: 0,    trialDays: 7, fieldWorkerLimit: 0,  fieldWorkerRatePerMonth: 0,  fuelRatePerKm: 6 },
+  starter:    { name: "Starter",    sitesLimit: 2,   workersLimit: 10,  priceMonthly: 299,  trialDays: 0, fieldWorkerLimit: 0,  fieldWorkerRatePerMonth: 49, fuelRatePerKm: 6 },
+  basic:      { name: "Basic",      sitesLimit: 5,   workersLimit: 30,  priceMonthly: 599,  trialDays: 0, fieldWorkerLimit: 2,  fieldWorkerRatePerMonth: 49, fuelRatePerKm: 6 },
+  pro:        { name: "Pro",        sitesLimit: 10,  workersLimit: 70,  priceMonthly: 999,  trialDays: 0, fieldWorkerLimit: 5,  fieldWorkerRatePerMonth: 39, fuelRatePerKm: 6 },
+  enterprise: { name: "Enterprise", sitesLimit: 999, workersLimit: 999, priceMonthly: 1999, trialDays: 0, fieldWorkerLimit: 20, fieldWorkerRatePerMonth: 29, fuelRatePerKm: 6 }
 };
