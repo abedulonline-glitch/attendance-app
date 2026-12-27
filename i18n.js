@@ -18,9 +18,11 @@ function resolveKey(lang, key) {
 // Translate function with variable interpolation: t("hello", {name:"Rahim"})
 function t(key, vars) {
   let text = resolveKey(currentLang, key);
-  if(text === undefined) text = resolveKey(I18N_DEFAULT, key);
-  if(text === undefined) text = resolveKey("en", key);
-  if(text === undefined) return key; // fallback to key name
+
+  if(text === undefined) {
+    console.warn("⚠️ Missing i18n key:", key, "for lang:", currentLang);
+    text = resolveKey(I18N_DEFAULT, key) || resolveKey("en", key) || ("[" + key + "]");
+  }
 
   if(vars && typeof text === "string") {
     Object.keys(vars).forEach(k => {
