@@ -4,6 +4,8 @@ let viewingMonth = new Date().toISOString().slice(0, 7); // বর্তমা�
 let map, marker, cropper, currentCropType = null;
 let editingSiteId = null; 
 let editingWorkerId = null; // ওয়ার্কার এডিটের জন্য
+let editingPartyId = null;
+let partyMap, partyMarker;
 // ============ MULTI-TENANT HELPER ============
 function TID() {
   return localStorage.getItem("tenantId") || "";
@@ -47,6 +49,7 @@ async function initAdmin(){
   showTab('sites');
   initMap();
   loadSites(); 
+  loadParties();
   loadWorkers(); 
   loadAttendance(); 
   loadAssignments();
@@ -95,6 +98,8 @@ function showTab(id){
   if(id === 'subscription') {
     loadSubscriptionTab();
   }
+
+   if(id === 'parties') { initPartyMap(); loadParties(); }
   
   if(id === 'ledger') { 
     if(document.getElementById('ledgerDate')) document.getElementById('ledgerDate').value = new Date().toISOString().slice(0,10); 
@@ -203,6 +208,12 @@ async function cropAndUpload(e) {
     const res = await fetch(IMGBB_URL + IMGBB_API_KEY, { method: "POST", body: fd });
     const json = await res.json();
     const imgUrl = json.data.url;
+    
+       if(currentCropType === 'party') {
+      document.getElementById('partyImgPreview').src = imgUrl;
+      document.getElementById('partyImgPreview').style.display = 'block';
+      document.getElementById('partyImgPreview').dataset.url = imgUrl;
+    } else
     
     if(currentCropType === 'site') {
       document.getElementById('siteImgPreview').src = imgUrl;
@@ -353,7 +364,8 @@ async function deleteSite(id) {
 
 // ============ WORKERS (Add, Edit, Delete) ============
 async function addWorker(){
- if(!hasPerm('canWorkers')) return alert("⛔ ওয়ার্কার পরিবর্তনের অনুমতি নেই!");
+  if(!hasPerm('canWorkers')) return alert("⛔ ওয়ার্কার পরিবর্তনের অনুমতি নেই!");
+
   const name = document.getElementById('wName').value;
   const wa = document.getElementById('wWa').value;
   const type = document.getElementById('wType').value;
@@ -361,7 +373,7 @@ async function addWorker(){
   const rate = parseFloat(document.getElementById('wRate').value);
   const imgUrl = document.getElementById('wImgPreview').dataset.url || "";
   const pinVal = document.getElementById('wPin') ? document.getElementById('wPin').value.trim() : "";
-  
+
   if(!name || !wa || !rate) return alert("Fill all fields!");
   if(pinVal && !/^\d{4,6}$/.test(pinVal)) return alert("PIN ৪ থেকে ৬ ডিজিটের সংখ্যা হতে হবে!");
 
@@ -374,37 +386,52 @@ async function addWorker(){
       if(cnt >= (t.workersLimit || 5)) {
         return alert(`❌ ওয়ার্কার লিমিট শেষ (${t.workersLimit})। 💳 Subscription ট্যাব থেকে প্ল্যান আপগ্রেড করুন।`);
       }
+
+      // ✅ Field Worker Limit চেক
+      const selectedMode = document.getElementById('wMode')?.value || "site";
+      if(selectedMode === "market_visit") {
+        const fwUsed = (await firebase.firestore().collection("workers")
+          .where("tenantId","==",TID()).get()).docs
+          .filter(d => d.data().workerMode === "market_visit" && d.data().deleted !== true).length;
+        const fwLimit = t.fieldWorkerLimit || 0;
+        if(fwUsed >= fwLimit) {
+          return alert(`❌ ফিল্ড ওয়ার্কার লিমিট শেষ (${fwLimit})। 💳 Subscription ট্যাবে প্ল্যান আপগ্রেড করুন।`);
+        }
+      }
     }
 
     // ২. একই নাম্বার আগে থেকে আছে কি না
     const existing = await firebase.firestore().collection("workers")
       .where("tenantId", "==", TID()).get();
-    const dup = existing.docs.some(d => String(d.data().whatsapp) === String(wa));
+    const dup = existing.docs.some(d => String(d.data().whatsapp) === String(wa) && d.data().deleted !== true);
     if(dup) {
       const goEdit = confirm("❌ এই WhatsApp নাম্বার দিয়ে ইতিমধ্যে একজন ওয়ার্কার আছেন!\n\nতাকে কি এডিট করতে চান?");
       if(goEdit) {
-        const dupDoc = existing.docs.find(d => String(d.data().whatsapp) === String(wa));
+        const dupDoc = existing.docs.find(d => String(d.data().whatsapp) === String(wa) && d.data().deleted !== true);
         const d = dupDoc.data();
         editWorker(dupDoc.id, d.name, d.whatsapp, d.workerType||"", d.salaryType, d.rate, d.imageUrl||"");
       }
       return;
     }
   }
-  
+
   // workerData তৈরি
   const workerData = {
-    name: name, 
-    whatsapp: wa, 
-    workerType: type || "Labour", 
-    salaryType: salType, 
-    rate: rate, 
-    imageUrl: imgUrl, 
+    name: name,
+    whatsapp: wa,
+    workerType: type || "Labour",
+    salaryType: salType,
+    rate: rate,
+    imageUrl: imgUrl,
     updatedAt: Date.now(),
     fullHr: parseFloat(document.getElementById('wFullHr').value) || 8,
     halfHr: parseFloat(document.getElementById('wHalfHr').value) || 4,
     quarterHr: parseFloat(document.getElementById('wQuarterHr').value) || 2,
     otHr: parseFloat(document.getElementById('wOtHr').value) || 8,
     shiftTime: document.getElementById('wShiftTime').value || "09:00",
+    // ✅ নতুন: Worker Mode ও Fuel Rate
+    workerMode: document.getElementById('wMode')?.value || "site",
+    fuelRatePerKm: parseFloat(document.getElementById('wFuelRate')?.value) || 0,
     tenantId: TID(),
     verifyOverride: {
       qr: document.getElementById('wQrOverride') ? document.getElementById('wQrOverride').value : "default",
@@ -413,19 +440,20 @@ async function addWorker(){
   };
 
   if(editingWorkerId) {
-    if(pinVal) workerData.pin = pinVal; // ✅ PIN পরিবর্তন করা হয়েছে
+    if(pinVal) workerData.pin = pinVal;
     await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
     alert("✅ Worker Updated!");
   } else {
-    workerData.pin = pinVal || "1234"; // ✅ নতুন ওয়ার্কারের PIN
+    workerData.pin = pinVal || "1234";
     workerData.active = true;
     workerData.joinedAt = Date.now();
+    workerData.deleted = false;
     await firebase.firestore().collection("workers").add(workerData);
     alert("✅ Worker Added!");
   }
-  
+
   await logAudit("worker_saved", name, wa);
-  
+
   await loadWorkers();
   resetWorkerForm();
 }
@@ -446,6 +474,11 @@ function resetWorkerForm() {
 
   // ✅ নতুন যোগ করা PIN রিসেট লাইন
   if(document.getElementById('wPin')) document.getElementById('wPin').value = '';
+
+  // ✅ নতুন: Worker Mode ও Fuel Rate রিসেট
+  if(document.getElementById('wMode')) document.getElementById('wMode').value = 'site';
+  if(document.getElementById('wFuelRate')) document.getElementById('wFuelRate').value = '';
+  toggleWorkerModeFields();
 }
 
 async function loadWorkers(){
@@ -457,19 +490,24 @@ async function loadWorkers(){
   let options = "";
   let types = new Set();
   window._allWorkers = [];
+  let activeCount = 0;
 
   s.docs.forEach(d => {
     const x = d.data();
+    if(x.deleted === true) return; // ✅ সফট-ডিলিট হওয়া ওয়ার্কার লুকানো
+    activeCount++;
+
     window._allWorkers.push({ id: d.id, name: x.name, whatsapp: x.whatsapp });
     if(x.workerType) types.add(x.workerType);
 
     const salLabel = t("salary." + (x.salaryType || "monthly"));
     const wType = x.workerType || t("worker.default_type");
+    const modeIcon = x.workerMode === 'market_visit' ? '🛒 ' : '🏗 '; // ✅ নতুন আইকন
 
     html += `<div class="row" style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#1e293b; border-radius:8px; margin-bottom:8px;">
       <div>
-        👷 <b>${x.name}</b> (${x.whatsapp}) <br>
-        <span style="font-size:12px;color:#94a3b8;">${wType} — ₹${x.rate}/${salLabel} | 🔑 PIN: ${x.pin || '1234'}</span>
+        ${modeIcon}👷 <b>${x.name}</b> (${x.whatsapp}) <br>
+        <span style="font-size:12px;color:#94a3b8;">${modeIcon}${wType} — ₹${x.rate}/${salLabel} | 🔑 PIN: ${x.pin || '1234'}</span>
       </div>
       <div>
         <button onclick="editWorker('${d.id}','${x.name}','${x.whatsapp}','${x.workerType||''}','${x.salaryType}','${x.rate}','${x.imageUrl||''}')" style="background:#3b82f6; margin-right:4px; padding:6px 10px;">${t("btn.edit")}</button>
@@ -477,10 +515,10 @@ async function loadWorkers(){
         <button onclick="deleteWorker('${d.id}')" style="background:#ef4444; padding:6px 10px;">${t("btn.delete")}</button>
       </div>
     </div>`;
-    options += `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
+    options += `<option value="${d.id}">${modeIcon}${x.name} (${x.whatsapp})</option>`;
   });
 
-  const header = t("admin.worker_list_header", { count: s.size });
+  const header = t("admin.worker_list_header", { count: activeCount });
   document.getElementById('workersList').innerHTML = html
     ? `<h4 style="color:#60a5fa; margin-bottom:8px;">${header}</h4>` + html
     : `<p style="color:#94a3b8;">${t("admin.no_workers")}</p>`;
@@ -571,8 +609,12 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
       if(document.getElementById('wQuarterHr')) document.getElementById('wQuarterHr').value = wd.quarterHr || 2;
       if(document.getElementById('wOtHr')) document.getElementById('wOtHr').value = wd.otHr || 8;
       if(document.getElementById('wShiftTime')) document.getElementById('wShiftTime').value = wd.shiftTime || "09:00";
-      // ✅ বর্তমান PIN লোড করা হলো
       if(document.getElementById('wPin')) document.getElementById('wPin').value = wd.pin || "1234";
+
+      // ✅ নতুন: Worker Mode ও Fuel Rate লোড
+      if(document.getElementById('wMode')) document.getElementById('wMode').value = wd.workerMode || "site";
+      if(document.getElementById('wFuelRate')) document.getElementById('wFuelRate').value = wd.fuelRatePerKm || "";
+      toggleWorkerModeFields();
 
       const ov = wd.verifyOverride || {};
       if(document.getElementById('wQrOverride')) document.getElementById('wQrOverride').value = ov.qr || 'default';
@@ -609,7 +651,6 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   
   document.getElementById('tab-workers').scrollIntoView({ behavior: 'smooth' });
 }
-
 async function deleteWorker(id) {
   try {
     // চেক ১: অ্যাটেনডেন্স আছে কি না
@@ -4032,3 +4073,151 @@ window.addEventListener("languageChanged", () => {
     if(wId) loadCalendarAndSalary(wId, viewingMonth);
   }
 });
+
+
+// ============ PARTY (SHOP) MASTER ============
+function initPartyMap() {
+  if(partyMap) return;
+  partyMap = L.map('partyMap').setView([20.5937, 78.9629], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(partyMap);
+  partyMarker = L.marker([20.5937, 78.9629], {draggable: true}).addTo(partyMap);
+  partyMarker.on('dragend', e => {
+    const p = partyMarker.getLatLng();
+    document.getElementById('partyLat').value = p.lat.toFixed(6);
+    document.getElementById('partyLng').value = p.lng.toFixed(6);
+  });
+}
+
+function getPartyLocation() {
+  if(!navigator.geolocation) return alert("GPS not supported");
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    initPartyMap();
+    partyMap.setView([lat, lng], 17);
+    partyMarker.setLatLng([lat, lng]);
+    document.getElementById('partyLat').value = lat.toFixed(6);
+    document.getElementById('partyLng').value = lng.toFixed(6);
+  }, err => alert("Location error: " + err.message), { enableHighAccuracy: true });
+}
+
+function toggleWorkerModeFields() {
+  const mode = document.getElementById('wMode')?.value || 'site';
+  const box = document.getElementById('fuelRateBox');
+  if(box) box.style.display = (mode === 'market_visit') ? 'block' : 'none';
+}
+
+async function addParty() {
+  if(!hasPerm('canSites')) return alert("⛔ অনুমতি নেই!");
+  const name = document.getElementById('partyName').value.trim();
+  const owner = document.getElementById('partyOwner').value.trim();
+  const phone = document.getElementById('partyPhone').value.trim();
+  const addr = document.getElementById('partyAddr').value.trim();
+  const lat = document.getElementById('partyLat').value;
+  const lng = document.getElementById('partyLng').value;
+  const radius = document.getElementById('partyRadius').value;
+  const imgUrl = document.getElementById('partyImgPreview').dataset.url || "";
+
+  if(!name || !lat || !lng) return alert("নাম, Lat, Lng আবশ্যক!");
+
+  const partyData = {
+    partyName: name, ownerName: owner, phone, address: addr,
+    lat: parseFloat(lat), lng: parseFloat(lng),
+    radius: parseInt(radius) || 50,
+    shopPhotoUrl: imgUrl,
+    tenantId: TID(),
+    updatedAt: Date.now()
+  };
+
+  if(editingPartyId) {
+    await firebase.firestore().collection("parties").doc(editingPartyId).update(partyData);
+    alert("✅ Party Updated!");
+  } else {
+    partyData.createdAt = Date.now();
+    partyData.deleted = false;
+    await firebase.firestore().collection("parties").add(partyData);
+    alert("✅ Party Saved!");
+  }
+
+  await logAudit("party_saved", name, phone);
+  loadParties();
+  resetPartyForm();
+}
+
+function resetPartyForm() {
+  ['partyName','partyOwner','partyPhone','partyAddr','partyLat','partyLng'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
+  const r = document.getElementById('partyRadius');
+  if(r) r.value = '50';
+  const img = document.getElementById('partyImgPreview');
+  if(img) { img.style.display = 'none'; img.dataset.url = ''; }
+  editingPartyId = null;
+  const btn = document.getElementById('savePartyBtn');
+  if(btn) { btn.textContent = "Save Party"; btn.style.background = "#10b981"; }
+  const cancel = document.getElementById('cancelPartyBtn');
+  if(cancel) cancel.style.display = 'none';
+}
+
+async function loadParties() {
+  const s = await firebase.firestore().collection("parties")
+    .where("tenantId", "==", TID()).get();
+
+  let html = "", options = "";
+  s.docs.forEach(d => {
+    const x = d.data();
+    if(x.deleted === true) return;
+    html += `<div class="row" style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#1e293b; border-radius:8px; margin-bottom:8px;">
+      <div>
+        🏪 <b>${x.partyName}</b> ${x.ownerName ? "— "+x.ownerName : ""}<br>
+        <span style="font-size:12px; color:#94a3b8;">📱 ${x.phone||"—"} | 📍 ${x.address||""} | R:${x.radius}m</span>
+      </div>
+      <div>
+        <button onclick="editParty('${d.id}')" style="background:#3b82f6; margin-right:4px; padding:6px 10px;">✏️ Edit</button>
+        <button onclick="deleteParty('${d.id}')" style="background:#ef4444; padding:6px 10px;">🗑</button>
+      </div>
+    </div>`;
+    options += `<option value="${d.id}">${x.partyName}${x.ownerName ? " — "+x.ownerName : ""}</option>`;
+  });
+
+  document.getElementById('partiesList').innerHTML = html ||
+    `<p style="color:#94a3b8;">এখনো কোনো দোকান নেই।</p>`;
+}
+
+async function editParty(id) {
+  const doc = await firebase.firestore().collection("parties").doc(id).get();
+  if(!doc.exists) return;
+  const x = doc.data();
+  editingPartyId = id;
+  document.getElementById('partyName').value = x.partyName || '';
+  document.getElementById('partyOwner').value = x.ownerName || '';
+  document.getElementById('partyPhone').value = x.phone || '';
+  document.getElementById('partyAddr').value = x.address || '';
+  document.getElementById('partyLat').value = x.lat || '';
+  document.getElementById('partyLng').value = x.lng || '';
+  document.getElementById('partyRadius').value = x.radius || 50;
+  if(x.shopPhotoUrl) {
+    const img = document.getElementById('partyImgPreview');
+    img.src = x.shopPhotoUrl;
+    img.style.display = 'block';
+    img.dataset.url = x.shopPhotoUrl;
+  }
+  initPartyMap();
+  partyMap.setView([x.lat, x.lng], 17);
+  partyMarker.setLatLng([x.lat, x.lng]);
+  document.getElementById('savePartyBtn').textContent = "Update Party";
+  document.getElementById('savePartyBtn').style.background = "#3b82f6";
+  document.getElementById('cancelPartyBtn').style.display = 'block';
+  document.getElementById('tab-parties').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function deleteParty(id) {
+  if(!hasPerm('canSites')) return alert("⛔ অনুমতি নেই!");
+  if(!confirm("এই দোকান ডিলিট করবেন?")) return;
+  await firebase.firestore().collection("parties").doc(id).update({
+    deleted: true, deletedAt: Date.now(),
+    deletedBy: (window._myRole === "manager" ? "Manager: " : "Admin: ") + (localStorage.getItem("userName") || "")
+  });
+  await logAudit("party_deleted", id, "Soft deleted");
+  loadParties();
+}
