@@ -450,7 +450,7 @@ function resetWorkerForm() {
 
 async function loadWorkers(){
   const s = await firebase.firestore().collection("workers")
-    .where("tenantId", "==", TID())   // ✅ স্পেস ও বানান ঠিক করা হয়েছে
+    .where("tenantId", "==", TID())
     .get();
 
   let html = "";
@@ -462,39 +462,40 @@ async function loadWorkers(){
     const x = d.data();
     window._allWorkers.push({ id: d.id, name: x.name, whatsapp: x.whatsapp });
     if(x.workerType) types.add(x.workerType);
-    if(x.deleted === true) return; // ডিলিটেড ওয়ার্কার লুকানো
+
+    const salLabel = t("salary." + (x.salaryType || "monthly"));
+    const wType = x.workerType || t("worker.default_type");
 
     html += `<div class="row" style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#1e293b; border-radius:8px; margin-bottom:8px;">
       <div>
         👷 <b>${x.name}</b> (${x.whatsapp}) <br>
-        <span style="font-size:12px;color:#94a3b8;">${x.workerType || "Labour"} — ₹${x.rate}/${x.salaryType} | 🔑 PIN: ${x.pin || '1234'}</span>
+        <span style="font-size:12px;color:#94a3b8;">${wType} — ₹${x.rate}/${salLabel} | 🔑 PIN: ${x.pin || '1234'}</span>
       </div>
       <div>
-        <button onclick="editWorker('${d.id}','${x.name}','${x.whatsapp}','${x.workerType||''}','${x.salaryType}','${x.rate}','${x.imageUrl||''}')" style="background:#3b82f6; margin-right:4px; padding:6px 10px;">✏️ Edit</button>
-        <button onclick="openRateModal('${d.id}','${x.name}','${x.rate}')" style="background:#f59e0b; margin-right:4px; padding:6px 10px;">💵 Rate</button>
-        <button onclick="deleteWorker('${d.id}')" style="background:#ef4444; padding:6px 10px;">🗑</button>
+        <button onclick="editWorker('${d.id}','${x.name}','${x.whatsapp}','${x.workerType||''}','${x.salaryType}','${x.rate}','${x.imageUrl||''}')" style="background:#3b82f6; margin-right:4px; padding:6px 10px;">${t("btn.edit")}</button>
+        <button onclick="openRateModal('${d.id}','${x.name}','${x.rate}')" style="background:#f59e0b; margin-right:4px; padding:6px 10px;">${t("btn.rate")}</button>
+        <button onclick="deleteWorker('${d.id}')" style="background:#ef4444; padding:6px 10px;">${t("btn.delete")}</button>
       </div>
     </div>`;
     options += `<option value="${d.id}">${x.name} (${x.whatsapp})</option>`;
   });
 
+  const header = t("admin.worker_list_header", { count: s.size });
   document.getElementById('workersList').innerHTML = html
-    ? `<h4 style="color:#60a5fa; margin-bottom:8px;">📋 ওয়ার্কার লিস্ট (${s.size} জন)</h4>` + html
-    : `<p style="color:#94a3b8;">এখনো কোনো ওয়ার্কার নেই।</p>`;
+    ? `<h4 style="color:#60a5fa; margin-bottom:8px;">${header}</h4>` + html
+    : `<p style="color:#94a3b8;">${t("admin.no_workers")}</p>`;
 
   ['ledgerWorker','attWorker','resetWorker','assignWorker'].forEach(id => {
     const el = document.getElementById(id);
     if(el) el.innerHTML = options;
   });
 
-  // Smart Report Worker ড্রপডাউন আপডেট
   if(document.getElementById('repWorker')) {
-    document.getElementById('repWorker').innerHTML = '<option value="all">All Workers</option>' + options;
+    document.getElementById('repWorker').innerHTML = `<option value="all">${t("admin.all_workers")}</option>` + options;
   }
 
-  // Datalist আপডেট
   let typeOptions = "";
-  types.forEach(t => { typeOptions += `<option value="${t}">`; });
+  types.forEach(tp => { typeOptions += `<option value="${tp}">`; });
   if(document.getElementById('workerTypes')) document.getElementById('workerTypes').innerHTML = typeOptions;
 }
 
@@ -4012,3 +4013,22 @@ async function restoreSite(id) {
   loadActivityTab();
   loadSites();
 }
+
+// ✅ ভাষা পরিবর্তন হলে ডাইনামিক সেকশনগুলো রি-লোড করা
+window.addEventListener("languageChanged", () => {
+  const path = location.pathname;
+  if(path.includes("admin.html")) {
+    if(document.getElementById("workersList")) loadWorkers();
+    if(document.getElementById("sitesList")) loadSites();
+    if(document.getElementById("assignList")) loadAssignments();
+    if(document.getElementById("holList")) loadHolidays();
+    if(document.getElementById("ledgerList")) loadLedger();
+    if(document.getElementById("managersList")) loadManagers();
+    if(document.getElementById("subStatusBox")) loadSubscriptionTab();
+  }
+  // worker.html-এর জন্য
+  if(path.includes("worker.html") && typeof loadCalendarAndSalary === "function") {
+    const wId = localStorage.getItem("workerId");
+    if(wId) loadCalendarAndSalary(wId, viewingMonth);
+  }
+});
