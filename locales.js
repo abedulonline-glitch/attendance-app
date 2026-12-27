@@ -137,7 +137,17 @@ const LOCALES = {
     "auth.email_ph": "অ্যাডমিন ইমেইল",
     "auth.pass_ph": "পাসওয়ার্ড",
     "auth.worker_tab": "ওয়ার্কার",
-    "auth.admin_tab": "অ্যাডমিন"
+    "auth.admin_tab": "অ্যাডমিন",
+    "nav.parties": "🏪 দোকান",
+    "admin.add_party": "🏪 দোকান যোগ / এডিট",
+    "admin.party_name": "দোকানের নাম",
+    "admin.party_owner": "মালিকের নাম",
+    "admin.party_phone": "ফোন (১০ ডিজিট)",
+    "admin.party_addr": "ঠিকানা",
+    "admin.party_photo": "দোকানের ছবি:",
+    "admin.save_party": "দোকান সেভ করুন",
+    "admin.worker_mode": "🧑‍💼 ওয়ার্কারের ধরন",
+    "admin.fuel_rate_label": "ফুয়েল রেট (₹/কিমি)"
   },
 
   // ==================== 🇬🇧 English (EN) ====================
@@ -276,7 +286,17 @@ const LOCALES = {
     "auth.email_ph": "Admin Email",
     "auth.pass_ph": "Password",
     "auth.worker_tab": "Worker",
-    "auth.admin_tab": "Admin"
+    "auth.admin_tab": "Admin",
+   "nav.parties": "🏪 Parties",
+   "admin.add_party": "🏪 Add / Edit Party (Shop)",
+  "admin.party_name": "Shop Name",
+  "admin.party_owner": "Owner Name",
+  "admin.party_phone": "Phone (10 digit)",
+  "admin.party_addr": "Address",
+  "admin.party_photo": "Shop Photo:",
+  "admin.save_party": "Save Party",
+  "admin.worker_mode": "🧑‍💼 Worker Mode",
+  "admin.fuel_rate_label": "Fuel Rate (₹/km)"
   },
 
   // ==================== 🇮🇳 हिन्दी (HI) ====================
@@ -415,7 +435,17 @@ const LOCALES = {
     "auth.email_ph": "एडमिन ईमेल",
     "auth.pass_ph": "पासवर्ड",
     "auth.worker_tab": "वर्कर",
-    "auth.admin_tab": "एडमिन"
+    "auth.admin_tab": "एडमिन",
+    "nav.parties": "🏪 दुकानें",
+    "admin.add_party": "🏪 दुकान जोड़ें / एडिट करें",
+    "admin.party_name": "दुकान का नाम",
+    "admin.party_owner": "मालिक का नाम",
+    "admin.party_phone": "फोन (10 अंक)",
+    "admin.party_addr": "पता",
+    "admin.party_photo": "दुकान की फोटो:",
+    "admin.save_party": "दुकान सेव करें",
+    "admin.worker_mode": "🧑‍💼 वर्कर का प्रकार",
+    "admin.fuel_rate_label": "ईंधन दर (₹/किमी)"
   },
 
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
@@ -554,7 +584,17 @@ const LOCALES = {
     "auth.email_ph": "ایڈمن ای میل",
     "auth.pass_ph": "پاس ورڈ",
     "auth.worker_tab": "ورکر",
-    "auth.admin_tab": "ایڈمن"
+    "auth.admin_tab": "ایڈمن",
+    "nav.parties": "🏪 دکانیں",
+    "admin.add_party": "🏪 دکان شامل / ترمیم کریں",
+    "admin.party_name": "دکان کا نام",
+    "admin.party_owner": "مالک کا نام",
+    "admin.party_phone": "فون (10 ہندسے)",
+    "admin.party_addr": "پتہ",
+    "admin.party_photo": "دکان کی تصویر:",
+    "admin.save_party": "دکان محفوظ کریں",
+    "admin.worker_mode": "🧑‍💼 ورکر کی قسم",
+    "admin.fuel_rate_label": "ایندھن کی شرح (₹/کلومیٹر)"
   },
 
   // ==================== 🇮🇳 தமிழ் (TA) ====================
@@ -693,7 +733,17 @@ const LOCALES = {
     "auth.email_ph": "நிர்வாகி மின்னஞ்சல்",
     "auth.pass_ph": "கடவுச்சொல்",
     "auth.worker_tab": "தொழிலாளர்",
-    "auth.admin_tab": "நிர்வாகி"
+    "auth.admin_tab": "நிர்வாகி",
+    "nav.parties": "🏪 கடைகள்",
+    "admin.add_party": "🏪 கடை சேர் / திருத்து",
+    "admin.party_name": "கடை பெயர்",
+    "admin.party_owner": "உரிமையாளர் பெயர்",
+    "admin.party_phone": "தொலைபேசி (10 இலக்கம்)",
+    "admin.party_addr": "முகவரி",
+    "admin.party_photo": "கடை படம்:",
+    "admin.save_party": "கடையைச் சேமி",
+    "admin.worker_mode": "🧑‍💼 தொழிலாளர் வகை",
+    "admin.fuel_rate_label": "எரிபொருள் விகிதம் (₹/கிமீ)"
   },
 
   // ==================== 🇮🇳 తెలుగు (TE) ====================
@@ -832,6 +882,16 @@ const LOCALES = {
     "auth.email_ph": "అడ్మిన్ ఇమెయిల్",
     "auth.pass_ph": "పాస్‌వర్డ్",
     "auth.worker_tab": "కార్మికుడు",
-    "auth.admin_tab": "అడ్మిన్"
+    "auth.admin_tab": "అడ్మిన్",
+    "nav.parties": "🏪 దుకాణాలు",
+    "admin.add_party": "🏪 దుకాణం జోడించు / సవరించు",
+    "admin.party_name": "దుకాణం పేరు",
+    "admin.party_owner": "యజమాని పేరు",
+    "admin.party_phone": "ఫోన్ (10 అంకెలు)",
+    "admin.party_addr": "చిరునామా",
+    "admin.party_photo": "దుకాణం ఫోటో:",
+    "admin.save_party": "దుకాణాన్ని సేవ్ చేయండి",
+    "admin.worker_mode": "🧑‍💼 కార్మికుడి రకం",
+    "admin.fuel_rate_label": "ఇంధన రేటు (₹/కిమీ)"
   }
 };
