@@ -2614,34 +2614,34 @@ async function generateSmartReport() {
   const type = document.getElementById('repPeriodType').value;
   const workerSel = document.getElementById('repWorker').value;
   const out = document.getElementById('smartReportOutput');
-  out.innerHTML = "⏳ Calculating...";
+  out.innerHTML = "⏳ " + t("msg.loading");
 
   let startDate, endDate, periodLabel;
-
   if(type === 'monthly') {
     const m = document.getElementById('repMonth').value;
-    if(!m) return alert("মাস সিলেক্ট করুন");
+    if(!m) return alert(t("admin.select_date"));
     startDate = m + "-01"; endDate = m + "-31"; periodLabel = m;
   } else if(type === 'yearly') {
     const y = document.getElementById('repYear').value;
-    if(!y) return alert("বছর লিখুন");
+    if(!y) return alert(t("admin.select_date"));
     startDate = y + "-01-01"; endDate = y + "-12-31"; periodLabel = y + " Year";
   } else {
     startDate = document.getElementById('repFrom').value;
     endDate = document.getElementById('repTo').value;
-    if(!startDate || !endDate) return alert("তারিখ দিন");
+    if(!startDate || !endDate) return alert(t("admin.select_date"));
     periodLabel = startDate + " to " + endDate;
   }
 
   const workersSnap = await firebase.firestore().collection("workers").where("tenantId","==",TID()).get();
-const attSnap = await firebase.firestore().collection("attendance")
-  .where("tenantId","==",TID()).where("date",">=",startDate).where("date","<=",endDate).get();
-const ledSnap = await firebase.firestore().collection("ledger")
-  .where("tenantId","==",TID()).where("date",">=",startDate).where("date","<=",endDate).get();
-const setDoc = await firebase.firestore().collection("settings").doc(TID()).get();
+  const attSnap = await firebase.firestore().collection("attendance")
+    .where("tenantId","==",TID()).where("date",">=",startDate).where("date","<=",endDate).get();
+  const ledSnap = await firebase.firestore().collection("ledger")
+    .where("tenantId","==",TID()).where("date",">=",startDate).where("date","<=",endDate).get();
+  const setDoc = await firebase.firestore().collection("settings").doc(TID()).get();
   const globalOtRate = setDoc.exists ? (setDoc.data().otRate || 0) : 0;
 
-  const workers = workersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const workers = workersSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .filter(w => w.deleted !== true);
 
   const daysInMonthOf = (dateStr) => {
     const [y, m] = dateStr.split('-').map(Number);
@@ -2649,35 +2649,34 @@ const setDoc = await firebase.firestore().collection("settings").doc(TID()).get(
   };
 
   let rows = [];
-  let totalEarnedAll = 0, totalAdvanceAll = 0, totalBonusAll = 0, totalPaidAll = 0;
+  let totalEarnedAll = 0, totalAdvanceAll = 0, totalBonusAll = 0, totalPaidAll = 0, totalFuelAll = 0;
 
   workers.forEach(wd => {
     const wId = wd.id;
     const myWa = wd.whatsapp ? String(wd.whatsapp).replace(/\D/g, '') : "";
 
-    // ✅ রানিং + Auto-Closed/Pending বাদ
     const myAtt = attSnap.docs.map(d => d.data()).filter(a => {
-      if(a.startTime && !a.endTime) return false;              // রানিং বাদ
-      if(a.autoClosed || a.status === "pending") return false;  // অটো-ক্লোজড Pending বাদ
+      if(a.startTime && !a.endTime) return false;
+      if(a.autoClosed || a.status === "pending") return false;
       const dWa = a.whatsapp ? String(a.whatsapp).replace(/\D/g, '') : "";
       return (a.workerId === wId) || (myWa && dWa && dWa.includes(myWa.slice(-10)));
     });
 
-    let present = 0, half = 0, quarter = 0, otMins = 0, earned = 0;
+    let present = 0, half = 0, quarter = 0, otMins = 0, earned = 0, fuel = 0, distanceKm = 0;
     myAtt.forEach(a => {
       const dInM = daysInMonthOf(a.date);
       let dailyRate = Number(wd.rate) || 0;
       if(wd.salaryType === "monthly") dailyRate = dailyRate / dInM;
       else if(wd.salaryType === "hourly") dailyRate = dailyRate * 8;
-
       if(a.status === "present") { present++; earned += dailyRate; }
       else if(a.status === "half") { half++; earned += dailyRate * 0.5; }
       else if(a.status === "quarter") { quarter++; earned += dailyRate * 0.25; }
-
       if(a.durationMin && wd.otHr) {
         const workedHrs = a.durationMin / 60;
         if(workedHrs > wd.otHr) otMins += (workedHrs - wd.otHr) * 60;
       }
+      if(a.fuelCost) fuel += Number(a.fuelCost) || 0;
+      if(a.totalDistanceKm) distanceKm += Number(a.totalDistanceKm) || 0;
     });
 
     const otHours = otMins / 60;
@@ -2696,26 +2695,29 @@ const setDoc = await firebase.firestore().collection("settings").doc(TID()).get(
       if(l.type === "payment") paid += l.amount;
     });
 
-    const net = earned + bon + otAmount - adv - paid;
-    totalEarnedAll += earned; totalAdvanceAll += adv; totalBonusAll += bon; totalPaidAll += paid;
+    const net = earned + bon + otAmount + fuel - adv - paid;
+    totalEarnedAll += earned; totalAdvanceAll += adv; totalBonusAll += bon;
+    totalPaidAll += paid; totalFuelAll += fuel;
 
-    rows.push({ id: wId, name: wd.name, present, half, quarter, otHours, earned, bon, adv, paid, net });
+    rows.push({ id: wId, name: wd.name, present, half, quarter, otHours, earned, fuel, distanceKm, bon, adv, paid, net });
   });
 
-  if(workerSel !== 'all') {
-    rows = rows.filter(r => r.id === workerSel);
-  }
+  if(workerSel !== 'all') rows = rows.filter(r => r.id === workerSel);
 
-  let html = `<div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">📅 Period: <b>${periodLabel}</b></div>`;
-  html += `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;"><table style="width:100%; min-width:500px; border-collapse:collapse; font-size:11px; color:#fff;">
+  const hasFuel = rows.some(r => (r.fuel || 0) > 0);
+
+  let html = `<div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">📅 ${t("admin.plan_date")}: <b>${periodLabel}</b></div>`;
+  html += `<div style="overflow-x:auto; -webkit-overflow-scrolling:touch;"><table style="width:100%; min-width:${hasFuel?560:500}px; border-collapse:collapse; font-size:11px; color:#fff;">
     <thead><tr style="background:#0f172a;">
-      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Name</th>
+      <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">${t("admin.worker_label")}</th>
       <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Days</th>
       <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Earned</th>
+      ${hasFuel ? `<th style="padding:6px; border:1px solid #334155; white-space:nowrap;">${t("slip.fuel")}</th>` : ''}
       <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Adv</th>
       <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Bonus</th>
       <th style="padding:6px; border:1px solid #334155; white-space:nowrap;">Net</th>
     </tr></thead><tbody>`;
+
   rows.forEach(r => {
     const effDays = r.present + (r.half * 0.5) + (r.quarter * 0.25);
     const isDue = r.net < 0;
@@ -2725,16 +2727,17 @@ const setDoc = await firebase.firestore().collection("settings").doc(TID()).get(
       <td style="padding:6px; border:1px solid #334155; white-space:nowrap;">${r.name}</td>
       <td style="padding:6px; border:1px solid #334155; text-align:center;">${effDays.toFixed(1)}</td>
       <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.earned.toFixed(0)}</td>
+      ${hasFuel ? `<td style="padding:6px; border:1px solid #334155; text-align:right;" title="${(r.distanceKm||0).toFixed(1)}km">₹${(r.fuel||0).toFixed(0)}</td>` : ''}
       <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.adv}</td>
       <td style="padding:6px; border:1px solid #334155; text-align:right;">₹${r.bon}</td>
       <td style="padding:6px; border:1px solid #334155; text-align:right; color:${netColor}; font-weight:bold;">${netText}</td>
     </tr>`;
   });
 
-  const grandNet = totalEarnedAll + totalBonusAll - totalAdvanceAll - totalPaidAll;
+  const grandNet = totalEarnedAll + totalBonusAll + totalFuelAll - totalAdvanceAll - totalPaidAll;
   html += `</tbody></table></div>`;
   html += `<div style="margin-top:10px; padding:10px; background:#0f172a; border-radius:8px; font-size:13px;">
-    <b>Total:</b> Earned ₹${totalEarnedAll.toFixed(0)} | Advance ₹${totalAdvanceAll} | Bonus ₹${totalBonusAll} | 
+    <b>Total:</b> Earned ₹${totalEarnedAll.toFixed(0)} | Adv ₹${totalAdvanceAll} | Bonus ₹${totalBonusAll}${hasFuel ? ` | Fuel ₹${totalFuelAll.toFixed(0)}` : ''} | 
     <span style="color:${grandNet < 0 ? '#f59e0b' : '#10b981'}; font-weight:bold;">
       ${grandNet < 0 ? 'Recoverable ₹' + Math.abs(grandNet).toFixed(0) : 'Payable ₹' + grandNet.toFixed(0)}
     </span>
@@ -2748,7 +2751,7 @@ const setDoc = await firebase.firestore().collection("settings").doc(TID()).get(
   </div>`;
 
   out.innerHTML = html;
-  window._smartReportData = { rows, periodLabel, grandNet, totalEarnedAll, totalAdvanceAll, totalBonusAll, totalPaidAll };
+  window._smartReportData = { rows, periodLabel, grandNet, totalEarnedAll, totalAdvanceAll, totalBonusAll, totalPaidAll, totalFuelAll, hasFuel };
 }
 // শেয়ার ফাংশন
 function shareSmartReport() {
