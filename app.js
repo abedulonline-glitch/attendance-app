@@ -994,45 +994,55 @@ let currentWorkerData = null; // প্রোফাইল ডেটা রাখ
         alert("⚠️ আপনার আগের একটি কাজের সেশন ১৬ ঘণ্টা পূর্ণ হওয়ায় স্বয়ংক্রিয়ভাবে বন্ধ হয়েছে।\nঅ্যাডমিন যাচাই করবেন।");
       }, 1000);
     }
-    window._staleStillRunning = stillRunningOld; // Start বাটন ব্লকের জন্য
+    window._staleStillRunning = stillRunningOld;
   } catch(e) { console.log(e); }
 
-  // ... বাকি পুরনো কোড (worker data load, site load, map, etc.) ...
-
   try {
-    // ১. ওয়ার্কারের ডেটা লোড
+    // ১. ওয়ার্কারের ডেটা লোড
     const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
     if(!wDoc.exists) {
       alert("Worker data not found!");
       return location.href="index.html";
     }
-    
     currentWorkerData = wDoc.data();
-   if(currentWorkerData.tenantld) localStorage.setItem("tenantld", currentWorkerData.tenantld);
-    
-    // First-Time Device Lock Setup Screen
-  if(!currentWorkerData.deviceLockEnabled) {
-    const setupScreen = document.getElementById("deviceSetupScreen");
-    if(setupScreen) {
-      setupScreen.style.display = "flex";
+    if(currentWorkerData.tenantId) localStorage.setItem("tenantId", currentWorkerData.tenantId);
+
+    // ✅ First-Time Device Lock Setup Screen
+    if(!currentWorkerData.deviceLockEnabled) {
+      const setupScreen = document.getElementById("deviceSetupScreen");
+      if(setupScreen) setupScreen.style.display = "flex";
     }
-  }
+
     // হেডার আপডেট
     document.getElementById("topWorkerName").textContent = currentWorkerData.name || "Worker";
     document.getElementById("topWorkerType").textContent = currentWorkerData.workerType || "Worker";
-    if(currentWorkerData.imageUrl) {
-      document.getElementById("topProfileImg").src = currentWorkerData.imageUrl;
+    if(currentWorkerData.imageUrl) document.getElementById("topProfileImg").src = currentWorkerData.imageUrl;
+    if(document.getElementById("workerRate")) document.getElementById("workerRate").textContent = `₹${currentWorkerData.rate} / ${currentWorkerData.salaryType}`;
+
+    // ✅ MARKET VISIT MODE: Site/Verification UI লুকিয়ে Market UI দেখাও
+    if(currentWorkerData.workerMode === "market_visit") {
+      const sb = document.getElementById("siteBox"); if(sb) sb.style.display = "none";
+      const wt = document.getElementById("workTimerCard"); if(wt) wt.style.display = "none";
+      const vs = document.getElementById("verificationSection"); if(vs) vs.style.display = "none";
+      initMarketVisitMode();
+      loadWorkerLedger(workerId);
+      loadCalendarAndSalary(workerId, viewingMonth);
+      loadPendingPayments(workerId);
+      loadPaymentHistory(workerId);
+      setInterval(() => {
+        loadPendingPayments(workerId);
+        loadPaymentHistory(workerId);
+      }, 30000);
+      return;
     }
 
-    // স্যালারি সামারি আপডেট
-    document.getElementById("workerRate").textContent = `₹${currentWorkerData.rate} / ${currentWorkerData.salaryType}`;
-
+    // ===== SITE WORKER (পুরনো ফ্লো) =====
     // ২. অ্যাসাইন করা সাইট খোঁজা
     const assignSnap = await firebase.firestore().collection("assignments")
       .where("workerId", "==", workerId)
       .orderBy("assignedAt", "desc")
       .limit(1).get();
-    
+
     if(assignSnap.empty) {
       document.getElementById("siteDetails").textContent = "❌ You are not assigned to any site yet.";
       document.getElementById("distanceText").textContent = "";
@@ -1041,59 +1051,53 @@ let currentWorkerData = null; // প্রোফাইল ডেটা রাখ
 
     const siteId = assignSnap.docs[0].data().siteId;
     const siteDoc = await firebase.firestore().collection("sites").doc(siteId).get();
-    
+
     if(!siteDoc.exists) {
       document.getElementById("siteDetails").textContent = "❌ Site details not found in database.";
       return;
     }
-    
+
     currentSite = siteDoc.data();
     currentSite.id = siteId;
-    
-    // ৩. লোকেশন চেক (Number হিসেবে কনভার্ট করা হচ্ছে)
+
+    // ৩. লোকেশন চেক
     const siteLat = parseFloat(currentSite.lat);
     const siteLng = parseFloat(currentSite.lng);
-    
+
     if(isNaN(siteLat) || isNaN(siteLng)) {
       document.getElementById("siteDetails").innerHTML = `❌ <b>${currentSite.name}</b> এর লোকেশন সেট করা নেই!`;
       document.getElementById("distanceText").textContent = "";
-      return; 
+      return;
     }
-    
+
     // ৪. সাইটের তথ্য দেখানো
     document.getElementById("siteDetails").innerHTML = `<b>${currentSite.name}</b><br>${currentSite.address || 'No address'}`;
     document.getElementById("distanceText").textContent = "Distance: Calculating...";
-    
+
     // ৫. ম্যাপ লোড করা
     const mapContainer = document.getElementById('workerMap');
-    mapContainer.innerHTML = ""; // ম্যাপ কন্টেইনার খালি করা
-    
+    mapContainer.innerHTML = "";
     workerMap = L.map('workerMap').setView([siteLat, siteLng], 17);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(workerMap);
-    
-    // সাইটের রেডিয়াস (লাল বৃত্ত)
     siteMarker = L.circle([siteLat, siteLng], {
       color: 'red', fillColor: '#f03', fillOpacity: 0.2, radius: currentSite.radius || 100
     }).addTo(workerMap);
 
-    // ৬. নিজের লোকেশন ট্র্যাক করা
+    // ৬. নিজের লোকেশন ট্র্যাক করা + লোডিং
     startWatchingLocation(siteLat, siteLng);
     loadWorkerLedger(workerId);
-    // সেটিংস চেক করে QR/Selfie বক্স দেখানো
     checkVerificationSettings();
-    // ৭. অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
     checkTodayAttendance(workerId);
-    if(currentWorkerData.workerMode === "market_visit") initMarketVisitMode();
     loadCalendarAndSalary(workerId, viewingMonth);
     loadPendingPayments(workerId);
     loadPaymentHistory(workerId);
 
-    // প্রতি ৩০ সেকেন্ড পর পর পেমেন্ট চেক করবে (অটো রিফ্রেশ)
-setInterval(() => {
-  loadPendingPayments(workerId);
-  loadPaymentHistory(workerId);
-}, 30000); 
- 
+    // প্রতি ৩০ সেকেন্ড পর পর পেমেন্ট চেক (অটো রিফ্রেশ)
+    setInterval(() => {
+      loadPendingPayments(workerId);
+      loadPaymentHistory(workerId);
+    }, 30000);
+
   } catch(error) {
     console.error(error);
     alert("Error loading dashboard: " + error.message);
@@ -1101,6 +1105,7 @@ setInterval(() => {
 }
 
 async function checkVerificationSettings() {
+  if(currentWorkerData && currentWorkerData.workerMode === "market_visit") return;
   // ✅ tenantId ঠিকভাবে বের করা হলো (এরর সমাধান)
   const tenantId = (currentWorkerData && currentWorkerData.tenantId) || (typeof TID === 'function' ? TID() : "") || "";
 
@@ -1128,6 +1133,7 @@ async function checkVerificationSettings() {
 }
 
 function startWatchingLocation(siteLat, siteLng) {
+  if(currentWorkerData && currentWorkerData.workerMode === "market_visit") return;
   if(!navigator.geolocation) return alert("GPS not supported");
   
   if(watchId) navigator.geolocation.clearWatch(watchId); // আগের ট্র্যাকিং বন্ধ
@@ -4496,6 +4502,7 @@ function startMarketDayTimer() {
 
 function startMarketLocationWatch() {
   if(!navigator.geolocation) return;
+  initMarketWorkerMap(); // ✅ ম্যাপ প্রথমবার তৈরি
   if(marketWatchId) navigator.geolocation.clearWatch(marketWatchId);
   marketWatchId = navigator.geolocation.watchPosition(pos => {
     marketCurrentLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
@@ -4510,6 +4517,7 @@ function startMarketLocationWatch() {
       }
     }
     if(marketPlanLoaded) renderMarketPlan();
+    updateMarketWorkerMap(); // ✅ লোকেশন আপডেট হলেই ম্যাপ রিফ্রেশ
   }, err => console.log("market geo err", err), { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
 }
 
@@ -4622,6 +4630,7 @@ function renderMarketPlan() {
       ${actionHtml}
     </div>`;
   }).join("");
+  updateMarketWorkerMap();
 }
 
 function openVisitModal(partyId, planId, partyIndex, adHoc) {
@@ -4748,10 +4757,16 @@ async function openAdHocModal() {
   const parties = Object.values(marketPartiesCache || {}).filter(p => p.deleted !== true);
   if(parties.length === 0) sel.innerHTML = `<option value="__new__">${t("market.no_party_master")}</option>`;
   else sel.innerHTML = parties.map(p => `<option value="${p.id}">${p.partyName}${p.ownerName ? " — "+p.ownerName : ""}</option>`).join("") + `<option value="__new__">➕ ${t("market.or_new_shop")}</option>`;
+
   adhocLatLng = null;
-  document.getElementById("adhocLatLngText").textContent = "Lat: —, Lng: —";
+  adhocMarker = null;
+  if(adhocMap) { adhocMap.remove(); adhocMap = null; }
   document.getElementById("adhocModal").style.display = "flex";
   toggleAdhocNewFields();
+  initAdhocMap();
+  // ✅ Auto location
+  if(marketCurrentLoc) setAdhocLocation(marketCurrentLoc.lat, marketCurrentLoc.lng);
+  useMyLocationForAdhoc();
 }
 
 function closeAdHocModal() { document.getElementById("adhocModal").style.display = "none"; }
@@ -4886,4 +4901,117 @@ async function markNotificationRead(docId) {
   await firebase.firestore().collection("notifications").doc(docId).update({ read: true, readAt: Date.now() });
   await renderAlertsModalContent();
   await loadSecurityAlerts();
+}
+
+// ============ MARKET VISIT MAP & ADHOC LOCATION ============
+let marketWorkerMap = null, marketWorkerMarker = null, marketShopMarkers = [];
+let adhocMap = null, adhocMarker = null;
+
+function initMarketWorkerMap() {
+  const el = document.getElementById("marketWorkerMap");
+  if(!el || typeof L === "undefined") return;
+  if(marketWorkerMap) { setTimeout(() => marketWorkerMap.invalidateSize(), 150); return; }
+  marketWorkerMap = L.map("marketWorkerMap").setView([20.5937,78.9629], 5);
+  const roadmap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' });
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution:'© Esri' });
+  roadmap.addTo(marketWorkerMap);
+  L.control.layers({ "Roadmap": roadmap, "Satellite": satellite }).addTo(marketWorkerMap);
+  updateMarketWorkerMap();
+}
+
+function updateMarketWorkerMap() {
+  if(!marketWorkerMap) initMarketWorkerMap();
+  if(!marketWorkerMap) return;
+
+  if(marketCurrentLoc) {
+    if(!marketWorkerMarker) {
+      marketWorkerMarker = L.circleMarker([marketCurrentLoc.lat, marketCurrentLoc.lng], {
+        radius: 8, color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.9
+      }).addTo(marketWorkerMap).bindPopup("You are here");
+      marketWorkerMap.setView([marketCurrentLoc.lat, marketCurrentLoc.lng], 15);
+    } else {
+      marketWorkerMarker.setLatLng([marketCurrentLoc.lat, marketCurrentLoc.lng]);
+    }
+  }
+
+  marketShopMarkers.forEach(m => marketWorkerMap.removeLayer(m));
+  marketShopMarkers = [];
+  const visits = marketVisitsCache || [];
+  const plan = marketPlanCache;
+
+  const addShopMarker = (lat, lng, name, visited, color) => {
+    if(!lat || !lng) return;
+    const m = L.circleMarker([lat, lng], { radius: 7, color, fillColor: color, fillOpacity: 0.85 })
+      .addTo(marketWorkerMap)
+      .bindPopup(`🏪 ${name} ${visited ? "✅" : "⏳"}`);
+    marketShopMarkers.push(m);
+  };
+
+  let nearestDist = null, nearestName = "";
+  const planPartyIds = new Set();
+
+  if(plan && Array.isArray(plan.parties)) {
+    plan.parties.forEach(pp => {
+      planPartyIds.add(pp.partyId);
+      const party = marketPartiesCache[pp.partyId];
+      if(party && party.lat && party.lng) {
+        const v = visits.find(x => x.partyId === pp.partyId);
+        addShopMarker(party.lat, party.lng, party.partyName || pp.partyName, !!v, v ? '#10b981' : '#f59e0b');
+        if(!v && marketCurrentLoc) {
+          const d = distanceInMeters(marketCurrentLoc.lat, marketCurrentLoc.lng, party.lat, party.lng);
+          if(nearestDist === null || d < nearestDist) { nearestDist = d; nearestName = party.partyName || pp.partyName; }
+        }
+      }
+    });
+  }
+  visits.forEach(v => {
+    if(v.adHoc && !planPartyIds.has(v.partyId)) addShopMarker(v.lat, v.lng, v.partyName, true, '#10b981');
+  });
+
+  const distEl = document.getElementById("marketWorkerDistText");
+  if(distEl) {
+    if(nearestDist !== null) distEl.textContent = `📍 Nearest pending shop: ${nearestName} (${nearestDist.toFixed(0)}m)`;
+    else distEl.textContent = marketCurrentLoc ? "📍 Location updated" : "📍 Getting location...";
+  }
+}
+
+function initAdhocMap() {
+  const el = document.getElementById("adhocMap");
+  if(!el || typeof L === "undefined") return;
+  if(!adhocMap) {
+    adhocMap = L.map("adhocMap").setView([20.5937,78.9629], 5);
+    const roadmap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');
+    roadmap.addTo(adhocMap);
+    L.control.layers({ "Roadmap": roadmap, "Satellite": satellite }).addTo(adhocMap);
+  }
+  setTimeout(() => adhocMap.invalidateSize(), 200);
+}
+
+function setAdhocLocation(lat, lng) {
+  adhocLatLng = { lat, lng };
+  const txt = document.getElementById("adhocLatLngText");
+  if(txt) txt.textContent = `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`;
+  initAdhocMap();
+  if(adhocMap) {
+    adhocMap.setView([lat, lng], 17);
+    if(!adhocMarker) adhocMarker = L.marker([lat, lng], { draggable: false }).addTo(adhocMap).bindPopup("Shop Location");
+    else adhocMarker.setLatLng([lat, lng]);
+    setTimeout(() => adhocMap.invalidateSize(), 200);
+  }
+}
+
+function useMyLocationForAdhoc() {
+  if(!navigator.geolocation) return alert("GPS not supported");
+  const txt = document.getElementById("adhocLatLngText");
+  if(txt) txt.textContent = "📍 Fetching location...";
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    marketCurrentLoc = { lat, lng, accuracy: pos.coords.accuracy };
+    setAdhocLocation(lat, lng);
+    updateMarketWorkerMap();
+  }, err => {
+    if(txt) txt.textContent = "❌ Location error: " + err.message;
+    if(marketCurrentLoc) setAdhocLocation(marketCurrentLoc.lat, marketCurrentLoc.lng);
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 });
 }
