@@ -3,6 +3,7 @@ const LOCALES = {
 
   // ==================== 🇧🇩 বাংলা (BN) ====================
   bn: {
+    "market.map_title": "📍 আপনার লোকেশন ও দোকানের ম্যাপ",
     "admin.worker_list_header": "📋 ওয়ার্কার লিস্ট ({count} জন)",
     "admin.no_workers": "এখনো কোনো ওয়ার্কার নেই।",
     "salary.hourly": "ঘণ্টা",
@@ -240,6 +241,7 @@ const LOCALES = {
 
   // ==================== 🇬🇧 English (EN) ====================
   en: {
+   "market.map_title": "📍 Your Location & Shops Map",
     "admin.worker_list_header": "📋 Worker List ({count} persons)",
     "admin.no_workers": "No workers yet.",
     "salary.hourly": "hourly",
@@ -477,7 +479,8 @@ const LOCALES = {
 
   // ==================== 🇮🇳 हिन्दी (HI) ====================
   hi: {
-   "admin.worker_list_header": "📋 वर्कर सूची ({count} व्यक्ति)",
+   "market.map_title": "📍 आपकी लोकेशन और दुकानों का नक्शा",
+    "admin.worker_list_header": "📋 वर्कर सूची ({count} व्यक्ति)",
     "admin.no_workers": "अभी कोई वर्कर नहीं है।",
     "salary.hourly": "प्रति घंटा",
     "salary.daily": "दैनिक",
@@ -714,7 +717,8 @@ const LOCALES = {
 
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
   ur: {
-   "admin.worker_list_header": "📋 ورکرز کی فہرست ({count} افراد)",
+   "market.map_title": "📍 آپ کی لوکیشن اور دکانوں کا نقشہ",
+    "admin.worker_list_header": "📋 ورکرز کی فہرست ({count} افراد)",
     "admin.no_workers": "ابھی کوئی ورکر نہیں ہے۔",
     "salary.hourly": "فی گھنٹہ",
     "salary.daily": "روزانہ",
@@ -951,6 +955,7 @@ const LOCALES = {
 
   // ==================== 🇮🇳 தமிழ் (TA) ====================
   ta: {
+    "market.map_title": "📍 உங்கள் இருப்பிடம் & கடைகள் வரைபடம்",
     "admin.worker_list_header": "📋 தொழிலாளர் பட்டியல் ({count} நபர்கள்)",
     "admin.no_workers": "இன்னும் தொழிலாளர்கள் இல்லை.",
     "salary.hourly": "மணிநேரம்",
@@ -1188,7 +1193,8 @@ const LOCALES = {
 
   // ==================== 🇮🇳 తెలుగు (TE) ====================
   te: {
-    "admin.worker_list_header": "📋 కార్మికుల జాబితా ({count} మంది)",
+   "market.map_title": "📍 మీ లొకేషన్ & దుకాణాల మ్యాప్",
+   "admin.worker_list_header": "📋 కార్మికుల జాబితా ({count} మంది)",
     "admin.no_workers": "ఇంకా కార్మికులు లేరు.",
     "salary.hourly": "గంటకు",
     "salary.daily": "రోజువారీ",
