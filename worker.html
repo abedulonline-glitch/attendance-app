@@ -66,15 +66,15 @@
 </header>
 
 <main style="padding: 0 15px 20px 15px;">
-  <div class="site-header-box">
+  <div class="site-header-box" id="siteBox">
     <h3>📍 Your Assigned Site</h3>
     <p id="siteDetails">Loading address...</p>
     <p id="distanceText" style="font-weight: bold; color: #f59e0b;">Distance: Calculating...</p>
     <div id="workerMap"></div>
     <button class="btn-goto" onclick="goToSite()">🗺️ Go to Site</button>
-  </div>
+</div>
 
-  <div class="card" style="text-align: center; margin-bottom: 15px;">
+ <div class="card" id="workTimerCard" style="text-align: center; margin-bottom: 15px;">
     <div class="timer-box">
       <h1 id="timerDisplay">00:00:00</h1>
       <p id="statusText">Not Started</p>
@@ -83,7 +83,87 @@
     <button id="stopBtn" class="btn-stop" onclick="stopWork()" style="display:none;">⏹ Stop Work</button>
   </div>
 
-<!-- Verification Section (QR & Selfie) -->
+<!-- ============ MARKET VISIT SECTION (F3) ============ -->
+<div id="marketVisitSection" style="display:none;">
+  <div class="card" style="margin-bottom:15px; text-align:center;">
+    <div class="timer-box">
+      <h1 id="dayTimerDisplay">00:00:00</h1>
+      <p id="dayStatusText" data-i18n="market.day_not_started">দিন শুরু হয়নি</p>
+    </div>
+    <button id="startDayBtn" class="btn-start" onclick="startMarketDay()" data-i18n="market.start_day">▶ দিন শুরু করুন</button>
+    <button id="stopDayBtn" class="btn-stop" onclick="stopMarketDay()" style="display:none;" data-i18n="market.stop_day">⏹ দিন শেষ করুন</button>
+  </div>
+
+  <div class="card" style="margin-bottom:15px;">
+    <h3 style="margin-top:0; font-size:16px; color:#60a5fa;" data-i18n="market.today_plan">📅 আজকের ভিজিট প্ল্যান</h3>
+    <div id="marketPlanList">Loading...</div>
+    <button onclick="openAdHocModal()" style="margin-top:10px; width:100%; background:#8b5cf6;" data-i18n="market.add_adhoc">➕ নিজের ইচ্ছায় দোকান ভিজিট</button>
+  </div>
+</div>
+
+<!-- Visit Report Modal -->
+<div id="visitModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:10001; justify-content:center; align-items:center; padding:15px;">
+  <div style="background:#1e293b; width:100%; max-width:400px; max-height:92vh; overflow-y:auto; padding:16px; border-radius:12px;">
+    <h3 style="color:#60a5fa; margin:0 0 4px 0; text-align:center;" data-i18n="market.visit_form_title">🏪 ভিজিট রিপোর্ট</h3>
+    <p id="visitModalShopName" style="text-align:center; font-size:13px; color:#cbd5e1; margin:0 0 10px 0;"></p>
+
+    <label style="font-size:12px; color:#94a3b8;" data-i18n="market.photos_label">ছবি (একাধিক হতে পারে)</label>
+    <input type="file" id="visitPhotosInput" accept="image/*" multiple capture="environment" onchange="handleVisitPhotos(event)" style="width:100%; margin:6px 0 8px 0; font-size:13px;">
+    <div id="visitPhotosPreview" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+
+    <label style="font-size:12px; color:#94a3b8;" data-i18n="market.report_type">রিপোর্টের ধরন</label>
+    <select id="visitReportType" onchange="toggleVisitAmountFields()" style="width:100%; padding:8px; margin:6px 0 10px 0; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+      <option value="" data-i18n="market.select_report">রিপোর্টের ধরন নির্বাচন করুন</option>
+      <option value="owner_absent" data-i18n="market.report_owner_absent">মালিক অনুপস্থিত</option>
+      <option value="shop_closed" data-i18n="market.report_shop_closed">দোকান বন্ধ</option>
+      <option value="order_placed" data-i18n="market.report_order_placed">অর্ডার দিয়েছে</option>
+      <option value="payment_done" data-i18n="market.report_payment_done">পেমেন্ট করেছে</option>
+      <option value="meeting_done" data-i18n="market.report_meeting_done">মিটিং হয়েছে</option>
+      <option value="other" data-i18n="market.report_other">অন্যান্য</option>
+    </select>
+
+    <div id="visitOrderAmtBox" style="display:none; margin-bottom:8px;">
+      <label style="font-size:12px; color:#94a3b8;" data-i18n="market.order_amount">অর্ডার অ্যামাউন্ট (₹)</label>
+      <input type="number" id="visitOrderAmount" style="width:100%; margin-top:4px;">
+    </div>
+    <div id="visitPaymentAmtBox" style="display:none; margin-bottom:8px;">
+      <label style="font-size:12px; color:#94a3b8;" data-i18n="market.payment_amount">পেমেন্ট অ্যামাউন্ট (₹)</label>
+      <input type="number" id="visitPaymentAmount" style="width:100%; margin-top:4px;">
+    </div>
+
+    <label style="font-size:12px; color:#94a3b8;" data-i18n="market.note_label">নোট (ঐচ্ছিক)</label>
+    <input type="text" id="visitNote" style="width:100%; margin:6px 0 10px 0;">
+
+    <div style="display:flex; gap:8px;">
+      <button onclick="closeVisitModal()" style="flex:1; background:#475569;" data-i18n="market.cancel_visit">বাতিল</button>
+      <button onclick="submitVisit()" id="submitVisitBtn" style="flex:1; background:#10b981; font-weight:bold;" data-i18n="market.submit_visit">✅ সাবমিট ও সাইন আউট</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ad-hoc Visit Modal -->
+<div id="adhocModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:10001; justify-content:center; align-items:center; padding:15px;">
+  <div style="background:#1e293b; width:100%; max-width:400px; max-height:92vh; overflow-y:auto; padding:16px; border-radius:12px;">
+    <h3 style="color:#60a5fa; margin:0 0 10px 0; text-align:center;" data-i18n="market.ad_hoc_title">➕ নিজের ইচ্ছায় দোকান</h3>
+    <label style="font-size:12px; color:#94a3b8;" data-i18n="market.pick_existing">Party Master থেকে বাছুন</label>
+    <select id="adhocPartyPick" onchange="toggleAdhocNewFields()" style="width:100%; padding:8px; margin:6px 0 10px 0; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;"></select>
+    <div id="adhocNewShopBox" style="display:none; background:#0f172a; padding:10px; border-radius:8px; margin-bottom:10px;">
+      <p style="font-size:11px; color:#94a3b8; margin:0 0 6px 0;" data-i18n="market.or_new_shop">অথবা নতুন দোকান যোগ করুন</p>
+      <input type="text" id="adhocShopName" data-i18n-placeholder="market.shop_name" placeholder="দোকানের নাম" style="margin-bottom:6px;">
+      <input type="text" id="adhocOwnerName" data-i18n-placeholder="market.owner_name" placeholder="মালিকের নাম" style="margin-bottom:6px;">
+      <input type="text" id="adhocPhone" data-i18n-placeholder="market.phone" placeholder="ফোন" style="margin-bottom:6px;">
+      <input type="text" id="adhocAddress" data-i18n-placeholder="market.address" placeholder="ঠিকানা" style="margin-bottom:6px;">
+      <button onclick="useMyLocationForAdhoc()" style="width:100%; background:#3b82f6; margin-bottom:6px;" data-i18n="market.use_location">📍 আমার লোকেশন</button>
+      <div style="font-size:11px; color:#94a3b8;" id="adhocLatLngText">Lat: —, Lng: —</div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button onclick="closeAdHocModal()" style="flex:1; background:#475569;" data-i18n="market.cancel_visit">বাতিল</button>
+      <button onclick="saveAdHocAndSignIn()" style="flex:1; background:#10b981; font-weight:bold;" data-i18n="market.save_and_visit">সেভ ও ভিজিট শুরু</button>
+    </div>
+  </div>
+</div>
+  
+  <!-- Verification Section (QR & Selfie) -->
 <div class="card" id="verificationSection" style="display: none; margin-bottom: 15px;">
   <h3 style="margin-top: 0; font-size: 16px; color: #60a5fa;">🔒 Verification Required</h3>
 
