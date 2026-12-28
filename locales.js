@@ -3,6 +3,8 @@ const LOCALES = {
 
   // ==================== 🇧🇩 বাংলা (BN) ====================
   bn: {
+    "slip.fuel": "ফুয়েল",
+    "market.calculating_route": "রুট দূরত্ব হিসাব হচ্ছে..."
     "market.map_title": "📍 আপনার লোকেশন ও দোকানের ম্যাপ",
     "admin.worker_list_header": "📋 ওয়ার্কার লিস্ট ({count} জন)",
     "admin.no_workers": "এখনো কোনো ওয়ার্কার নেই।",
@@ -241,7 +243,9 @@ const LOCALES = {
 
   // ==================== 🇬🇧 English (EN) ====================
   en: {
-   "market.map_title": "📍 Your Location & Shops Map",
+    "slip.fuel": "Fuel",
+    "market.calculating_route": "Calculating route distance..."
+    "market.map_title": "📍 Your Location & Shops Map",
     "admin.worker_list_header": "📋 Worker List ({count} persons)",
     "admin.no_workers": "No workers yet.",
     "salary.hourly": "hourly",
@@ -479,7 +483,9 @@ const LOCALES = {
 
   // ==================== 🇮🇳 हिन्दी (HI) ====================
   hi: {
-   "market.map_title": "📍 आपकी लोकेशन और दुकानों का नक्शा",
+    "slip.fuel": "ईंधन",
+    "market.calculating_route": "मार्ग दूरी की गणना..."
+    "market.map_title": "📍 आपकी लोकेशन और दुकानों का नक्शा",
     "admin.worker_list_header": "📋 वर्कर सूची ({count} व्यक्ति)",
     "admin.no_workers": "अभी कोई वर्कर नहीं है।",
     "salary.hourly": "प्रति घंटा",
@@ -717,7 +723,9 @@ const LOCALES = {
 
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
   ur: {
-   "market.map_title": "📍 آپ کی لوکیشن اور دکانوں کا نقشہ",
+    "slip.fuel": "ایندھن",
+    "market.calculating_route": "روٹ فاصلے کا حساب..."
+    "market.map_title": "📍 آپ کی لوکیشن اور دکانوں کا نقشہ",
     "admin.worker_list_header": "📋 ورکرز کی فہرست ({count} افراد)",
     "admin.no_workers": "ابھی کوئی ورکر نہیں ہے۔",
     "salary.hourly": "فی گھنٹہ",
@@ -955,6 +963,8 @@ const LOCALES = {
 
   // ==================== 🇮🇳 தமிழ் (TA) ====================
   ta: {
+    "slip.fuel": "எரிபொருள்",
+    "market.calculating_route": "பாதை தூரம் கணக்கிடுகிறது..."
     "market.map_title": "📍 உங்கள் இருப்பிடம் & கடைகள் வரைபடம்",
     "admin.worker_list_header": "📋 தொழிலாளர் பட்டியல் ({count} நபர்கள்)",
     "admin.no_workers": "இன்னும் தொழிலாளர்கள் இல்லை.",
@@ -1193,7 +1203,9 @@ const LOCALES = {
 
   // ==================== 🇮🇳 తెలుగు (TE) ====================
   te: {
-   "market.map_title": "📍 మీ లొకేషన్ & దుకాణాల మ్యాప్",
+    "slip.fuel": "ఇంధనం",
+    "market.calculating_route": "రూట్ దూరం లెక్కిస్తోంది..."
+    "market.map_title": "📍 మీ లొకేషన్ & దుకాణాల మ్యాప్",
    "admin.worker_list_header": "📋 కార్మికుల జాబితా ({count} మంది)",
     "admin.no_workers": "ఇంకా కార్మికులు లేరు.",
     "salary.hourly": "గంటకు",
