@@ -94,6 +94,12 @@
     <button id="stopDayBtn" class="btn-stop" onclick="stopMarketDay()" style="display:none;" data-i18n="market.stop_day">⏹ দিন শেষ করুন</button>
   </div>
 
+   <div class="card" style="margin-bottom:15px;">
+    <h3 style="margin-top:0; font-size:16px; color:#60a5fa;" data-i18n="market.map_title">📍 Your Location & Shops Map</h3>
+    <div id="marketWorkerMap" style="height:230px; width:100%; border-radius:8px; margin-bottom:6px;"></div>
+    <p id="marketWorkerDistText" style="font-size:12px; color:#f59e0b; margin:0;"></p>
+  </div>
+  
   <div class="card" style="margin-bottom:15px;">
     <h3 style="margin-top:0; font-size:16px; color:#60a5fa;" data-i18n="market.today_plan">📅 আজকের ভিজিট প্ল্যান</h3>
     <div id="marketPlanList">Loading...</div>
@@ -153,7 +159,8 @@
       <input type="text" id="adhocOwnerName" data-i18n-placeholder="market.owner_name" placeholder="মালিকের নাম" style="margin-bottom:6px;">
       <input type="text" id="adhocPhone" data-i18n-placeholder="market.phone" placeholder="ফোন" style="margin-bottom:6px;">
       <input type="text" id="adhocAddress" data-i18n-placeholder="market.address" placeholder="ঠিকানা" style="margin-bottom:6px;">
-      <button onclick="useMyLocationForAdhoc()" style="width:100%; background:#3b82f6; margin-bottom:6px;" data-i18n="market.use_location">📍 আমার লোকেশন</button>
+      <button onclick="useMyLocationForAdhoc()" style="width:100%; background:#3b82f6; margin-bottom:6px;" data-i18n="market.use_location">📍 My Location</button>
+      <div id="adhocMap" style="height:160px; width:100%; border-radius:8px; margin-bottom:6px;"></div>
       <div style="font-size:11px; color:#94a3b8;" id="adhocLatLngText">Lat: —, Lng: —</div>
     </div>
     <div style="display:flex; gap:8px;">
