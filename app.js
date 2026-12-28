@@ -4221,3 +4221,250 @@ async function deleteParty(id) {
   await logAudit("party_deleted", id, "Soft deleted");
   loadParties();
 }
+
+
+// ============ VISIT PLANS (PHASE F2) ============
+let currentPlanParties = []; // [{partyId, partyName, order}]
+let editingPlanId = null;
+
+async function loadPlansTab() {
+  try {
+    // Field Workers dropdown
+    const wSnap = await firebase.firestore().collection("workers")
+      .where("tenantId", "==", TID()).get();
+    const fwOptions = wSnap.docs
+      .filter(d => d.data().workerMode === "market_visit" && d.data().deleted !== true)
+      .map(d => `<option value="${d.id}">${d.data().name} (${d.data().whatsapp})</option>`)
+      .join("");
+    const wSel = document.getElementById("planWorker");
+    if(wSel) wSel.innerHTML = fwOptions || `<option value="">কোনো ফিল্ড ওয়ার্কার নেই</option>`;
+
+    // Parties dropdown
+    const pSnap = await firebase.firestore().collection("parties")
+      .where("tenantId", "==", TID()).get();
+    const pOptions = pSnap.docs
+      .filter(d => d.data().deleted !== true)
+      .map(d => `<option value="${d.id}">${d.data().partyName}</option>`)
+      .join("");
+    const pSel = document.getElementById("planPartyPick");
+    if(pSel) pSel.innerHTML = pOptions || `<option value="">কোনো দোকান নেই</option>`;
+  } catch(e) { console.log("loadPlansTab err", e); }
+
+  const d = document.getElementById("planDate");
+  if(d && !d.value) d.value = new Date().toISOString().slice(0,10);
+
+  renderPlanParties();
+  loadPlansList();
+  loadVisitedShops();
+}
+
+function addPartyToPlan() {
+  const sel = document.getElementById("planPartyPick");
+  const partyId = sel?.value;
+  if(!partyId) return alert("দোকান নির্বাচন করুন");
+  const partyName = sel.options[sel.selectedIndex]?.text || "";
+  if(currentPlanParties.some(p => p.partyId === partyId)) {
+    return alert("এই দোকান ইতিমধ্যে রুটে আছে!");
+  }
+  currentPlanParties.push({ partyId, partyName, order: currentPlanParties.length + 1 });
+  renderPlanParties();
+  loadVisitedShops(); // "In plan" ব্যাজ আপডেট
+}
+
+function renderPlanParties() {
+  const box = document.getElementById("planPartiesList");
+  if(!box) return;
+  if(currentPlanParties.length === 0) {
+    box.innerHTML = `<p style="color:#94a3b8; font-size:13px; text-align:center;">এখনো কোনো দোকান যোগ হয়নি।</p>`;
+    return;
+  }
+  box.innerHTML = currentPlanParties.map((p, idx) => `
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; background:#1e293b; border-radius:6px; margin-bottom:6px;">
+      <div><b style="color:#60a5fa;">${idx+1}.</b> 🏪 ${p.partyName}</div>
+      <div>
+        <button onclick="movePartyUp(${idx})" style="width:auto; padding:4px 8px; background:#3b82f6; margin-right:3px; font-size:12px;" ${idx===0?'disabled':''}>▲</button>
+        <button onclick="movePartyDown(${idx})" style="width:auto; padding:4px 8px; background:#3b82f6; margin-right:3px; font-size:12px;" ${idx===currentPlanParties.length-1?'disabled':''}>▼</button>
+        <button onclick="removePartyFromPlan(${idx})" style="width:auto; padding:4px 8px; background:#ef4444; font-size:12px;">✖</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function movePartyUp(idx) {
+  if(idx === 0) return;
+  [currentPlanParties[idx-1], currentPlanParties[idx]] = [currentPlanParties[idx], currentPlanParties[idx-1]];
+  renderPlanParties();
+}
+
+function movePartyDown(idx) {
+  if(idx === currentPlanParties.length - 1) return;
+  [currentPlanParties[idx], currentPlanParties[idx+1]] = [currentPlanParties[idx+1], currentPlanParties[idx]];
+  renderPlanParties();
+}
+
+function removePartyFromPlan(idx) {
+  currentPlanParties.splice(idx, 1);
+  renderPlanParties();
+  loadVisitedShops();
+}
+
+async function savePlan() {
+  if(!hasPerm('canAssign')) return alert("⛔ অনুমতি নেই!");
+  const workerSel = document.getElementById("planWorker");
+  const workerId = workerSel?.value;
+  const date = document.getElementById("planDate").value;
+  const notes = document.getElementById("planNotes").value.trim();
+
+  if(!workerId) return alert("ফিল্ড ওয়ার্কার নির্বাচন করুন!");
+  if(!date) return alert("তারিখ নির্বাচন করুন!");
+  if(currentPlanParties.length === 0) return alert("কমপক্ষে একটি দোকান যোগ করুন!");
+
+  const workerName = workerSel.options[workerSel.selectedIndex]?.text || "";
+  const planData = {
+    tenantId: TID(),
+    workerId, workerName, date, notes,
+    parties: currentPlanParties.map((p, i) => ({
+      partyId: p.partyId, partyName: p.partyName, order: i+1,
+      status: "pending", visitLogId: null
+    })),
+    status: "planned",
+    updatedAt: Date.now()
+  };
+
+  if(editingPlanId) {
+    await firebase.firestore().collection("visit_plans").doc(editingPlanId).update(planData);
+    alert("✅ Plan Updated!");
+  } else {
+    planData.createdAt = Date.now();
+    planData.createdBy = firebase.auth().currentUser?.uid || "";
+    await firebase.firestore().collection("visit_plans").add(planData);
+    alert("✅ Plan Saved!");
+  }
+  await logAudit("visit_plan_saved", workerName, `Date: ${date} | ${currentPlanParties.length} shops`);
+  resetPlanForm();
+  loadPlansList();
+}
+
+function resetPlanForm() {
+  currentPlanParties = [];
+  editingPlanId = null;
+  const n = document.getElementById("planNotes"); if(n) n.value = "";
+  const d = document.getElementById("planDate"); if(d) d.value = new Date().toISOString().slice(0,10);
+  const btn = document.getElementById("cancelPlanBtn"); if(btn) btn.style.display = "none";
+  renderPlanParties();
+}
+
+async function loadPlansList() {
+  const el = document.getElementById("plansList");
+  if(!el) return;
+  el.innerHTML = "Loading...";
+  try {
+    const snap = await firebase.firestore().collection("visit_plans")
+      .where("tenantId", "==", TID()).get();
+    const plans = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a,b) => (b.date||"").localeCompare(a.date||"")).slice(0, 30);
+    if(plans.length === 0) { el.innerHTML = "<p style='color:#94a3b8;'>কোনো প্ল্যান নেই।</p>"; return; }
+    el.innerHTML = plans.map(p => {
+      const visited = (p.parties || []).filter(x => x.status === "visited").length;
+      const total = (p.parties || []).length;
+      return `<div style="background:#0f172a; padding:10px; border-radius:6px; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+          <b style="color:#60a5fa;">📅 ${p.date}</b>
+          <span style="font-size:11px; color:#94a3b8;">👷 ${p.workerName||"—"}</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1;">${total} shops | Visited: ${visited} | Status: ${p.status||"planned"}</div>
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <button onclick="editPlan('${p.id}')" style="width:auto; padding:4px 8px; background:#3b82f6; font-size:12px;">✏️ Edit</button>
+          <button onclick="deletePlan('${p.id}')" style="width:auto; padding:4px 8px; background:#ef4444; font-size:12px;">🗑 Delete</button>
+        </div>
+      </div>`;
+    }).join("");
+  } catch(e) { el.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
+}
+
+async function editPlan(planId) {
+  const doc = await firebase.firestore().collection("visit_plans").doc(planId).get();
+  if(!doc.exists) return;
+  const p = doc.data();
+  editingPlanId = planId;
+  const wSel = document.getElementById("planWorker");
+  if(wSel) wSel.value = p.workerId || "";
+  document.getElementById("planDate").value = p.date || "";
+  document.getElementById("planNotes").value = p.notes || "";
+  currentPlanParties = (p.parties || []).map((x, i) => ({
+    partyId: x.partyId, partyName: x.partyName, order: i+1
+  }));
+  renderPlanParties();
+  document.getElementById("cancelPlanBtn").style.display = "inline-block";
+  document.getElementById("tab-plans").scrollIntoView({ behavior: "smooth" });
+}
+
+async function deletePlan(planId) {
+  if(!hasPerm('canAssign')) return alert("⛔ অনুমতি নেই!");
+  if(!confirm("এই প্ল্যান ডিলিট করবেন?")) return;
+  await firebase.firestore().collection("visit_plans").doc(planId).delete();
+  await logAudit("visit_plan_deleted", planId, "");
+  loadPlansList();
+}
+
+async function loadVisitedShops() {
+  const el = document.getElementById("visitedShopsList");
+  if(!el) return;
+  el.innerHTML = "Loading...";
+  try {
+    const snap = await firebase.firestore().collection("visit_logs")
+      .where("tenantId", "==", TID()).get();
+    if(snap.empty) {
+      el.innerHTML = "<p style='color:#94a3b8; font-size:12px;'>এখনো কোনো ভিজিট রেকর্ড নেই। ওয়ার্কার ভিজিট করলে এখানে দেখাবে।</p>";
+      return;
+    }
+    const groups = {};
+    snap.docs.forEach(d => {
+      const v = d.data();
+      const key = v.partyId || ("adhoc_" + (v.partyName||"").toLowerCase().trim());
+      if(!groups[key]) groups[key] = {
+        partyId: v.partyId || null,
+        partyName: v.partyName || "Unknown",
+        ownerName: v.ownerName || "", phone: v.phone || "",
+        count: 0, lastDate: "", totalOrders: 0
+      };
+      groups[key].count++;
+      if(v.date && v.date > groups[key].lastDate) groups[key].lastDate = v.date;
+      if(v.orderAmount) groups[key].totalOrders += v.orderAmount;
+    });
+    const list = Object.values(groups).sort((a,b) => (b.lastDate||"").localeCompare(a.lastDate||""));
+    el.innerHTML = list.map(g => {
+      const inPlan = g.partyId && currentPlanParties.some(p => p.partyId === g.partyId);
+      let btnHtml = "";
+      if(g.partyId && !inPlan) {
+        btnHtml = `<button onclick="quickAddFromVisited('${g.partyId}')" style="width:auto; padding:4px 10px; background:#10b981; font-size:12px;">➕ Plan</button>`;
+      } else if(inPlan) {
+        btnHtml = `<span style="font-size:11px; color:#10b981; font-weight:bold;">✓ In plan</span>`;
+      } else {
+        btnHtml = `<span style="font-size:11px; color:#f59e0b;">Not in master</span>`;
+      }
+      return `<div style="background:#0f172a; padding:8px; border-radius:6px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          🏪 <b>${g.partyName}</b><br>
+          <span style="font-size:11px; color:#94a3b8;">Visits: ${g.count} | Last: ${g.lastDate||"—"} | Orders: ₹${g.totalOrders}</span>
+        </div>
+        ${btnHtml}
+      </div>`;
+    }).join("");
+  } catch(e) { el.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
+}
+
+function quickAddFromVisited(partyId) {
+  const pSel = document.getElementById("planPartyPick");
+  if(pSel) {
+    const opt = [...pSel.options].find(o => o.value === partyId);
+    if(opt) {
+      if(currentPlanParties.some(p => p.partyId === partyId)) return alert("ইতিমধ্যে রুটে আছে!");
+      currentPlanParties.push({ partyId, partyName: opt.text, order: currentPlanParties.length + 1 });
+      renderPlanParties();
+      loadVisitedShops();
+      return;
+    }
+  }
+  alert("দোকানটি এখনো Party Master-এ নেই। আগে 🏪 Parties ট্যাব থেকে যোগ করুন।");
+}
