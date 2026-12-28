@@ -1687,6 +1687,7 @@ async function loadCalendarAndSalary(workerId, monthParam) {
     let presentCount = 0, halfCount = 0, quarterCount = 0;
     let advanceTotal = 0, bonusTotal = 0, paidTotal = 0;
     let totalEarned = 0;
+    let fuelTotal = 0;
 
     // ========== ১. অ্যাটেনডেন্স ==========
     const attSnap = await firebase.firestore().collection("attendance")
@@ -1706,8 +1707,9 @@ async function loadCalendarAndSalary(workerId, monthParam) {
         (myWa && dataWa && dataWa === myWa) ||
         (myWa && dataWa && dataWa.includes(myWa.slice(-10)));
 
-      if (isMyData) {
-        const isRunning = data.startTime && !data.endTime;
+         if (isMyData) {
+      if (data.fuelCost) fuelTotal += Number(data.fuelCost) || 0;
+      const isRunning = data.startTime && !data.endTime;
         if (isRunning) {
           runningDates.add(data.date);
         } else {
@@ -1857,7 +1859,7 @@ async function loadCalendarAndSalary(workerId, monthParam) {
 
     // ========== ৭. UI আপডেট ==========
     const effDays = presentCount + (halfCount * 0.5) + (quarterCount * 0.25);
-    const closingBal = totalEarned + bonusTotal - advanceTotal - paidTotal;
+    const closingBal = totalEarned + bonusTotal + fuelTotal - advanceTotal - paidTotal;
     const isDue = closingBal < 0;
 
     if (document.getElementById("presentDaysDisplay")) document.getElementById("presentDaysDisplay").textContent = `${effDays.toFixed(1)} Days`;
@@ -1905,7 +1907,7 @@ async function loadCalendarAndSalary(workerId, monthParam) {
       present: presentCount, half: halfCount, quarter: quarterCount,
       earned: totalEarned, bonus: bonusTotal, advance: advanceTotal,
       paid: paidTotal, closing: closingBal, isDue: isDue,
-      totalOutstanding: totalOutstanding, monthStr: monthStr
+      totalOutstanding: totalOutstanding, monthStr: monthStr, fuel: fuelTotal
     };
   } catch(e) {
     console.error("loadCalendarAndSalary error:", e);
@@ -2440,7 +2442,15 @@ async function openWorkerReport() {
     document.getElementById('wRepBonus').textContent = "+₹" + dataToShow.bonus;
     document.getElementById('wRepAdvance').textContent = "-₹" + dataToShow.advance;
     document.getElementById('wRepPaid').textContent = "-₹" + dataToShow.paid;
-
+    const fuelRow = document.getElementById('wRepFuelRow');
+      if(fuelRow) {
+   fuelRow.style.display = (d.fuel && d.fuel > 0) ? 'table-row' : 'none';
+      if(d.fuel && d.fuel > 0 && document.getElementById('wRepFuel')) {
+    document.getElementById('wRepFuel').textContent = "₹" + Number(d.fuel).toFixed(0);
+  }
+}
+   
+    
     const netEl = document.getElementById('wRepNet');
     const isDue = dataToShow.closing < 0;
     if (isDue) {
@@ -4448,9 +4458,14 @@ async function startMarketDay() {
 async function stopMarketDay() {
   if(!marketDayStart || !currentAttendanceDocId) return;
   if(!confirm(t("market.confirm_stop_day"))) return;
+  
   const workerId = localStorage.getItem("workerId");
   const today = new Date().toISOString().slice(0,10);
   const endTime = Date.now();
+  
+  const stopBtn = document.getElementById("stopDayBtn");
+  if(stopBtn) { stopBtn.disabled = true; stopBtn.textContent = "⏳ " + t("market.calculating_route"); }
+  
   const diffMins = Math.floor((endTime - marketDayStart) / 60000);
   const diffHrs = diffMins / 60;
   const fullHr = parseFloat(currentWorkerData.fullHr) || 8;
@@ -4460,31 +4475,41 @@ async function stopMarketDay() {
   if(diffHrs >= fullHr) status = "present";
   else if(diffHrs >= halfHr) status = "half";
   else if(diffHrs >= quarterHr) status = "quarter";
-
+  
   if(marketWatchId) { navigator.geolocation.clearWatch(marketWatchId); marketWatchId = null; }
   if(marketLiveInterval) { clearInterval(marketLiveInterval); marketLiveInterval = null; }
   if(marketDayTimer) { clearInterval(marketDayTimer); marketDayTimer = null; }
   await setLiveOffline(workerId);
-
+  
+  // ✅ F4: distance + fuel calculation
+  const distResult = await calculateRouteDistance(marketRoutePoints);
+  const fuelRate = await getWorkerFuelRate();
+  const fuelCost = Number((distResult.km * fuelRate).toFixed(2));
+  
   const vSnap = await firebase.firestore().collection("visit_logs")
     .where("workerId","==",workerId).where("date","==",today).get();
   const totalVisits = vSnap.size;
   const totalOrders = vSnap.docs.reduce((s,d)=>s+(d.data().orderAmount||0),0);
   const totalPayments = vSnap.docs.reduce((s,d)=>s+(d.data().paymentAmount||0),0);
-
+  
   await firebase.firestore().collection("attendance").doc(currentAttendanceDocId).update({
     endTime, durationMin: diffMins, status,
     routePoints: marketRoutePoints,
     totalVisits, totalOrders, totalPayments,
+    totalDistanceKm: distResult.km,
+    distanceCalcMethod: distResult.method,
+    fuelRateUsed: fuelRate,
+    fuelCost: fuelCost,
     updatedAt: Date.now()
   });
-
+  
   localStorage.removeItem("market_route_" + today + "_" + workerId);
   marketDayStart = null;
-  document.getElementById("stopDayBtn").style.display = "none";
-  document.getElementById("dayStatusText").textContent = t("market.day_completed");
+  if(stopBtn) { stopBtn.style.display = "none"; stopBtn.disabled = false; }
+  const statusEl = document.getElementById("dayStatusText");
+  if(statusEl) statusEl.textContent = t("market.day_completed") + ` | ${distResult.km}km | ₹${fuelCost}`;
   alert(t("market.day_stopped") + " (" + status.toUpperCase() + ")");
-  setTimeout(() => location.reload(), 1200);
+  setTimeout(() => location.reload(), 1500);
 }
 
 function startMarketDayTimer() {
@@ -5014,4 +5039,57 @@ function useMyLocationForAdhoc() {
     if(txt) txt.textContent = "❌ Location error: " + err.message;
     if(marketCurrentLoc) setAdhocLocation(marketCurrentLoc.lat, marketCurrentLoc.lng);
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 });
+}
+
+// ============ F4: ROUTE DISTANCE & FUEL ============
+async function calculateRouteDistance(points) {
+  if(!points || points.length < 2) return { km: 0, method: "none" };
+  
+  let totalKm = 0, osrmOk = 0, haversineFallback = 0;
+  const CHUNK = 20;
+  
+  for(let i = 0; i < points.length - 1; i += CHUNK) {
+    const chunk = points.slice(i, Math.min(i + CHUNK + 1, points.length));
+    if(chunk.length < 2) continue;
+    try {
+      if(i > 0) await new Promise(r => setTimeout(r, 300));
+      const coords = chunk.map(p => `${p.lng},${p.lat}`).join(";");
+      const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=false`;
+      const res = await fetch(url);
+      if(!res.ok) throw new Error("OSRM " + res.status);
+      const data = await res.json();
+      if(data.code === "Ok" && data.routes && data.routes[0]) {
+        totalKm += data.routes[0].distance / 1000;
+        osrmOk++;
+        continue;
+      }
+    } catch(e) { console.log("OSRM chunk err", e); }
+    for(let j = 0; j < chunk.length - 1; j++) {
+      totalKm += distanceInMeters(chunk[j].lat, chunk[j].lng, chunk[j+1].lat, chunk[j+1].lng) / 1000 * 1.3;
+    }
+    haversineFallback++;
+  }
+  
+  const method = (osrmOk > 0 && haversineFallback === 0) ? "osrm"
+               : (haversineFallback > 0 && osrmOk === 0) ? "haversine" : "mixed";
+  return { km: Number(totalKm.toFixed(2)), method };
+}
+
+async function getWorkerFuelRate() {
+  const workerRate = parseFloat(currentWorkerData && currentWorkerData.fuelRatePerKm) || 0;
+  if(workerRate > 0) return workerRate;
+  try {
+    const tDoc = await firebase.firestore().collection("tenants").doc(TID()).get();
+    if(tDoc.exists) {
+      const tRate = parseFloat(tDoc.data().fuelRatePerKm) || 0;
+      if(tRate > 0) return tRate;
+      const plan = tDoc.data().plan || "trial";
+      const plansDoc = await firebase.firestore().collection("settings").doc("plans").get();
+      const plans = (plansDoc.exists && plansDoc.data().plans) ? plansDoc.data().plans : DEFAULT_PLANS;
+      const planData = plans[plan] || DEFAULT_PLANS[plan] || {};
+      const planRate = parseFloat(planData.fuelRatePerKm) || 0;
+      if(planRate > 0) return planRate;
+    }
+  } catch(e) {}
+  return 6;
 }
