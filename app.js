@@ -1072,6 +1072,7 @@ let currentWorkerData = null; // প্রোফাইল ডেটা রাখ
     checkVerificationSettings();
     // ৭. অ্যাটেনডেন্স, ক্যালেন্ডার, স্যালারি লোড
     checkTodayAttendance(workerId);
+    if(currentWorkerData.workerMode === "market_visit") initMarketVisitMode();
     loadCalendarAndSalary(workerId, viewingMonth);
     loadPendingPayments(workerId);
     loadPaymentHistory(workerId);
@@ -2911,44 +2912,6 @@ function getSavedDeviceId() {
 // ============ ALERTS & EMERGENCIES (ADMIN) ============
 let alertCheckInterval = null;
 
-async function loadSecurityAlerts() {
-  try {
-    const [secSnap, emSnap] = await Promise.all([
-      firebase.firestore().collection("security_logs")
-        .where("tenantId", "==", TID()).get(),
-      firebase.firestore().collection("emergencies")
-        .where("tenantId", "==", TID()).get()
-    ]);
-
-    const unreadLogs = secSnap.docs.filter(d => d.data().status === "unread");
-    const pendingEmergencies = emSnap.docs.filter(d => d.data().status === "pending");
-
-    const total = unreadLogs.length + pendingEmergencies.length;
-    const badge = document.getElementById("securityBadge");
-    if(badge) {
-      if(total > 0) {
-        badge.style.display = "inline-block";
-        badge.textContent = total;
-      } else {
-        badge.style.display = "none";
-      }
-    }
-    localStorage.setItem("unreadSecurityAlerts", total.toString());
-
-    // নতুন Panic এলে বিপ শব্দ
-    if(pendingEmergencies.length > (window._lastPanicCount || 0)) {
-      playAdminAlertSound();
-      if(!document.getElementById("alertsModal").style.display.includes("flex")) {
-        openAlertsModal();
-      }
-    }
-    window._lastPanicCount = pendingEmergencies.length;
-
-    if(!alertCheckInterval) {
-      alertCheckInterval = setInterval(loadSecurityAlerts, 15000);
-    }
-  } catch(e) { console.log("security alerts load err", e); }
-}
 
 function playAdminAlertSound() {
   try {
@@ -2972,59 +2935,6 @@ async function openAlertsModal() {
 
 function closeAlertsModal() {
   document.getElementById("alertsModal").style.display = "none";
-}
-
-async function renderAlertsModalContent() {
-  const box = document.getElementById("alertsModalContent");
-  box.innerHTML = "⏳ Loading...";
-  try {
-    const [secSnap, emSnap] = await Promise.all([
-      firebase.firestore().collection("security_logs").where("tenantId","==",TID()).get(),
-      firebase.firestore().collection("emergencies").where("tenantId","==",TID()).get()
-    ]);
-
-    const emergencies = emSnap.docs.filter(d => d.data().status === "pending")
-      .sort((a,b) => (b.data().time||0) - (a.data().time||0));
-    const logs = secSnap.docs.filter(d => d.data().status === "unread")
-      .sort((a,b) => (b.data().timestamp||0) - (a.data().timestamp||0));
-
-    let html = "";
-
-    if(emergencies.length === 0 && logs.length === 0) {
-      html = `<p style="color:#10b981; text-align:center; padding:20px;">✅ কোনো নতুন অ্যালার্ট নেই!</p>`;
-    }
-
-    // Emergencies
-    emergencies.forEach(d => {
-      const e = d.data();
-      const mapLink = e.lat && e.lng ? `https://www.google.com/maps?q=${e.lat},${e.lng}` : null;
-      const dt = new Date(e.time).toLocaleString();
-      html += `<div style="background:#450a0a; border:1px solid #ef4444; padding:10px; border-radius:8px; margin-bottom:10px;">
-        <div style="font-weight:bold; color:#fca5a5;">🚨 ${e.reason || "Emergency"} — ${e.workerName || "Worker"}</div>
-        <div style="font-size:12px; color:#fecaca;">📱 ${e.whatsapp || "—"} | 🏗 ${e.siteName || "—"} | 🕒 ${dt}</div>
-        ${e.note ? `<div style="font-size:12px; color:#fff; margin-top:4px;">📝 ${e.note}</div>` : ""}
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-          ${e.whatsapp ? `<a href="tel:${e.whatsapp}" style="padding:6px 10px; background:#10b981; color:#fff; border-radius:6px; text-decoration:none; font-size:12px;">📞 Call</a>` : ""}
-          ${mapLink ? `<a href="${mapLink}" target="_blank" style="padding:6px 10px; background:#3b82f6; color:#fff; border-radius:6px; text-decoration:none; font-size:12px;">🗺️ Map</a>` : ""}
-          ${e.voiceBase64 ? `<button onclick="playAlertVoice('${d.id}')" style="width:auto; padding:6px 10px; background:#8b5cf6; border-radius:6px; font-size:12px;">🔊 Play Voice</button>` : ""}
-          <button onclick="resolveEmergency('${d.id}')" style="width:auto; padding:6px 10px; background:#475569; border-radius:6px; font-size:12px;">✅ Resolve</button>
-        </div>
-      </div>`;
-    });
-
-    // Security logs
-    logs.forEach(d => {
-      const l = d.data();
-      const dt = new Date(l.timestamp || l.autoClosedAt || Date.now()).toLocaleString();
-      html += `<div style="background:#1e293b; border-left:4px solid #f59e0b; padding:10px; border-radius:6px; margin-bottom:8px;">
-        <div style="font-weight:bold; color:#fbbf24; font-size:13px;">⚠️ ${l.event || "Security Alert"}</div>
-        <div style="font-size:12px; color:#94a3b8;">${l.workerName || ""} ${l.whatsapp ? "("+l.whatsapp+")" : ""} | ${dt}</div>
-        <button onclick="markSecurityLogRead('${d.id}')" style="width:auto; margin-top:6px; padding:5px 10px; background:#10b981; border-radius:6px; font-size:12px;">✔ Mark Read</button>
-      </div>`;
-    });
-
-    box.innerHTML = html;
-  } catch(e) { box.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
 }
 
 async function resolveEmergency(docId) {
@@ -4223,32 +4133,37 @@ async function deleteParty(id) {
   loadParties();
 }
 
-
-// ============ VISIT PLANS (PHASE F2) ============
-let currentPlanParties = []; // [{partyId, partyName, order}]
+// ============ VISIT PLANS (F2 - TRANSLATED) + MARKET VISIT (F3) ============
+let currentPlanParties = [];
 let editingPlanId = null;
+let marketPlanCache = null;
+let marketVisitsCache = [];
+let marketPartiesCache = {};
+let marketPlanLoaded = false;
+let marketDayStart = null;
+let marketDayTimer = null;
+let marketRoutePoints = [];
+let marketWatchId = null;
+let marketLiveInterval = null;
+let marketCurrentLoc = null;
+let activeVisit = null;
+let visitPhotoUrls = [];
+let adhocLatLng = null;
 
 async function loadPlansTab() {
   try {
-    // Field Workers dropdown
-    const wSnap = await firebase.firestore().collection("workers")
-      .where("tenantId", "==", TID()).get();
+    const wSnap = await firebase.firestore().collection("workers").where("tenantId","==",TID()).get();
     const fwOptions = wSnap.docs
       .filter(d => d.data().workerMode === "market_visit" && d.data().deleted !== true)
-      .map(d => `<option value="${d.id}">${d.data().name} (${d.data().whatsapp})</option>`)
-      .join("");
+      .map(d => `<option value="${d.id}">${d.data().name} (${d.data().whatsapp})</option>`).join("");
     const wSel = document.getElementById("planWorker");
-    if(wSel) wSel.innerHTML = fwOptions || `<option value="">কোনো ফিল্ড ওয়ার্কার নেই</option>`;
+    if(wSel) wSel.innerHTML = fwOptions || `<option value="">${t("admin.no_field_worker")}</option>`;
 
-    // Parties dropdown
-    const pSnap = await firebase.firestore().collection("parties")
-      .where("tenantId", "==", TID()).get();
-    const pOptions = pSnap.docs
-      .filter(d => d.data().deleted !== true)
-      .map(d => `<option value="${d.id}">${d.data().partyName}</option>`)
-      .join("");
+    const pSnap = await firebase.firestore().collection("parties").where("tenantId","==",TID()).get();
+    const pOptions = pSnap.docs.filter(d => d.data().deleted !== true)
+      .map(d => `<option value="${d.id}">${d.data().partyName}</option>`).join("");
     const pSel = document.getElementById("planPartyPick");
-    if(pSel) pSel.innerHTML = pOptions || `<option value="">কোনো দোকান নেই</option>`;
+    if(pSel) pSel.innerHTML = pOptions || `<option value="">${t("admin.no_shop")}</option>`;
   } catch(e) { console.log("loadPlansTab err", e); }
 
   const d = document.getElementById("planDate");
@@ -4262,21 +4177,19 @@ async function loadPlansTab() {
 function addPartyToPlan() {
   const sel = document.getElementById("planPartyPick");
   const partyId = sel?.value;
-  if(!partyId) return alert("দোকান নির্বাচন করুন");
+  if(!partyId) return alert(t("admin.select_shop"));
   const partyName = sel.options[sel.selectedIndex]?.text || "";
-  if(currentPlanParties.some(p => p.partyId === partyId)) {
-    return alert("এই দোকান ইতিমধ্যে রুটে আছে!");
-  }
+  if(currentPlanParties.some(p => p.partyId === partyId)) return alert(t("admin.shop_in_route"));
   currentPlanParties.push({ partyId, partyName, order: currentPlanParties.length + 1 });
   renderPlanParties();
-  loadVisitedShops(); // "In plan" ব্যাজ আপডেট
+  loadVisitedShops();
 }
 
 function renderPlanParties() {
   const box = document.getElementById("planPartiesList");
   if(!box) return;
   if(currentPlanParties.length === 0) {
-    box.innerHTML = `<p style="color:#94a3b8; font-size:13px; text-align:center;">এখনো কোনো দোকান যোগ হয়নি।</p>`;
+    box.innerHTML = `<p style="color:#94a3b8; font-size:13px; text-align:center;">${t("admin.no_plan_parties")}</p>`;
     return;
   }
   box.innerHTML = currentPlanParties.map((p, idx) => `
@@ -4287,8 +4200,7 @@ function renderPlanParties() {
         <button onclick="movePartyDown(${idx})" style="width:auto; padding:4px 8px; background:#3b82f6; margin-right:3px; font-size:12px;" ${idx===currentPlanParties.length-1?'disabled':''}>▼</button>
         <button onclick="removePartyFromPlan(${idx})" style="width:auto; padding:4px 8px; background:#ef4444; font-size:12px;">✖</button>
       </div>
-    </div>
-  `).join("");
+    </div>`).join("");
 }
 
 function movePartyUp(idx) {
@@ -4310,36 +4222,28 @@ function removePartyFromPlan(idx) {
 }
 
 async function savePlan() {
-  if(!hasPerm('canAssign')) return alert("⛔ অনুমতি নেই!");
+  if(!hasPerm('canAssign')) return alert(t("msg.perm_denied"));
   const workerSel = document.getElementById("planWorker");
   const workerId = workerSel?.value;
   const date = document.getElementById("planDate").value;
   const notes = document.getElementById("planNotes").value.trim();
-
-  if(!workerId) return alert("ফিল্ড ওয়ার্কার নির্বাচন করুন!");
-  if(!date) return alert("তারিখ নির্বাচন করুন!");
-  if(currentPlanParties.length === 0) return alert("কমপক্ষে একটি দোকান যোগ করুন!");
-
+  if(!workerId) return alert(t("admin.select_worker"));
+  if(!date) return alert(t("admin.select_date"));
+  if(currentPlanParties.length === 0) return alert(t("admin.add_one_shop"));
   const workerName = workerSel.options[workerSel.selectedIndex]?.text || "";
   const planData = {
-    tenantId: TID(),
-    workerId, workerName, date, notes,
-    parties: currentPlanParties.map((p, i) => ({
-      partyId: p.partyId, partyName: p.partyName, order: i+1,
-      status: "pending", visitLogId: null
-    })),
-    status: "planned",
-    updatedAt: Date.now()
+    tenantId: TID(), workerId, workerName, date, notes,
+    parties: currentPlanParties.map((p, i) => ({ partyId: p.partyId, partyName: p.partyName, order: i+1, status: "pending", visitLogId: null })),
+    status: "planned", updatedAt: Date.now()
   };
-
   if(editingPlanId) {
     await firebase.firestore().collection("visit_plans").doc(editingPlanId).update(planData);
-    alert("✅ Plan Updated!");
+    alert(t("admin.plan_updated"));
   } else {
     planData.createdAt = Date.now();
     planData.createdBy = firebase.auth().currentUser?.uid || "";
     await firebase.firestore().collection("visit_plans").add(planData);
-    alert("✅ Plan Saved!");
+    alert(t("admin.plan_saved"));
   }
   await logAudit("visit_plan_saved", workerName, `Date: ${date} | ${currentPlanParties.length} shops`);
   resetPlanForm();
@@ -4358,13 +4262,12 @@ function resetPlanForm() {
 async function loadPlansList() {
   const el = document.getElementById("plansList");
   if(!el) return;
-  el.innerHTML = "Loading...";
+  el.innerHTML = t("msg.loading");
   try {
-    const snap = await firebase.firestore().collection("visit_plans")
-      .where("tenantId", "==", TID()).get();
+    const snap = await firebase.firestore().collection("visit_plans").where("tenantId","==",TID()).get();
     const plans = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .sort((a,b) => (b.date||"").localeCompare(a.date||"")).slice(0, 30);
-    if(plans.length === 0) { el.innerHTML = "<p style='color:#94a3b8;'>কোনো প্ল্যান নেই।</p>"; return; }
+    if(plans.length === 0) { el.innerHTML = `<p style='color:#94a3b8;'>${t("admin.no_plans")}</p>`; return; }
     el.innerHTML = plans.map(p => {
       const visited = (p.parties || []).filter(x => x.status === "visited").length;
       const total = (p.parties || []).length;
@@ -4373,14 +4276,14 @@ async function loadPlansList() {
           <b style="color:#60a5fa;">📅 ${p.date}</b>
           <span style="font-size:11px; color:#94a3b8;">👷 ${p.workerName||"—"}</span>
         </div>
-        <div style="font-size:12px; color:#cbd5e1;">${total} shops | Visited: ${visited} | Status: ${p.status||"planned"}</div>
+        <div style="font-size:12px; color:#cbd5e1;">${total} ${t("admin.shops")} | ${t("admin.visited")}: ${visited} | ${t("admin.status")}: ${p.status||"planned"}</div>
         <div style="display:flex; gap:6px; margin-top:6px;">
-          <button onclick="editPlan('${p.id}')" style="width:auto; padding:4px 8px; background:#3b82f6; font-size:12px;">✏️ Edit</button>
-          <button onclick="deletePlan('${p.id}')" style="width:auto; padding:4px 8px; background:#ef4444; font-size:12px;">🗑 Delete</button>
+          <button onclick="editPlan('${p.id}')" style="width:auto; padding:4px 8px; background:#3b82f6; font-size:12px;">${t("btn.edit")}</button>
+          <button onclick="deletePlan('${p.id}')" style="width:auto; padding:4px 8px; background:#ef4444; font-size:12px;">${t("btn.delete")}</button>
         </div>
       </div>`;
     }).join("");
-  } catch(e) { el.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
+  } catch(e) { el.innerHTML = `<p style="color:#ef4444;">${t("msg.error")}: ${e.message}</p>`; }
 }
 
 async function editPlan(planId) {
@@ -4392,17 +4295,15 @@ async function editPlan(planId) {
   if(wSel) wSel.value = p.workerId || "";
   document.getElementById("planDate").value = p.date || "";
   document.getElementById("planNotes").value = p.notes || "";
-  currentPlanParties = (p.parties || []).map((x, i) => ({
-    partyId: x.partyId, partyName: x.partyName, order: i+1
-  }));
+  currentPlanParties = (p.parties || []).map((x, i) => ({ partyId: x.partyId, partyName: x.partyName, order: i+1 }));
   renderPlanParties();
   document.getElementById("cancelPlanBtn").style.display = "inline-block";
   document.getElementById("tab-plans").scrollIntoView({ behavior: "smooth" });
 }
 
 async function deletePlan(planId) {
-  if(!hasPerm('canAssign')) return alert("⛔ অনুমতি নেই!");
-  if(!confirm("এই প্ল্যান ডিলিট করবেন?")) return;
+  if(!hasPerm('canAssign')) return alert(t("msg.perm_denied"));
+  if(!confirm(t("admin.confirm_delete_plan"))) return;
   await firebase.firestore().collection("visit_plans").doc(planId).delete();
   await logAudit("visit_plan_deleted", planId, "");
   loadPlansList();
@@ -4411,24 +4312,18 @@ async function deletePlan(planId) {
 async function loadVisitedShops() {
   const el = document.getElementById("visitedShopsList");
   if(!el) return;
-  el.innerHTML = "Loading...";
+  el.innerHTML = t("msg.loading");
   try {
-    const snap = await firebase.firestore().collection("visit_logs")
-      .where("tenantId", "==", TID()).get();
+    const snap = await firebase.firestore().collection("visit_logs").where("tenantId","==",TID()).get();
     if(snap.empty) {
-      el.innerHTML = "<p style='color:#94a3b8; font-size:12px;'>এখনো কোনো ভিজিট রেকর্ড নেই। ওয়ার্কার ভিজিট করলে এখানে দেখাবে।</p>";
+      el.innerHTML = `<p style='color:#94a3b8; font-size:12px;'>${t("admin.no_visits_yet")}</p>`;
       return;
     }
     const groups = {};
     snap.docs.forEach(d => {
       const v = d.data();
       const key = v.partyId || ("adhoc_" + (v.partyName||"").toLowerCase().trim());
-      if(!groups[key]) groups[key] = {
-        partyId: v.partyId || null,
-        partyName: v.partyName || "Unknown",
-        ownerName: v.ownerName || "", phone: v.phone || "",
-        count: 0, lastDate: "", totalOrders: 0
-      };
+      if(!groups[key]) groups[key] = { partyId: v.partyId || null, partyName: v.partyName || "Unknown", count: 0, lastDate: "", totalOrders: 0 };
       groups[key].count++;
       if(v.date && v.date > groups[key].lastDate) groups[key].lastDate = v.date;
       if(v.orderAmount) groups[key].totalOrders += v.orderAmount;
@@ -4437,22 +4332,16 @@ async function loadVisitedShops() {
     el.innerHTML = list.map(g => {
       const inPlan = g.partyId && currentPlanParties.some(p => p.partyId === g.partyId);
       let btnHtml = "";
-      if(g.partyId && !inPlan) {
-        btnHtml = `<button onclick="quickAddFromVisited('${g.partyId}')" style="width:auto; padding:4px 10px; background:#10b981; font-size:12px;">➕ Plan</button>`;
-      } else if(inPlan) {
-        btnHtml = `<span style="font-size:11px; color:#10b981; font-weight:bold;">✓ In plan</span>`;
-      } else {
-        btnHtml = `<span style="font-size:11px; color:#f59e0b;">Not in master</span>`;
-      }
+      if(g.partyId && !inPlan) btnHtml = `<button onclick="quickAddFromVisited('${g.partyId}')" style="width:auto; padding:4px 10px; background:#10b981; font-size:12px;">${t("admin.add_to_plan")}</button>`;
+      else if(inPlan) btnHtml = `<span style="font-size:11px; color:#10b981; font-weight:bold;">${t("admin.in_plan")}</span>`;
+      else btnHtml = `<span style="font-size:11px; color:#f59e0b;">${t("admin.not_in_master")}</span>`;
       return `<div style="background:#0f172a; padding:8px; border-radius:6px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          🏪 <b>${g.partyName}</b><br>
-          <span style="font-size:11px; color:#94a3b8;">Visits: ${g.count} | Last: ${g.lastDate||"—"} | Orders: ₹${g.totalOrders}</span>
-        </div>
+        <div>🏪 <b>${g.partyName}</b><br>
+        <span style="font-size:11px; color:#94a3b8;">${t("admin.visits_count")}: ${g.count} | ${t("admin.last_visit")}: ${g.lastDate||"—"} | ${t("admin.orders_total")}: ₹${g.totalOrders}</span></div>
         ${btnHtml}
       </div>`;
     }).join("");
-  } catch(e) { el.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
+  } catch(e) { el.innerHTML = `<p style="color:#ef4444;">${t("msg.error")}: ${e.message}</p>`; }
 }
 
 function quickAddFromVisited(partyId) {
@@ -4460,12 +4349,527 @@ function quickAddFromVisited(partyId) {
   if(pSel) {
     const opt = [...pSel.options].find(o => o.value === partyId);
     if(opt) {
-      if(currentPlanParties.some(p => p.partyId === partyId)) return alert("ইতিমধ্যে রুটে আছে!");
+      if(currentPlanParties.some(p => p.partyId === partyId)) return alert(t("admin.shop_in_route"));
       currentPlanParties.push({ partyId, partyName: opt.text, order: currentPlanParties.length + 1 });
       renderPlanParties();
       loadVisitedShops();
       return;
     }
   }
-  alert("দোকানটি এখনো Party Master-এ নেই। আগে 🏪 Parties ট্যাব থেকে যোগ করুন।");
+  alert(t("admin.shop_not_in_master"));
+}
+
+// ============ MARKET VISIT WORKER (PHASE F3) ============
+function initMarketVisitMode() {
+  const siteBox = document.getElementById("siteBox"); if(siteBox) siteBox.style.display = "none";
+  const workTimer = document.getElementById("workTimerCard"); if(workTimer) workTimer.style.display = "none";
+  const verSec = document.getElementById("verificationSection"); if(verSec) verSec.style.display = "none";
+  const marketSec = document.getElementById("marketVisitSection"); if(marketSec) marketSec.style.display = "block";
+
+  resumeMarketDayIfRunning();
+  startMarketLocationWatch();
+  loadTodayMarketPlan();
+}
+
+async function resumeMarketDayIfRunning() {
+  try {
+    const workerId = localStorage.getItem("workerId");
+    const today = new Date().toISOString().slice(0,10);
+    const snap = await firebase.firestore().collection("attendance")
+      .where("workerId","==",workerId).where("date","==",today).get();
+    if(snap.empty) return;
+    const doc = snap.docs[0];
+    const a = doc.data();
+    if(a.workerMode !== "market_visit") return;
+    currentAttendanceDocId = doc.id;
+    if(a.startTime && !a.endTime) {
+      marketDayStart = a.startTime;
+      document.getElementById("startDayBtn").style.display = "none";
+      document.getElementById("stopDayBtn").style.display = "block";
+      document.getElementById("dayStatusText").textContent = t("market.day_running");
+      startMarketDayTimer();
+      const key = "market_route_" + today + "_" + workerId;
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || "[]");
+        if(Array.isArray(saved)) marketRoutePoints = saved;
+      } catch(e) {}
+      startMarketRouteTracking();
+    } else if(a.endTime) {
+      document.getElementById("startDayBtn").style.display = "none";
+      document.getElementById("stopDayBtn").style.display = "none";
+      document.getElementById("dayStatusText").textContent = t("market.day_completed");
+    }
+  } catch(e) { console.log("resumeMarketDay err", e); }
+}
+
+async function startMarketDay() {
+  if(marketDayStart) return;
+  const workerId = localStorage.getItem("workerId");
+  const today = new Date().toISOString().slice(0,10);
+  marketDayStart = Date.now();
+  marketRoutePoints = [];
+  const docRef = await firebase.firestore().collection("attendance").add({
+    workerId, date: today, startTime: marketDayStart,
+    status: "present", workerMode: "market_visit",
+    siteId: "MARKET_VISIT",
+    tenantId: (currentWorkerData && currentWorkerData.tenantId) || "",
+    createdAt: Date.now(), routePoints: []
+  });
+  currentAttendanceDocId = docRef.id;
+  document.getElementById("startDayBtn").style.display = "none";
+  document.getElementById("stopDayBtn").style.display = "block";
+  document.getElementById("dayStatusText").textContent = t("market.day_running");
+  startMarketDayTimer();
+  startMarketRouteTracking();
+  loadTodayMarketPlan();
+  alert(t("market.day_started"));
+}
+
+async function stopMarketDay() {
+  if(!marketDayStart || !currentAttendanceDocId) return;
+  if(!confirm(t("market.confirm_stop_day"))) return;
+  const workerId = localStorage.getItem("workerId");
+  const today = new Date().toISOString().slice(0,10);
+  const endTime = Date.now();
+  const diffMins = Math.floor((endTime - marketDayStart) / 60000);
+  const diffHrs = diffMins / 60;
+  const fullHr = parseFloat(currentWorkerData.fullHr) || 8;
+  const halfHr = parseFloat(currentWorkerData.halfHr) || 4;
+  const quarterHr = parseFloat(currentWorkerData.quarterHr) || 2;
+  let status = "absent";
+  if(diffHrs >= fullHr) status = "present";
+  else if(diffHrs >= halfHr) status = "half";
+  else if(diffHrs >= quarterHr) status = "quarter";
+
+  if(marketWatchId) { navigator.geolocation.clearWatch(marketWatchId); marketWatchId = null; }
+  if(marketLiveInterval) { clearInterval(marketLiveInterval); marketLiveInterval = null; }
+  if(marketDayTimer) { clearInterval(marketDayTimer); marketDayTimer = null; }
+  await setLiveOffline(workerId);
+
+  const vSnap = await firebase.firestore().collection("visit_logs")
+    .where("workerId","==",workerId).where("date","==",today).get();
+  const totalVisits = vSnap.size;
+  const totalOrders = vSnap.docs.reduce((s,d)=>s+(d.data().orderAmount||0),0);
+  const totalPayments = vSnap.docs.reduce((s,d)=>s+(d.data().paymentAmount||0),0);
+
+  await firebase.firestore().collection("attendance").doc(currentAttendanceDocId).update({
+    endTime, durationMin: diffMins, status,
+    routePoints: marketRoutePoints,
+    totalVisits, totalOrders, totalPayments,
+    updatedAt: Date.now()
+  });
+
+  localStorage.removeItem("market_route_" + today + "_" + workerId);
+  marketDayStart = null;
+  document.getElementById("stopDayBtn").style.display = "none";
+  document.getElementById("dayStatusText").textContent = t("market.day_completed");
+  alert(t("market.day_stopped") + " (" + status.toUpperCase() + ")");
+  setTimeout(() => location.reload(), 1200);
+}
+
+function startMarketDayTimer() {
+  if(marketDayTimer) clearInterval(marketDayTimer);
+  marketDayTimer = setInterval(() => {
+    if(!marketDayStart) return;
+    const diff = Date.now() - marketDayStart;
+    const h = Math.floor(diff/3600000);
+    const m = Math.floor((diff%3600000)/60000);
+    const s = Math.floor((diff%60000)/1000);
+    const el = document.getElementById("dayTimerDisplay");
+    if(el) el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }, 1000);
+}
+
+function startMarketLocationWatch() {
+  if(!navigator.geolocation) return;
+  if(marketWatchId) navigator.geolocation.clearWatch(marketWatchId);
+  marketWatchId = navigator.geolocation.watchPosition(pos => {
+    marketCurrentLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+    if(marketDayStart) {
+      const last = marketRoutePoints[marketRoutePoints.length-1];
+      const shouldPush = !last || distanceInMeters(last.lat,last.lng,marketCurrentLoc.lat,marketCurrentLoc.lng) > 20 || (Date.now() - last.t) > 30000;
+      if(shouldPush) {
+        marketRoutePoints.push({ lat: Number(marketCurrentLoc.lat.toFixed(6)), lng: Number(marketCurrentLoc.lng.toFixed(6)), t: Date.now() });
+        const today = new Date().toISOString().slice(0,10);
+        const workerId = localStorage.getItem("workerId");
+        try { localStorage.setItem("market_route_"+today+"_"+workerId, JSON.stringify(marketRoutePoints)); } catch(e){}
+      }
+    }
+    if(marketPlanLoaded) renderMarketPlan();
+  }, err => console.log("market geo err", err), { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+}
+
+function startMarketRouteTracking() {
+  if(!marketLiveInterval) {
+    updateLiveLocation();
+    marketLiveInterval = setInterval(updateLiveLocation, 60000);
+  }
+}
+
+async function updateLiveLocation() {
+  try {
+    const workerId = localStorage.getItem("workerId");
+    if(!workerId || !marketCurrentLoc) return;
+    let battery = null;
+    try { if(navigator.getBattery) { const b = await navigator.getBattery(); battery = Math.round(b.level*100); } } catch(e){}
+    const today = new Date().toISOString().slice(0,10);
+    const vSnap = await firebase.firestore().collection("visit_logs").where("workerId","==",workerId).where("date","==",today).get();
+    let lastVisitTime = null;
+    vSnap.docs.forEach(d => { const st = d.data().signOutTime; if(st && (!lastVisitTime || st > lastVisitTime)) lastVisitTime = st; });
+    await firebase.firestore().collection("live_locations").doc(workerId).set({
+      workerId, tenantId: (currentWorkerData && currentWorkerData.tenantId) || "",
+      workerName: (currentWorkerData && currentWorkerData.name) || "",
+      lat: marketCurrentLoc.lat, lng: marketCurrentLoc.lng, accuracy: marketCurrentLoc.accuracy || 0,
+      battery, lastVisitTime, isOnline: true, updatedAt: Date.now()
+    }, { merge: true });
+  } catch(e) { console.log("live loc err", e); }
+}
+
+async function setLiveOffline(workerId) {
+  try { await firebase.firestore().collection("live_locations").doc(workerId).set({ isOnline: false, updatedAt: Date.now() }, { merge: true }); } catch(e){}
+}
+
+async function loadTodayMarketPlan() {
+  const box = document.getElementById("marketPlanList");
+  if(!box) return;
+  box.innerHTML = t("msg.loading");
+  try {
+    const workerId = localStorage.getItem("workerId");
+    const today = new Date().toISOString().slice(0,10);
+    const [planSnap, visitSnap, partySnap] = await Promise.all([
+      firebase.firestore().collection("visit_plans").where("workerId","==",workerId).where("date","==",today).get(),
+      firebase.firestore().collection("visit_logs").where("workerId","==",workerId).where("date","==",today).get(),
+      firebase.firestore().collection("parties").where("tenantId","==",TID()).get()
+    ]);
+    marketPartiesCache = {};
+    partySnap.docs.forEach(d => marketPartiesCache[d.id] = { id: d.id, ...d.data() });
+    marketPlanCache = planSnap.empty ? null : { id: planSnap.docs[0].id, ...planSnap.docs[0].data() };
+    marketVisitsCache = visitSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    marketPlanLoaded = true;
+    renderMarketPlan();
+  } catch(e) { console.log("loadTodayMarketPlan err", e); box.innerHTML = `<p style="color:#ef4444;">${t("msg.error")}: ${e.message}</p>`; }
+}
+
+function renderMarketPlan() {
+  const box = document.getElementById("marketPlanList");
+  if(!box || !marketPlanLoaded) return;
+  const plan = marketPlanCache;
+  const visits = marketVisitsCache || [];
+  let items = [];
+
+  if(plan && Array.isArray(plan.parties)) {
+    plan.parties.forEach((pp, idx) => {
+      const party = marketPartiesCache[pp.partyId] || {};
+      const visit = visits.find(v => v.partyId === pp.partyId);
+      items.push({
+        type: "plan", planId: plan.id, partyIndex: idx,
+        partyId: pp.partyId, partyName: pp.partyName || party.partyName || "?",
+        ownerName: party.ownerName || "", phone: party.phone || "",
+        lat: party.lat, lng: party.lng, radius: party.radius || 50,
+        visited: !!visit, visit
+      });
+    });
+  }
+  const planPartyIds = new Set((plan && plan.parties ? plan.parties : []).map(p => p.partyId));
+  visits.forEach(v => {
+    if(v.adHoc && !planPartyIds.has(v.partyId)) {
+      items.push({ type: "adhoc", partyId: v.partyId, partyName: v.partyName, ownerName: v.ownerName, phone: v.phone, lat: v.lat, lng: v.lng, radius: 50, visited: true, visit: v });
+    }
+  });
+
+  if(items.length === 0) { box.innerHTML = `<p style="color:#94a3b8; font-size:13px;">${t("market.no_plan_today")}</p>`; return; }
+
+  box.innerHTML = items.map(it => {
+    let distTxt = "", canSign = false;
+    if(it.lat && it.lng && marketCurrentLoc) {
+      const d = distanceInMeters(marketCurrentLoc.lat, marketCurrentLoc.lng, it.lat, it.lng);
+      distTxt = `${t("market.distance_to_shop")}: ${d.toFixed(0)}m (R:${it.radius}m)`;
+      canSign = d <= (it.radius || 50);
+    } else if(it.lat && it.lng) {
+      distTxt = t("worker.distance");
+    }
+    let actionHtml = "";
+    if(it.visited) {
+      actionHtml = `<div style="font-size:11px; color:#10b981; font-weight:bold;">${t("market.visited")} — ${t("market.report_type")}: ${it.visit.reportType||""}</div>`;
+    } else if(!marketDayStart) {
+      actionHtml = `<button disabled style="opacity:0.5;">${t("market.sign_in")}</button>`;
+    } else if(!canSign) {
+      actionHtml = `<button disabled style="opacity:0.5;">${t("market.too_far_shop")}</button>`;
+    } else {
+      const planArg = it.planId ? `'${it.planId}'` : 'null';
+      const idxArg = (typeof it.partyIndex === 'number') ? it.partyIndex : -1;
+      const adHocArg = it.type === 'adhoc' ? 'true' : 'false';
+      actionHtml = `<button onclick="openVisitModal('${it.partyId}', ${planArg}, ${idxArg}, ${adHocArg})" style="background:#10b981;">${t("market.sign_in")}</button>`;
+    }
+    return `<div style="background:#0f172a; padding:10px; border-radius:8px; margin-bottom:8px;">
+      <div style="font-weight:bold; color:#e2e8f0;">🏪 ${it.partyName} ${it.ownerName ? "— "+it.ownerName : ""}</div>
+      <div style="font-size:11px; color:#94a3b8; margin:2px 0;">${it.phone||""} ${it.visited ? "" : (it.type==='plan' ? "• " + t("market.pending") : "")}</div>
+      <div style="font-size:11px; color:#f59e0b; margin:4px 0;">${distTxt}</div>
+      ${actionHtml}
+    </div>`;
+  }).join("");
+}
+
+function openVisitModal(partyId, planId, partyIndex, adHoc) {
+  if(!marketDayStart) { alert(t("market.start_day_first")); return; }
+  const party = marketPartiesCache[partyId] || {};
+  let partyName = party.partyName || "";
+  if(!partyName && marketPlanCache && marketPlanCache.parties) {
+    const pp = marketPlanCache.parties.find(p => p.partyId === partyId);
+    if(pp) partyName = pp.partyName;
+  }
+  if(!partyName) { const v = (marketVisitsCache||[]).find(x => x.partyId === partyId); if(v) partyName = v.partyName; }
+  activeVisit = {
+    partyId, partyName, ownerName: party.ownerName || "", phone: party.phone || "",
+    planId: planId || null, partyIndex: (typeof partyIndex === 'number') ? partyIndex : -1,
+    adHoc: !!adHoc, signInTime: Date.now(),
+    lat: marketCurrentLoc ? marketCurrentLoc.lat : (party.lat || null),
+    lng: marketCurrentLoc ? marketCurrentLoc.lng : (party.lng || null)
+  };
+  visitPhotoUrls = [];
+  document.getElementById("visitModalShopName").textContent = partyName + (party.ownerName ? " — " + party.ownerName : "");
+  document.getElementById("visitPhotosInput").value = "";
+  document.getElementById("visitPhotosPreview").innerHTML = "";
+  document.getElementById("visitReportType").value = "";
+  document.getElementById("visitNote").value = "";
+  document.getElementById("visitOrderAmount").value = "";
+  document.getElementById("visitPaymentAmount").value = "";
+  toggleVisitAmountFields();
+  document.getElementById("visitModal").style.display = "flex";
+}
+
+function closeVisitModal() {
+  document.getElementById("visitModal").style.display = "none";
+  activeVisit = null;
+  visitPhotoUrls = [];
+}
+
+function toggleVisitAmountFields() {
+  const v = document.getElementById("visitReportType").value;
+  document.getElementById("visitOrderAmtBox").style.display = (v === "order_placed") ? "block" : "none";
+  document.getElementById("visitPaymentAmtBox").style.display = (v === "payment_done") ? "block" : "none";
+}
+
+async function handleVisitPhotos(event) {
+  const files = Array.from(event.target.files || []);
+  if(files.length === 0) return;
+  const preview = document.getElementById("visitPhotosPreview");
+  for(const file of files) {
+    try {
+      const base64 = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = e => res(e.target.result.split(',')[1]);
+        r.onerror = rej;
+        r.readAsDataURL(file);
+      });
+      const fd = new FormData();
+      fd.append("image", base64);
+      const res = await fetch(IMGBB_URL + IMGBB_API_KEY, { method: "POST", body: fd });
+      const j = await res.json();
+      if(j.success) {
+        visitPhotoUrls.push(j.data.url);
+        const img = document.createElement("img");
+        img.src = j.data.url;
+        img.style.cssText = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #334155;";
+        preview.appendChild(img);
+      }
+    } catch(e) { console.log("photo upload err", e); }
+  }
+  event.target.value = "";
+}
+
+async function submitVisit() {
+  if(!activeVisit) return;
+  const reportType = document.getElementById("visitReportType").value;
+  if(visitPhotoUrls.length === 0) return alert(t("market.need_photo"));
+  if(!reportType) return alert(t("market.need_report"));
+  const orderAmount = parseFloat(document.getElementById("visitOrderAmount").value) || 0;
+  const paymentAmount = parseFloat(document.getElementById("visitPaymentAmount").value) || 0;
+  if(reportType === "order_placed" && !orderAmount) return alert(t("market.need_amount"));
+  if(reportType === "payment_done" && !paymentAmount) return alert(t("market.need_amount"));
+  const note = document.getElementById("visitNote").value.trim();
+  const workerId = localStorage.getItem("workerId");
+  const workerName = (currentWorkerData && currentWorkerData.name) || "";
+  const today = new Date().toISOString().slice(0,10);
+  const btn = document.getElementById("submitVisitBtn");
+  btn.disabled = true; btn.textContent = t("msg.loading");
+  try {
+    const logRef = await firebase.firestore().collection("visit_logs").add({
+      tenantId: TID(), workerId, workerName, date: today,
+      partyId: activeVisit.partyId, partyName: activeVisit.partyName,
+      ownerName: activeVisit.ownerName, phone: activeVisit.phone,
+      adHoc: activeVisit.adHoc, planId: activeVisit.planId || null,
+      signInTime: activeVisit.signInTime, signOutTime: Date.now(),
+      photos: visitPhotoUrls, reportType, note, orderAmount, paymentAmount,
+      lat: activeVisit.lat, lng: activeVisit.lng, createdAt: Date.now()
+    });
+    if(activeVisit.planId && activeVisit.partyIndex >= 0) {
+      const planRef = firebase.firestore().collection("visit_plans").doc(activeVisit.planId);
+      const pDoc = await planRef.get();
+      if(pDoc.exists) {
+        const p = pDoc.data();
+        const arr = p.parties || [];
+        if(arr[activeVisit.partyIndex]) { arr[activeVisit.partyIndex].status = "visited"; arr[activeVisit.partyIndex].visitLogId = logRef.id; }
+        const allVisited = arr.every(x => x.status === "visited");
+        await planRef.update({ parties: arr, status: allVisited ? "completed" : "in_progress", updatedAt: Date.now() });
+      }
+    }
+    try {
+      await firebase.firestore().collection("notifications").add({
+        tenantId: TID(), type: "visit_completed", workerId, workerName,
+        partyName: activeVisit.partyName, reportType, orderAmount, paymentAmount,
+        date: today, createdAt: Date.now(), read: false
+      });
+    } catch(e) {}
+    alert(t("market.visit_saved"));
+    closeVisitModal();
+    await loadTodayMarketPlan();
+  } catch(e) { alert("Error: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = t("market.submit_visit"); }
+}
+
+async function openAdHocModal() {
+  if(!marketDayStart) return alert(t("market.start_day_first"));
+  const sel = document.getElementById("adhocPartyPick");
+  const parties = Object.values(marketPartiesCache || {}).filter(p => p.deleted !== true);
+  if(parties.length === 0) sel.innerHTML = `<option value="__new__">${t("market.no_party_master")}</option>`;
+  else sel.innerHTML = parties.map(p => `<option value="${p.id}">${p.partyName}${p.ownerName ? " — "+p.ownerName : ""}</option>`).join("") + `<option value="__new__">➕ ${t("market.or_new_shop")}</option>`;
+  adhocLatLng = null;
+  document.getElementById("adhocLatLngText").textContent = "Lat: —, Lng: —";
+  document.getElementById("adhocModal").style.display = "flex";
+  toggleAdhocNewFields();
+}
+
+function closeAdHocModal() { document.getElementById("adhocModal").style.display = "none"; }
+
+function toggleAdhocNewFields() {
+  const sel = document.getElementById("adhocPartyPick");
+  const box = document.getElementById("adhocNewShopBox");
+  if(sel && box) box.style.display = (sel.value === "__new__") ? "block" : "none";
+}
+
+function useMyLocationForAdhoc() {
+  if(!navigator.geolocation) return alert("GPS not supported");
+  navigator.geolocation.getCurrentPosition(pos => {
+    adhocLatLng = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    document.getElementById("adhocLatLngText").textContent = `Lat: ${adhocLatLng.lat.toFixed(6)}, Lng: ${adhocLatLng.lng.toFixed(6)}`;
+  }, err => alert("Location error: " + err.message), { enableHighAccuracy: true });
+}
+
+async function saveAdHocAndSignIn() {
+  const sel = document.getElementById("adhocPartyPick");
+  const val = sel.value;
+  if(!val) return alert(t("market.choose_shop"));
+  let partyId = null;
+  if(val !== "__new__") {
+    partyId = val;
+    const p = marketPartiesCache[partyId];
+    if(p && p.lat && p.lng && marketCurrentLoc) {
+      const d = distanceInMeters(marketCurrentLoc.lat, marketCurrentLoc.lng, p.lat, p.lng);
+      if(d > (p.radius || 50)) return alert(t("market.too_far_shop"));
+    }
+  } else {
+    const name = document.getElementById("adhocShopName").value.trim();
+    if(!name) return alert(t("market.shop_name"));
+    if(!adhocLatLng) return alert(t("market.use_location"));
+    const docRef = await firebase.firestore().collection("parties").add({
+      tenantId: TID(), partyName: name,
+      ownerName: document.getElementById("adhocOwnerName").value.trim(),
+      phone: document.getElementById("adhocPhone").value.trim(),
+      address: document.getElementById("adhocAddress").value.trim(),
+      lat: adhocLatLng.lat, lng: adhocLatLng.lng, radius: 50,
+      shopPhotoUrl: "", autoCreated: true, deleted: false,
+      createdAt: Date.now(), updatedAt: Date.now()
+    });
+    partyId = docRef.id;
+    marketPartiesCache[partyId] = { id: partyId, partyName: name, ownerName: document.getElementById("adhocOwnerName").value.trim(), phone: document.getElementById("adhocPhone").value.trim(), lat: adhocLatLng.lat, lng: adhocLatLng.lng, radius: 50 };
+    alert(t("market.adhoc_saved"));
+  }
+  closeAdHocModal();
+  openVisitModal(partyId, null, -1, true);
+}
+
+// ============ ALERTS (F3 UPDATED with Field Notifications) ============
+async function loadSecurityAlerts() {
+  try {
+    const [secSnap, emSnap, notifSnap] = await Promise.all([
+      firebase.firestore().collection("security_logs").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("emergencies").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("notifications").where("tenantId","==",TID()).where("read","==",false).get()
+    ]);
+    const unreadLogs = secSnap.docs.filter(d => d.data().status === "unread");
+    const pendingEmergencies = emSnap.docs.filter(d => d.data().status === "pending");
+    const unreadNotifs = notifSnap.docs;
+    const total = unreadLogs.length + pendingEmergencies.length + unreadNotifs.length;
+    const badge = document.getElementById("securityBadge");
+    if(badge) { if(total > 0) { badge.style.display = "inline-block"; badge.textContent = total; } else badge.style.display = "none"; }
+    localStorage.setItem("unreadSecurityAlerts", total.toString());
+    if(pendingEmergencies.length > (window._lastPanicCount || 0)) {
+      playAdminAlertSound();
+      if(!document.getElementById("alertsModal").style.display.includes("flex")) openAlertsModal();
+    }
+    window._lastPanicCount = pendingEmergencies.length;
+    if(!alertCheckInterval) alertCheckInterval = setInterval(loadSecurityAlerts, 15000);
+  } catch(e) { console.log("security alerts load err", e); }
+}
+
+async function renderAlertsModalContent() {
+  const box = document.getElementById("alertsModalContent");
+  box.innerHTML = t("msg.loading");
+  try {
+    const [secSnap, emSnap, notifSnap] = await Promise.all([
+      firebase.firestore().collection("security_logs").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("emergencies").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("notifications").where("tenantId","==",TID()).where("read","==",false).get()
+    ]);
+    const emergencies = emSnap.docs.filter(d => d.data().status === "pending").sort((a,b) => (b.data().time||0)-(a.data().time||0));
+    const logs = secSnap.docs.filter(d => d.data().status === "unread").sort((a,b) => (b.data().timestamp||0)-(a.data().timestamp||0));
+    const notifs = notifSnap.docs.sort((a,b) => (b.data().createdAt||0)-(a.data().createdAt||0));
+    let html = "";
+    if(emergencies.length === 0 && logs.length === 0 && notifs.length === 0) html = `<p style="color:#10b981; text-align:center; padding:20px;">✅</p>`;
+    if(notifs.length > 0) {
+      html += `<h4 style="color:#60a5fa; margin:0 0 6px 0;">${t("admin.field_updates")}</h4>`;
+      notifs.forEach(d => {
+        const n = d.data();
+        const dt = new Date(n.createdAt).toLocaleString();
+        html += `<div style="background:#1e293b; border-left:4px solid #3b82f6; padding:8px; border-radius:6px; margin-bottom:6px; font-size:12px;">
+          🏪 <b>${n.partyName||""}</b> — 👷 ${n.workerName||""} | ${n.reportType||""} ${n.orderAmount?("| ₹"+n.orderAmount):""} ${n.paymentAmount?("| ₹"+n.paymentAmount):""}<br>
+          <span style="color:#94a3b8;">${dt}</span>
+          <button onclick="markNotificationRead('${d.id}')" style="width:auto; margin-top:4px; padding:4px 8px; background:#10b981; border-radius:6px; font-size:11px;">${t("admin.mark_read")}</button>
+        </div>`;
+      });
+    }
+    emergencies.forEach(d => {
+      const e = d.data();
+      const mapLink = e.lat && e.lng ? `https://www.google.com/maps?q=${e.lat},${e.lng}` : null;
+      const dt = new Date(e.time).toLocaleString();
+      html += `<div style="background:#450a0a; border:1px solid #ef4444; padding:10px; border-radius:8px; margin-bottom:10px;">
+        <div style="font-weight:bold; color:#fca5a5;">🚨 ${e.reason || "Emergency"} — ${e.workerName || "Worker"}</div>
+        <div style="font-size:12px; color:#fecaca;">📱 ${e.whatsapp || "—"} | 🏗 ${e.siteName || "—"} | 🕒 ${dt}</div>
+        ${e.note ? `<div style="font-size:12px; color:#fff; margin-top:4px;">📝 ${e.note}</div>` : ""}
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+          ${e.whatsapp ? `<a href="tel:${e.whatsapp}" style="padding:6px 10px; background:#10b981; color:#fff; border-radius:6px; text-decoration:none; font-size:12px;">📞</a>` : ""}
+          ${mapLink ? `<a href="${mapLink}" target="_blank" style="padding:6px 10px; background:#3b82f6; color:#fff; border-radius:6px; text-decoration:none; font-size:12px;">🗺️</a>` : ""}
+          ${e.voiceBase64 ? `<button onclick="playAlertVoice('${d.id}')" style="width:auto; padding:6px 10px; background:#8b5cf6; border-radius:6px; font-size:12px;">🔊</button>` : ""}
+          <button onclick="resolveEmergency('${d.id}')" style="width:auto; padding:6px 10px; background:#475569; border-radius:6px; font-size:12px;">✅</button>
+        </div>
+      </div>`;
+    });
+    logs.forEach(d => {
+      const l = d.data();
+      const dt = new Date(l.timestamp || l.autoClosedAt || Date.now()).toLocaleString();
+      html += `<div style="background:#1e293b; border-left:4px solid #f59e0b; padding:10px; border-radius:6px; margin-bottom:8px;">
+        <div style="font-weight:bold; color:#fbbf24; font-size:13px;">⚠️ ${l.event || "Security Alert"}</div>
+        <div style="font-size:12px; color:#94a3b8;">${l.workerName || ""} ${l.whatsapp ? "("+l.whatsapp+")" : ""} | ${dt}</div>
+        <button onclick="markSecurityLogRead('${d.id}')" style="width:auto; margin-top:6px; padding:5px 10px; background:#10b981; border-radius:6px; font-size:12px;">✔</button>
+      </div>`;
+    });
+    box.innerHTML = html;
+  } catch(e) { box.innerHTML = `<p style="color:#ef4444;">Error: ${e.message}</p>`; }
+}
+
+async function markNotificationRead(docId) {
+  await firebase.firestore().collection("notifications").doc(docId).update({ read: true, readAt: Date.now() });
+  await renderAlertsModalContent();
+  await loadSecurityAlerts();
 }
