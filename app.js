@@ -112,6 +112,7 @@ function showTab(id){
 
   // ✅ নতুন যোগ করা দুটি ট্যাব লোডার
   if(id === 'team') loadManagers();
+  if(id === 'plans') loadPlansTab();
   if(id === 'activity') loadActivityTab();
 }
 // ============ MAP & LOCATION ============
