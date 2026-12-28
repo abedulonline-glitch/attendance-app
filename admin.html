@@ -57,6 +57,7 @@
   <button onclick="showTab('workers')" data-i18n="nav.workers">Workers</button>
   <button onclick="showTab('parties')" data-i18n="nav.parties">🏪 Parties</button>
   <button onclick="showTab('assign')" data-i18n="nav.assign">Assign</button>
+  <button onclick="showTab('plans')" data-i18n="nav.plans">📅 Plans</button>
   <button onclick="showTab('attendance')" data-i18n="nav.attendance">Attendance</button>
   <button onclick="showTab('salary')" data-i18n="nav.salary">Salary</button>
   <button onclick="showTab('ledger')" data-i18n="nav.ledger">Ledger</button>
@@ -403,6 +404,50 @@
     <button onclick="resetPartyForm()" id="cancelPartyBtn" style="margin-top:10px; background:#ef4444; display:none;" data-i18n="admin.cancel_edit">Cancel Edit</button>
     <div id="partiesList" style="margin-top:20px;"></div>
   </section>
+
+<!-- Visit Plans Tab (F2) -->
+<section id="tab-plans" class="tab">
+  <h3 data-i18n="admin.visit_plan_title">📅 Visit Plan Builder</h3>
+
+  <div style="background:#1e293b; padding:15px; border-radius:10px; margin-bottom:15px;">
+    <div style="display:flex; gap:10px; margin-bottom:10px;">
+      <div style="flex:1;">
+        <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.plan_worker">Field Worker</label>
+        <select id="planWorker" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;"></select>
+      </div>
+      <div style="flex:1;">
+        <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.plan_date">Date</label>
+        <input type="date" id="planDate" style="width:100%; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;">
+      </div>
+    </div>
+
+    <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.plan_add_party">Add Shop to Route</label>
+    <div style="display:flex; gap:8px; margin-bottom:10px;">
+      <select id="planPartyPick" style="flex:1; padding:8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #334155;"></select>
+      <button onclick="addPartyToPlan()" style="width:auto; background:#8b5cf6; padding:8px 14px;">➕</button>
+    </div>
+
+    <div id="planPartiesList" style="background:#0f172a; padding:10px; border-radius:8px; min-height:50px; margin-bottom:10px;"></div>
+
+    <input type="text" id="planNotes" data-i18n-placeholder="admin.plan_notes_ph" placeholder="Notes (optional)" style="margin-bottom:10px;">
+
+    <div style="display:flex; gap:8px;">
+      <button onclick="savePlan()" style="flex:1; background:#10b981;" data-i18n="admin.save_plan">Save Plan</button>
+      <button onclick="resetPlanForm()" id="cancelPlanBtn" style="flex:1; background:#ef4444; display:none;" data-i18n="btn.cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div style="background:#1e293b; padding:15px; border-radius:10px;">
+    <h4 style="margin:0 0 10px 0; color:#60a5fa;" data-i18n="admin.plans_list">📋 Existing Plans</h4>
+    <div id="plansList">Loading...</div>
+  </div>
+
+  <div style="background:#1e293b; padding:15px; border-radius:10px; margin-top:15px;">
+    <h4 style="margin:0 0 10px 0; color:#f59e0b;" data-i18n="admin.visited_shops">🔍 Previously Visited Shops</h4>
+    <p style="font-size:11px; color:#94a3b8; margin:0 0 10px 0;" data-i18n="admin.visited_note">ওয়ার্কার নিজে যেসব দোকান ভিজিট করেছে — এখান থেকে এক ক্লিকে রুটে যোগ করা যাবে।</p>
+    <div id="visitedShopsList">Loading...</div>
+  </div>
+</section>
 
 </main>
 
