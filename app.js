@@ -388,13 +388,24 @@ async function addWorker(){
         return alert(`❌ ওয়ার্কার লিমিট শেষ (${t.workersLimit})। 💳 Subscription ট্যাব থেকে প্ল্যান আপগ্রেড করুন।`);
       }
 
-      // ✅ Field Worker Limit চেক
+            // ✅ Field Worker Limit চেক (tenant doc-এ না থাকলে plan থেকে fallback)
       const selectedMode = document.getElementById('wMode')?.value || "site";
       if(selectedMode === "market_visit") {
         const fwUsed = (await firebase.firestore().collection("workers")
           .where("tenantId","==",TID()).get()).docs
           .filter(d => d.data().workerMode === "market_visit" && d.data().deleted !== true).length;
-        const fwLimit = t.fieldWorkerLimit || 0;
+
+        // tenant doc-এ fieldWorkerLimit না থাকলে settings/plans বা DEFAULT_PLANS থেকে নাও
+        let fwLimit = t.fieldWorkerLimit;
+        if(fwLimit === undefined || fwLimit === null) {
+          try {
+            const plansDoc = await firebase.firestore().collection("settings").doc("plans").get();
+            const plans = (plansDoc.exists && plansDoc.data().plans) ? plansDoc.data().plans : DEFAULT_PLANS;
+            const planData = plans[t.plan] || DEFAULT_PLANS[t.plan] || {};
+            fwLimit = planData.fieldWorkerLimit || 0;
+          } catch(e) { fwLimit = 0; }
+        }
+
         if(fwUsed >= fwLimit) {
           return alert(`❌ ফিল্ড ওয়ার্কার লিমিট শেষ (${fwLimit})। 💳 Subscription ট্যাবে প্ল্যান আপগ্রেড করুন।`);
         }
@@ -3288,10 +3299,12 @@ async function loadSubscriptionTab() {
     const expStr = t.expiresAt ? new Date(t.expiresAt).toLocaleString() : "—";
 
     // Count usage
-    const [sSnap, wSnap] = await Promise.all([
+    const [sSnap, wSnap, fwSnap] = await Promise.all([
       firebase.firestore().collection("sites").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("workers").where("tenantId","==",TID()).get(),
       firebase.firestore().collection("workers").where("tenantId","==",TID()).get()
     ]);
+    t._fwUsed = fwSnap.docs.filter(d => d.data().workerMode === "market_visit" && d.data().deleted !== true).length;
 
     box.innerHTML = `
       <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
@@ -3301,6 +3314,7 @@ async function loadSubscriptionTab() {
       <div style="font-size:13px; color:#cbd5e1;">Plan: <b style="color:#60a5fa;">${t.plan || "trial"}</b></div>
       <div style="font-size:12px; color:#94a3b8; margin-top:6px;">
         🏗 Sites: ${sSnap.size} / ${t.sitesLimit || 1} &nbsp;|&nbsp; 👷 Workers: ${wSnap.size} / ${t.workersLimit || 5}
+        ${(t.fieldWorkerLimit || 0) > 0 ? `&nbsp;|&nbsp; 🚗 Field: ${t._fwUsed || 0} / ${t.fieldWorkerLimit}` : ""}
       </div>
       <div id="subCountdownBox" style="margin-top:12px;"></div>
     `;
