@@ -147,7 +147,17 @@ const LOCALES = {
     "admin.party_photo": "দোকানের ছবি:",
     "admin.save_party": "দোকান সেভ করুন",
     "admin.worker_mode": "🧑‍💼 ওয়ার্কারের ধরন",
-    "admin.fuel_rate_label": "ফুয়েল রেট (₹/কিমি)"
+    "admin.fuel_rate_label": "ফুয়েল রেট (₹/কিমি)",
+    "nav.plans": "📅 প্ল্যান",
+    "admin.visit_plan_title": "📅 ভিজিট প্ল্যান বিল্ডার",
+    "admin.plan_worker": "ফিল্ড ওয়ার্কার",
+    "admin.plan_date": "তারিখ",
+    "admin.plan_add_party": "রুটে দোকান যোগ করুন",
+    "admin.save_plan": "প্ল্যান সেভ করুন",
+    "admin.plans_list": "📋 বিদ্যমান প্ল্যান",
+    "admin.visited_shops": "🔍 পূর্বে ভিজিট করা দোকান",
+    "admin.visited_note": "ওয়ার্কার নিজে যেসব দোকান ভিজিট করেছে — এখান থেকে এক ক্লিকে রুটে যোগ করা যাবে।",
+    "admin.plan_notes_ph": "নোট (ঐচ্ছিক)"
   },
 
   // ==================== 🇬🇧 English (EN) ====================
@@ -296,7 +306,17 @@ const LOCALES = {
   "admin.party_photo": "Shop Photo:",
   "admin.save_party": "Save Party",
   "admin.worker_mode": "🧑‍💼 Worker Mode",
-  "admin.fuel_rate_label": "Fuel Rate (₹/km)"
+  "admin.fuel_rate_label": "Fuel Rate (₹/km)",
+  "nav.plans": "📅 Plans",
+  "admin.visit_plan_title": "📅 Visit Plan Builder",
+  "admin.plan_worker": "Field Worker",
+  "admin.plan_date": "Date",
+  "admin.plan_add_party": "Add Shop to Route",
+  "admin.save_plan": "Save Plan",
+  "admin.plans_list": "📋 Existing Plans",
+  "admin.visited_shops": "🔍 Previously Visited Shops",
+  "admin.visited_note": "Shops visited by the worker themselves — can be added to the route in one click from here.",
+  "admin.plan_notes_ph": "Notes (Optional)"
   },
 
   // ==================== 🇮🇳 हिन्दी (HI) ====================
@@ -445,7 +465,17 @@ const LOCALES = {
     "admin.party_photo": "दुकान की फोटो:",
     "admin.save_party": "दुकान सेव करें",
     "admin.worker_mode": "🧑‍💼 वर्कर का प्रकार",
-    "admin.fuel_rate_label": "ईंधन दर (₹/किमी)"
+    "admin.fuel_rate_label": "ईंधन दर (₹/किमी)",
+    "nav.plans": "📅 प्लान",
+    "admin.visit_plan_title": "📅 विज़िट प्लान बिल्डर",
+    "admin.plan_worker": "फ़ील्ड वर्कर",
+    "admin.plan_date": "तारीख",
+    "admin.plan_add_party": "रूट में दुकान जोड़ें",
+    "admin.save_plan": "प्लान सेव करें",
+    "admin.plans_list": "📋 मौजूदा प्लान",
+    "admin.visited_shops": "🔍 पहले विज़िट की गई दुकानें",
+    "admin.visited_note": "वर्कर ने जो दुकानें खुद विज़िट की हैं — यहाँ से एक क्लिक में रूट में जोड़ी जा सकती हैं।",
+    "admin.plan_notes_ph": "नोट (वैकल्पिक)"
   },
 
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
@@ -594,7 +624,17 @@ const LOCALES = {
     "admin.party_photo": "دکان کی تصویر:",
     "admin.save_party": "دکان محفوظ کریں",
     "admin.worker_mode": "🧑‍💼 ورکر کی قسم",
-    "admin.fuel_rate_label": "ایندھن کی شرح (₹/کلومیٹر)"
+    "admin.fuel_rate_label": "ایندھن کی شرح (₹/کلومیٹر)",
+    "nav.plans": "📅 پلان",
+    "admin.visit_plan_title": "📅 وزٹ پلان بلڈر",
+    "admin.plan_worker": "فیلڈ ورکر",
+    "admin.plan_date": "تاریخ",
+    "admin.plan_add_party": "روٹ میں دکان شامل کریں",
+    "admin.save_plan": "پلان محفوظ کریں",
+    "admin.plans_list": "📋 موجودہ پلانز",
+    "admin.visited_shops": "🔍 پہلے سے وزٹ کی گئی دکانیں",
+    "admin.visited_note": "ورکر نے خود جن دکانوں کا وزٹ کیا ہے — یہاں سے ایک کلک میں روٹ میں شامل کی جا سکتی ہیں۔",
+    "admin.plan_notes_ph": "نوٹ (اختیاری)"
   },
 
   // ==================== 🇮🇳 தமிழ் (TA) ====================
@@ -743,7 +783,17 @@ const LOCALES = {
     "admin.party_photo": "கடை படம்:",
     "admin.save_party": "கடையைச் சேமி",
     "admin.worker_mode": "🧑‍💼 தொழிலாளர் வகை",
-    "admin.fuel_rate_label": "எரிபொருள் விகிதம் (₹/கிமீ)"
+    "admin.fuel_rate_label": "எரிபொருள் விகிதம் (₹/கிமீ)",
+    "nav.plans": "📅 திட்டங்கள்",
+    "admin.visit_plan_title": "📅 விசிட் பிளான் பில்டர்",
+    "admin.plan_worker": "களப் பணியாளர்",
+    "admin.plan_date": "தேதி",
+    "admin.plan_add_party": "ரூட்டில் கடையைச் சேர்க்கவும்",
+    "admin.save_plan": "திட்டத்தைச் சேமிக்கவும்",
+    "admin.plans_list": "📋 தற்போதைய திட்டங்கள்",
+    "admin.visited_shops": "🔍 முன்பு பார்வையிட்ட கடைகள்",
+    "admin.visited_note": "பணியாளர் தானாகப் பார்வையிட்ட கடைகள் — இங்கிருந்து ஒரே கிளிக்கில் ரூட்டில் சேர்க்கலாம்.",
+    "admin.plan_notes_ph": "குறிப்பு (விருப்பத்தேர்வு)"
   },
 
   // ==================== 🇮🇳 తెలుగు (TE) ====================
@@ -892,6 +942,16 @@ const LOCALES = {
     "admin.party_photo": "దుకాణం ఫోటో:",
     "admin.save_party": "దుకాణాన్ని సేవ్ చేయండి",
     "admin.worker_mode": "🧑‍💼 కార్మికుడి రకం",
-    "admin.fuel_rate_label": "ఇంధన రేటు (₹/కిమీ)"
+    "admin.fuel_rate_label": "ఇంధన రేటు (₹/కిమీ)",
+    "nav.plans": "📅 ప్లాన్",
+    "admin.visit_plan_title": "📅 విజిట్ ప్లాన్ బిల్డర్",
+    "admin.plan_worker": "ఫీల్డ్ వర్కర్",
+    "admin.plan_date": "తేదీ",
+    "admin.plan_add_party": "రూట్‌లో దుకాణాన్ని జోడించండి",
+    "admin.save_plan": "ప్లాన్ సేవ్ చేయండి",
+    "admin.plans_list": "📋 ప్రస్తుత ప్లాన్‌లు",
+    "admin.visited_shops": "🔍 గతంలో విజిట్ చేసిన దుకాణాలు",
+    "admin.visited_note": "వర్కర్ స్వయంగా విజిట్ చేసిన దుకాణాలు — ఇక్కడి నుండి ఒకే క్లిక్‌తో రూట్‌లో జోడించవచ్చు.",
+    "admin.plan_notes_ph": "గమనిక (ఐచ్ఛికం)"
   }
 };
