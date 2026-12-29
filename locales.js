@@ -514,7 +514,7 @@ const LOCALES = {
   // ==================== 🇮🇳 हिन्दी (HI) ====================
   hi: {
     "slip.fuel": "ईंधन",
-    "market.calculating_route": "मार्ग दूरी की गणना..."
+    "market.calculating_route": "मार्ग दूरी की गणना...",
     "market.map_title": "📍 आपकी लोकेशन और दुकानों का नक्शा",
     "admin.worker_list_header": "📋 वर्कर सूची ({count} व्यक्ति)",
     "admin.no_workers": "अभी कोई वर्कर नहीं है।",
@@ -769,7 +769,7 @@ const LOCALES = {
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
   ur: {
     "slip.fuel": "ایندھن",
-    "market.calculating_route": "روٹ فاصلے کا حساب..."
+    "market.calculating_route": "روٹ فاصلے کا حساب...",
     "market.map_title": "📍 آپ کی لوکیشن اور دکانوں کا نقشہ",
     "admin.worker_list_header": "📋 ورکرز کی فہرست ({count} افراد)",
     "admin.no_workers": "ابھی کوئی ورکر نہیں ہے۔",
@@ -1024,7 +1024,7 @@ const LOCALES = {
   // ==================== 🇮🇳 தமிழ் (TA) ====================
   ta: {
     "slip.fuel": "எரிபொருள்",
-    "market.calculating_route": "பாதை தூரம் கணக்கிடுகிறது..."
+    "market.calculating_route": "பாதை தூரம் கணக்கிடுகிறது...",
     "market.map_title": "📍 உங்கள் இருப்பிடம் & கடைகள் வரைபடம்",
     "admin.worker_list_header": "📋 தொழிலாளர் பட்டியல் ({count} நபர்கள்)",
     "admin.no_workers": "இன்னும் தொழிலாளர்கள் இல்லை.",
