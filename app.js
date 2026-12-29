@@ -4700,12 +4700,13 @@ function openVisitModal(partyId, planId, partyIndex, adHoc) {
   startVisitRecording();
 
    // ✅ Manual minimize only — no auto-minimize
-  if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; 
+    if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; } 
+}
 
 function closeVisitModal() {
   stopVisitRecording();
   visitChunks = [];
-  if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; 
+  if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; }
   document.getElementById("visitModal").style.display = "none";
   const bar = document.getElementById("visitMinimizedBar");
   if(bar) bar.style.display = "none";
