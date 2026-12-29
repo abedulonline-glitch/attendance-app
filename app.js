@@ -4792,13 +4792,18 @@ async function openAdHocModal() {
   if(parties.length === 0) sel.innerHTML = `<option value="__new__">${t("market.no_party_master")}</option>`;
   else sel.innerHTML = parties.map(p => `<option value="${p.id}">${p.partyName}${p.ownerName ? " — "+p.ownerName : ""}</option>`).join("") + `<option value="__new__">➕ ${t("market.or_new_shop")}</option>`;
 
+  // ✅ সব ফিল্ড ক্লিয়ার করা (আগের দোকানের ডেটা মুছে ফেলা)
+  ['adhocShopName','adhocOwnerName','adhocPhone','adhocAddress'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.value = '';
+  });
+
   adhocLatLng = null;
   adhocMarker = null;
   if(adhocMap) { adhocMap.remove(); adhocMap = null; }
   document.getElementById("adhocModal").style.display = "flex";
   toggleAdhocNewFields();
   initAdhocMap();
-  // ✅ Auto location
   if(marketCurrentLoc) setAdhocLocation(marketCurrentLoc.lat, marketCurrentLoc.lng);
   useMyLocationForAdhoc();
 }
@@ -5033,6 +5038,26 @@ function setAdhocLocation(lat, lng) {
     else adhocMarker.setLatLng([lat, lng]);
     setTimeout(() => adhocMap.invalidateSize(), 200);
   }
+  reverseGeocodeAdhoc(lat, lng); // ✅ অ্যাড্রেস অটো-ফিল
+}
+
+// ============ F3 FIX: ADHOC ADDRESS AUTO-FILL ============
+let adhocGeoLastCall = 0;
+async function reverseGeocodeAdhoc(lat, lng) {
+  const addrEl = document.getElementById("adhocAddress");
+  if(!addrEl) return;
+  // Nominatim 1 req/sec — ডিবাউন্স
+  const now = Date.now();
+  if(now - adhocGeoLastCall < 1200) return;
+  adhocGeoLastCall = now;
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+    const data = await res.json();
+    if(data && data.display_name) {
+      // ✅ ওয়ার্কার নিজে কিছু লিখে না থাকলে তবেই অটো-ফিল করবে
+      if(!addrEl.value.trim()) addrEl.value = data.display_name;
+    }
+  } catch(e) { console.log("reverse geo err", e); }
 }
 
 function useMyLocationForAdhoc() {
