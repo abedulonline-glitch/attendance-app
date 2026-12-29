@@ -4792,11 +4792,11 @@ async function openAdHocModal() {
   if(parties.length === 0) sel.innerHTML = `<option value="__new__">${t("market.no_party_master")}</option>`;
   else sel.innerHTML = parties.map(p => `<option value="${p.id}">${p.partyName}${p.ownerName ? " — "+p.ownerName : ""}</option>`).join("") + `<option value="__new__">➕ ${t("market.or_new_shop")}</option>`;
 
-  // ✅ সব ফিল্ড ক্লিয়ার করা (আগের দোকানের ডেটা মুছে ফেলা)
   ['adhocShopName','adhocOwnerName','adhocPhone','adhocAddress'].forEach(id => {
     const el = document.getElementById(id);
-    if(el) el.value = '';
+    if(el) { el.value = ''; el.style.borderColor = ''; }
   });
+  adhocLastAutofill = ""; // ✅ রিসেট
 
   adhocLatLng = null;
   adhocMarker = null;
@@ -5038,26 +5038,67 @@ function setAdhocLocation(lat, lng) {
     else adhocMarker.setLatLng([lat, lng]);
     setTimeout(() => adhocMap.invalidateSize(), 200);
   }
-  reverseGeocodeAdhoc(lat, lng); // ✅ অ্যাড্রেস অটো-ফিল
+  reverseGeocodeAdhoc(lat, lng);
 }
 
 // ============ F3 FIX: ADHOC ADDRESS AUTO-FILL ============
-let adhocGeoLastCall = 0;
+let adhocLastAutofill = "";
+
 async function reverseGeocodeAdhoc(lat, lng) {
   const addrEl = document.getElementById("adhocAddress");
   if(!addrEl) return;
-  // Nominatim 1 req/sec — ডিবাউন্স
-  const now = Date.now();
-  if(now - adhocGeoLastCall < 1200) return;
-  adhocGeoLastCall = now;
+  // ✅ ওয়ার্কার নিজে টাইপ করেছে কিন্তু autofill মান নয় → overwrite করব না
+  if(addrEl.value.trim() && addrEl.value !== adhocLastAutofill) return;
+
+  const oldPH = addrEl.placeholder;
+  addrEl.placeholder = "📍 ঠিকানা খোঁজা হচ্ছে...";
+
+  let address = "";
+
+  // Try 1: Nominatim (OpenStreetMap)
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-    const data = await res.json();
-    if(data && data.display_name) {
-      // ✅ ওয়ার্কার নিজে কিছু লিখে না থাকলে তবেই অটো-ফিল করবে
-      if(!addrEl.value.trim()) addrEl.value = data.display_name;
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=bn,en`);
+    if(r.ok) {
+      const d = await r.json();
+      if(d && d.display_name) address = d.display_name;
     }
-  } catch(e) { console.log("reverse geo err", e); }
+  } catch(e) { console.log("nominatim err:", e); }
+
+  // Try 2: BigDataCloud (fallback, free, no key)
+  if(!address) {
+    try {
+      const r2 = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
+      if(r2.ok) {
+        const d = await r2.json();
+        const parts = [d.locality, d.city, d.principalSubdivision, d.postcode, d.countryName].filter(Boolean);
+        if(parts.length) address = parts.join(", ");
+      }
+    } catch(e) { console.log("bdc err:", e); }
+  }
+
+  // Try 3: BigDataCloud Bengali
+  if(!address) {
+    try {
+      const r3 = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=bn`);
+      if(r3.ok) {
+        const d = await r3.json();
+        const parts = [d.locality, d.city, d.principalSubdivision, d.countryName].filter(Boolean);
+        if(parts.length) address = parts.join(", ");
+      }
+    } catch(e) { console.log("bdc bn err:", e); }
+  }
+
+  addrEl.placeholder = oldPH;
+
+  if(address) {
+    addrEl.value = address;
+    adhocLastAutofill = address;
+    addrEl.style.borderColor = "#10b981";
+    setTimeout(() => { addrEl.style.borderColor = ""; }, 2000);
+  } else {
+    addrEl.placeholder = "⚠️ ঠিকানা পাওয়া যায়নি — নিজে লিখুন";
+    setTimeout(() => { addrEl.placeholder = oldPH; }, 5000);
+  }
 }
 
 function useMyLocationForAdhoc() {
