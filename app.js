@@ -89,11 +89,13 @@ async function initAdmin(){
 }
 
 function showTab(id){
+  if(id !== 'field_live') stopFieldLiveListeners();
   if(id !== 'subscription') stopSubscriptionCountdown();
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
   const tabEl = document.getElementById("tab-"+id);
   if(!tabEl) return;
   tabEl.classList.add("active");
+  
   
   if(id === 'subscription') {
     loadSubscriptionTab();
@@ -114,6 +116,10 @@ function showTab(id){
   if(id === 'team') loadManagers();
   if(id === 'plans') loadPlansTab();
   if(id === 'activity') loadActivityTab();
+    if(id === 'field_live') {
+    loadFieldLiveTab();
+    setTimeout(() => { if(fieldLiveMap) fieldLiveMap.invalidateSize(); }, 200);
+  }
 }
 // ============ MAP & LOCATION ============
 function initMap(){
@@ -5095,4 +5101,241 @@ async function getWorkerFuelRate() {
     }
   } catch(e) {}
   return 6;
+}
+
+// ============ PHASE F5: LIVE FIELD DASHBOARD ============
+let fieldLiveMap = null;
+let fieldLiveMarkers = [];
+let fieldLiveUnsub = null;
+let fieldLiveWorkersCache = {};
+let fieldLiveAttCache = {};
+let fieldLiveLocCache = {};
+let fieldLiveVisitsCache = {};
+let fieldLiveRouteModalMap = null;
+
+function initFieldLiveMap() {
+  const el = document.getElementById("fieldLiveMap");
+  if(!el || typeof L === "undefined") return;
+  if(fieldLiveMap) { setTimeout(() => fieldLiveMap.invalidateSize(), 150); return; }
+  fieldLiveMap = L.map("fieldLiveMap").setView([20.5937,78.9629], 5);
+  const roadmap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' });
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution:'© Esri' });
+  roadmap.addTo(fieldLiveMap);
+  L.control.layers({ "Roadmap": roadmap, "Satellite": satellite }).addTo(fieldLiveMap);
+}
+
+async function loadFieldLiveTab() {
+  try {
+    const today = new Date().toISOString().slice(0,10);
+    const [wSnap, aSnap, vSnap] = await Promise.all([
+      firebase.firestore().collection("workers").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("attendance").where("tenantId","==",TID()).where("date","==",today).get(),
+      firebase.firestore().collection("visit_logs").where("tenantId","==",TID()).where("date","==",today).get()
+    ]);
+
+    fieldLiveWorkersCache = {};
+    wSnap.docs.forEach(d => {
+      const x = d.data();
+      if(x.workerMode !== "market_visit" || x.deleted === true) return;
+      fieldLiveWorkersCache[d.id] = { id: d.id, ...x };
+    });
+
+    fieldLiveAttCache = {};
+    aSnap.docs.forEach(d => {
+      const x = d.data();
+      if(x.workerMode === "market_visit") fieldLiveAttCache[x.workerId] = { id: d.id, ...x };
+    });
+
+    fieldLiveVisitsCache = {};
+    vSnap.docs.forEach(d => {
+      const x = d.data();
+      if(!fieldLiveVisitsCache[x.workerId]) fieldLiveVisitsCache[x.workerId] = { visits: 0, orders: 0, payments: 0 };
+      fieldLiveVisitsCache[x.workerId].visits++;
+      fieldLiveVisitsCache[x.workerId].orders += x.orderAmount || 0;
+      fieldLiveVisitsCache[x.workerId].payments += x.paymentAmount || 0;
+    });
+
+    initFieldLiveMap();
+
+    if(fieldLiveUnsub) fieldLiveUnsub();
+    fieldLiveUnsub = firebase.firestore().collection("live_locations")
+      .where("tenantId","==",TID())
+      .onSnapshot(snap => {
+        fieldLiveLocCache = {};
+        snap.docs.forEach(d => { fieldLiveLocCache[d.id] = d.data(); });
+        renderFieldLiveAll();
+      });
+
+    renderFieldLiveAll();
+  } catch(e) {
+    console.log("loadFieldLiveTab err", e);
+    const cardsEl = document.getElementById("fieldLiveCards");
+    if(cardsEl) cardsEl.innerHTML = `<p style="color:#ef4444;">${t("msg.error")}: ${e.message}</p>`;
+  }
+}
+
+function renderFieldLiveAll() {
+  if(!fieldLiveMap) initFieldLiveMap();
+  fieldLiveMarkers.forEach(m => fieldLiveMap.removeLayer(m));
+  fieldLiveMarkers = [];
+
+  const cardsEl = document.getElementById("fieldLiveCards");
+  const workerIds = Object.keys(fieldLiveWorkersCache);
+  if(workerIds.length === 0) {
+    if(cardsEl) cardsEl.innerHTML = `<p style="color:#94a3b8;">${t("admin.field_live_empty")}</p>`;
+    return;
+  }
+
+  const now = Date.now();
+  const bounds = [];
+  let cardsHtml = "";
+
+  workerIds.forEach(wId => {
+    const w = fieldLiveWorkersCache[wId];
+    const loc = fieldLiveLocCache[wId];
+    const att = fieldLiveAttCache[wId];
+    const live = fieldLiveVisitsCache[wId] || { visits: 0, orders: 0, payments: 0 };
+
+    let statusColor = "#94a3b8", statusLabel = t("admin.field_live_offline");
+    if(loc && loc.isOnline !== false) {
+      const age = now - (loc.updatedAt || 0);
+      if(age < 2 * 60 * 1000) { statusColor = "#10b981"; statusLabel = t("admin.field_live_online"); }
+      else if(age < 15 * 60 * 1000) { statusColor = "#f59e0b"; statusLabel = t("admin.field_live_stale"); }
+    }
+
+    let batteryHtml = "";
+    if(loc && loc.battery !== null && loc.battery !== undefined) {
+      const b = loc.battery;
+      const icon = b >= 50 ? "🟢" : b >= 20 ? "🟡" : "🔴";
+      batteryHtml = `${icon} ${b}%`;
+    }
+
+    let lastUpdate = "—";
+    if(loc && loc.updatedAt) {
+      const diffMin = Math.floor((now - loc.updatedAt) / 60000);
+      lastUpdate = diffMin < 1 ? t("msg.just_now") : (diffMin + t("msg.min_ago"));
+    }
+
+    const distKm = att ? (att.totalDistanceKm || 0) : 0;
+    const fuelCost = att ? (att.fuelCost || 0) : 0;
+    const running = att && att.startTime && !att.endTime;
+
+    if(loc && loc.lat && loc.lng) {
+      bounds.push([loc.lat, loc.lng]);
+      const marker = L.circleMarker([loc.lat, loc.lng], {
+        radius: 9, color: statusColor, fillColor: statusColor, fillOpacity: 0.85, weight: 2
+      }).addTo(fieldLiveMap);
+      marker.bindPopup(`<div style="min-width:170px;"><b>${w.name}</b><br><span style="font-size:12px;color:#666;">${w.whatsapp||""}</span><br><span style="color:${statusColor};font-size:12px;">${statusLabel}</span>${batteryHtml?`<br>🔋 ${batteryHtml}`:""}<br><span style="font-size:11px;color:#666;">${lastUpdate}</span></div>`);
+      fieldLiveMarkers.push(marker);
+    }
+
+    cardsHtml += `<div style="background:#0f172a; padding:10px; border-radius:8px; margin-bottom:8px; border-left:4px solid ${statusColor};">
+      <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:4px;">
+        <div>
+          <b style="color:#e2e8f0;">${w.name}</b> <span style="color:${statusColor};font-size:11px;font-weight:bold;">${statusLabel}</span><br>
+          <span style="font-size:11px;color:#94a3b8;">📱 ${w.whatsapp||"—"}${batteryHtml?" | 🔋 "+batteryHtml:""}</span>
+        </div>
+        <span style="font-size:11px;color:#94a3b8;text-align:right;">${lastUpdate}</span>
+      </div>
+      ${running ? `<div style="font-size:11px;color:#10b981;margin-bottom:4px;">▶ ${t("market.day_running")}</div>` : ""}
+      <div style="font-size:11px;color:#cbd5e1;margin-bottom:6px;">
+        ${t("admin.field_live_visits")}: <b>${live.visits}</b> | ${t("admin.field_live_distance")}: <b>${distKm.toFixed(1)}km</b> | ${t("admin.field_live_fuel")}: <b>₹${fuelCost.toFixed(0)}</b>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button onclick="openWorkerRouteModal('${wId}')" style="flex:1; width:auto; padding:6px 8px; background:#3b82f6; font-size:12px;">🗺️ ${t("admin.field_live_route")}</button>
+        ${w.whatsapp ? `<a href="tel:${w.whatsapp}" style="flex:1; padding:6px 8px; background:#10b981; color:#fff; text-align:center; text-decoration:none; font-size:12px; border-radius:6px;">📞 ${t("admin.field_live_call")}</a>` : ""}
+      </div>
+    </div>`;
+  });
+
+  if(cardsEl) cardsEl.innerHTML = cardsHtml;
+  if(bounds.length > 0) fieldLiveMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+}
+
+function centerAllFieldWorkers() {
+  if(!fieldLiveMap) return;
+  const bounds = [];
+  Object.keys(fieldLiveWorkersCache).forEach(wId => {
+    const loc = fieldLiveLocCache[wId];
+    if(loc && loc.lat && loc.lng) bounds.push([loc.lat, loc.lng]);
+  });
+  if(bounds.length > 0) fieldLiveMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+  else fieldLiveMap.setView([20.5937,78.9629], 5);
+}
+
+async function refreshFieldLive() {
+  try { await loadFieldLiveTab(); } catch(e) { console.log(e); }
+}
+
+async function openWorkerRouteModal(workerId) {
+  const w = fieldLiveWorkersCache[workerId];
+  if(!w) return;
+  document.getElementById("routeModalTitle").textContent = "🗺️ " + w.name;
+  document.getElementById("workerRouteStats").innerHTML = t("msg.loading");
+  document.getElementById("workerRouteModal").style.display = "flex";
+
+  if(fieldLiveRouteModalMap) { fieldLiveRouteModalMap.remove(); fieldLiveRouteModalMap = null; }
+  document.getElementById("workerRouteMap").innerHTML = "";
+  fieldLiveRouteModalMap = L.map("workerRouteMap").setView([20.5937,78.9629], 5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(fieldLiveRouteModalMap);
+  setTimeout(() => { if(fieldLiveRouteModalMap) fieldLiveRouteModalMap.invalidateSize(); }, 200);
+
+  try {
+    const today = new Date().toISOString().slice(0,10);
+    const [attSnap, visitSnap] = await Promise.all([
+      firebase.firestore().collection("attendance").where("workerId","==",workerId).where("date","==",today).get(),
+      firebase.firestore().collection("visit_logs").where("workerId","==",workerId).where("date","==",today).get()
+    ]);
+
+    let att = null;
+    attSnap.docs.forEach(d => { if(d.data().workerMode === "market_visit") att = d.data(); });
+
+    const bounds = [];
+
+    if(att && att.routePoints && att.routePoints.length > 1) {
+      const latlngs = att.routePoints.map(p => [p.lat, p.lng]);
+      L.polyline(latlngs, { color: '#3b82f6', weight: 4, opacity: 0.85 }).addTo(fieldLiveRouteModalMap);
+      latlngs.forEach(ll => bounds.push(ll));
+      const first = att.routePoints[0], last = att.routePoints[att.routePoints.length-1];
+      L.circleMarker([first.lat, first.lng], { radius: 7, color: '#10b981', fillColor: '#10b981', fillOpacity: 0.9 }).addTo(fieldLiveRouteModalMap).bindPopup("Start");
+      L.circleMarker([last.lat, last.lng], { radius: 7, color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.9 }).addTo(fieldLiveRouteModalMap).bindPopup("End");
+    }
+
+    const visits = visitSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    visits.forEach(v => {
+      if(v.lat && v.lng) {
+        const color = v.reportType === 'order_placed' ? '#10b981' : v.reportType === 'payment_done' ? '#8b5cf6' : '#f59e0b';
+        L.circleMarker([v.lat, v.lng], { radius: 8, color, fillColor: color, fillOpacity: 0.9 })
+          .addTo(fieldLiveRouteModalMap)
+          .bindPopup(`🏪 <b>${v.partyName}</b><br>${v.reportType||""}${v.orderAmount?" | ₹"+v.orderAmount:""}${v.paymentAmount?" | ₹"+v.paymentAmount:""}`);
+        bounds.push([v.lat, v.lng]);
+      }
+    });
+
+    if(bounds.length > 0) fieldLiveRouteModalMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+
+    const live = fieldLiveVisitsCache[workerId] || { visits: visits.length, orders: 0, payments: 0 };
+    const totalOrders = att ? (att.totalOrders || live.orders) : live.orders;
+    const totalPayments = att ? (att.totalPayments || live.payments) : live.payments;
+
+    let statsHtml = `<div style="background:#0f172a; padding:10px; border-radius:8px; margin-top:10px;">
+      <div style="font-size:13px; margin-bottom:6px;">📍 <b>${t("admin.field_live_distance")}:</b> ${(att && att.totalDistanceKm ? att.totalDistanceKm : 0).toFixed(2)} km</div>
+      <div style="font-size:13px; margin-bottom:6px;">⛽ <b>${t("admin.field_live_fuel")}:</b> ₹${(att && att.fuelCost ? att.fuelCost : 0).toFixed(2)}</div>
+      <div style="font-size:13px; margin-bottom:6px;">🏪 <b>${t("admin.field_live_visits")}:</b> ${visits.length}</div>
+      <div style="font-size:13px; margin-bottom:6px;">📦 <b>Orders:</b> ₹${totalOrders}</div>
+      <div style="font-size:13px;">💰 <b>Payments:</b> ₹${totalPayments}</div>
+    </div>`;
+    document.getElementById("workerRouteStats").innerHTML = statsHtml;
+  } catch(e) {
+    document.getElementById("workerRouteStats").innerHTML = `<p style="color:#ef4444;">${t("msg.error")}: ${e.message}</p>`;
+  }
+}
+
+function closeWorkerRouteModal() {
+  document.getElementById("workerRouteModal").style.display = "none";
+  if(fieldLiveRouteModalMap) { fieldLiveRouteModalMap.remove(); fieldLiveRouteModalMap = null; }
+}
+
+function stopFieldLiveListeners() {
+  if(fieldLiveUnsub) { fieldLiveUnsub(); fieldLiveUnsub = null; }
 }
