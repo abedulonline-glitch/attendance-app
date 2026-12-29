@@ -259,7 +259,7 @@ const LOCALES = {
   // ==================== 🇬🇧 English (EN) ====================
   en: {
     "slip.fuel": "Fuel",
-    "market.calculating_route": "Calculating route distance..."
+    "market.calculating_route": "Calculating route distance...",
     "market.map_title": "📍 Your Location & Shops Map",
     "admin.worker_list_header": "📋 Worker List ({count} persons)",
     "admin.no_workers": "No workers yet.",
