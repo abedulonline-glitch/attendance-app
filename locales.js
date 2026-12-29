@@ -4,7 +4,7 @@ const LOCALES = {
   // ==================== 🇧🇩 বাংলা (BN) ====================
   bn: {
     "slip.fuel": "ফুয়েল",
-    "market.calculating_route": "রুট দূরত্ব হিসাব হচ্ছে..."
+    "market.calculating_route": "রুট দূরত্ব হিসাব হচ্ছে...",
     "market.map_title": "📍 আপনার লোকেশন ও দোকানের ম্যাপ",
     "admin.worker_list_header": "📋 ওয়ার্কার লিস্ট ({count} জন)",
     "admin.no_workers": "এখনো কোনো ওয়ার্কার নেই।",
