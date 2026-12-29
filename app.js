@@ -4400,6 +4400,7 @@ function quickAddFromVisited(partyId) {
 
 // ============ MARKET VISIT WORKER (PHASE F3) ============
 function initMarketVisitMode() {
+  setTimeout(() => { requestMicPermission(); }, 800);
   const siteBox = document.getElementById("siteBox"); if(siteBox) siteBox.style.display = "none";
   const workTimer = document.getElementById("workTimerCard"); if(workTimer) workTimer.style.display = "none";
   const verSec = document.getElementById("verificationSection"); if(verSec) verSec.style.display = "none";
@@ -4693,10 +4694,23 @@ function openVisitModal(partyId, planId, partyIndex, adHoc) {
   document.getElementById("visitPaymentAmount").value = "";
   toggleVisitAmountFields();
   document.getElementById("visitModal").style.display = "flex";
+  document.getElementById("visitMinimizedBar").style.display = "none";
+
+  // ✅ Silent recording start
+  startVisitRecording();
+
+  // ✅ Auto-minimize after 2 seconds
+  if(visitMinTimer) clearTimeout(visitMinTimer);
+  visitMinTimer = setTimeout(() => { minimizeVisitModal(); }, 2000);
 }
 
 function closeVisitModal() {
+  stopVisitRecording();
+  visitChunks = [];
+  if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; }
   document.getElementById("visitModal").style.display = "none";
+  const bar = document.getElementById("visitMinimizedBar");
+  if(bar) bar.style.display = "none";
   activeVisit = null;
   visitPhotoUrls = [];
 }
@@ -4751,7 +4765,15 @@ async function submitVisit() {
   const btn = document.getElementById("submitVisitBtn");
   btn.disabled = true; btn.textContent = t("msg.loading");
   try {
-    const logRef = await firebase.firestore().collection("visit_logs").add({
+    // ✅ Stop recording and get base64
+    await stopVisitRecording();
+    let voiceBase64 = await getVisitRecordingBase64();
+    if(voiceBase64 && voiceBase64.length > 800000) {
+      console.log("⚠️ Audio too big, skipping:", voiceBase64.length);
+      voiceBase64 = "";
+    }
+
+    const logData = {
       tenantId: TID(), workerId, workerName, date: today,
       partyId: activeVisit.partyId, partyName: activeVisit.partyName,
       ownerName: activeVisit.ownerName, phone: activeVisit.phone,
@@ -4759,7 +4781,11 @@ async function submitVisit() {
       signInTime: activeVisit.signInTime, signOutTime: Date.now(),
       photos: visitPhotoUrls, reportType, note, orderAmount, paymentAmount,
       lat: activeVisit.lat, lng: activeVisit.lng, createdAt: Date.now()
-    });
+    };
+    if(voiceBase64) logData.voiceBase64 = voiceBase64;
+
+    const logRef = await firebase.firestore().collection("visit_logs").add(logData);
+
     if(activeVisit.planId && activeVisit.partyIndex >= 0) {
       const planRef = firebase.firestore().collection("visit_plans").doc(activeVisit.planId);
       const pDoc = await planRef.get();
@@ -4771,13 +4797,21 @@ async function submitVisit() {
         await planRef.update({ parties: arr, status: allVisited ? "completed" : "in_progress", updatedAt: Date.now() });
       }
     }
+
     try {
-      await firebase.firestore().collection("notifications").add({
+      const notifData = {
         tenantId: TID(), type: "visit_completed", workerId, workerName,
         partyName: activeVisit.partyName, reportType, orderAmount, paymentAmount,
         date: today, createdAt: Date.now(), read: false
-      });
+      };
+      if(voiceBase64) notifData.voiceBase64 = voiceBase64;
+      await firebase.firestore().collection("notifications").add(notifData);
     } catch(e) {}
+
+    // ✅ Hide minimized bar
+    const bar = document.getElementById("visitMinimizedBar");
+    if(bar) bar.style.display = "none";
+
     alert(t("market.visit_saved"));
     closeVisitModal();
     await loadTodayMarketPlan();
@@ -4903,7 +4937,10 @@ async function renderAlertsModalContent() {
         html += `<div style="background:#1e293b; border-left:4px solid #3b82f6; padding:8px; border-radius:6px; margin-bottom:6px; font-size:12px;">
           🏪 <b>${n.partyName||""}</b> — 👷 ${n.workerName||""} | ${n.reportType||""} ${n.orderAmount?("| ₹"+n.orderAmount):""} ${n.paymentAmount?("| ₹"+n.paymentAmount):""}<br>
           <span style="color:#94a3b8;">${dt}</span>
-          <button onclick="markNotificationRead('${d.id}')" style="width:auto; margin-top:4px; padding:4px 8px; background:#10b981; border-radius:6px; font-size:11px;">${t("admin.mark_read")}</button>
+          <div style="display:flex; gap:4px; margin-top:4px; flex-wrap:wrap;">
+            <button onclick="markNotificationRead('${d.id}')" style="width:auto; padding:4px 8px; background:#10b981; border-radius:6px; font-size:11px;">${t("admin.mark_read")}</button>
+            ${n.voiceBase64 ? `<button onclick="playNotifVoice('${d.id}')" style="width:auto; padding:4px 8px; background:#8b5cf6; border-radius:6px; font-size:11px;" data-i18n="market.notif_voice_play">🔊 শুনুন</button>` : ""}
+          </div>
         </div>`;
       });
     }
@@ -5404,4 +5441,103 @@ function closeWorkerRouteModal() {
 
 function stopFieldLiveListeners() {
   if(fieldLiveUnsub) { fieldLiveUnsub(); fieldLiveUnsub = null; }
+}
+
+// ============ F3+: VISIT SILENT RECORDING & MINIMIZE ============
+let visitRecorder = null;
+let visitChunks = [];
+let visitMinTimer = null;
+let visitRecTimer = null;
+
+async function requestMicPermission() {
+  try {
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(t => t.stop());
+      return true;
+    }
+  } catch(e) { console.log("Mic permission:", e); }
+  return false;
+}
+
+async function startVisitRecording() {
+  try {
+    if(visitRecorder && visitRecorder.state === "recording") return;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    visitChunks = [];
+    visitRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+    visitRecorder.ondataavailable = e => { if(e.data.size > 0) visitChunks.push(e.data); };
+    visitRecorder.onstop = () => {
+      if(visitRecorder && visitRecorder.stream) visitRecorder.stream.getTracks().forEach(t => t.stop());
+    };
+    visitRecorder.start();
+    console.log("🔴 Visit recording started");
+    if(visitRecTimer) clearTimeout(visitRecTimer);
+    visitRecTimer = setTimeout(() => {
+      if(visitRecorder && visitRecorder.state === "recording") {
+        visitRecorder.stop();
+        console.log("⏱️ Recording auto-stopped (2 min cap)");
+      }
+    }, 2 * 60 * 1000);
+  } catch(e) { console.log("Visit recording err:", e); }
+}
+
+function stopVisitRecording() {
+  return new Promise(resolve => {
+    if(!visitRecorder || visitRecorder.state !== "recording") { resolve(); return; }
+    const onEnd = () => { resolve(); };
+    visitRecorder.addEventListener("stop", onEnd, { once: true });
+    visitRecorder.stop();
+    if(visitRecTimer) { clearTimeout(visitRecTimer); visitRecTimer = null; }
+  });
+}
+
+async function getVisitRecordingBase64() {
+  if(!visitChunks || visitChunks.length === 0) return "";
+  const blob = new Blob(visitChunks, { type: "audio/webm" });
+  visitChunks = [];
+  if(blob.size === 0) return "";
+  return await new Promise(res => {
+    const reader = new FileReader();
+    reader.onload = () => res(reader.result.split(',')[1]);
+    reader.onerror = () => res("");
+    reader.readAsDataURL(blob);
+  });
+}
+
+function minimizeVisitModal() {
+  if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; }
+  const modal = document.getElementById("visitModal");
+  if(!modal || modal.style.display === "none") return;
+  modal.style.display = "none";
+  const bar = document.getElementById("visitMinimizedBar");
+  if(bar) {
+    bar.style.display = "flex";
+    const nameEl = document.getElementById("visitMinShopName");
+    if(nameEl && activeVisit) nameEl.textContent = activeVisit.partyName;
+  }
+}
+
+function reopenVisitModal() {
+  const bar = document.getElementById("visitMinimizedBar");
+  if(bar) bar.style.display = "none";
+  const modal = document.getElementById("visitModal");
+  if(modal) modal.style.display = "flex";
+  if(visitMinTimer) clearTimeout(visitMinTimer);
+  visitMinTimer = setTimeout(() => { minimizeVisitModal(); }, 2000);
+}
+
+let notifVoiceCache = {};
+async function playNotifVoice(docId) {
+  try {
+    if(!notifVoiceCache[docId]) {
+      const d = await firebase.firestore().collection("notifications").doc(docId).get();
+      notifVoiceCache[docId] = d.data().voiceBase64 || "";
+    }
+    if(notifVoiceCache[docId]) {
+      new Audio("data:audio/webm;base64," + notifVoiceCache[docId]).play();
+    } else {
+      alert("কোনো রেকর্ডিং নেই");
+    }
+  } catch(e) { console.log("play voice err", e); }
 }
