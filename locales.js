@@ -253,7 +253,18 @@ const LOCALES = {
 "admin.field_live_map_center": "🔍 সব দেখুন",
 "admin.field_live_refresh": "🔄 রিফ্রেশ",
 "msg.just_now": "এইমাত্র",
-"msg.min_ago": " মিনিট আগে"
+"msg.min_ago": " মিনিট আগে",
+ "market.visit_minimized_hint": "📍 ভিজিট চলছে — বিস্তারিত দেখতে ক্লিক করুন",
+"market.visit_auto_min_hint": "🔽 এই জানালা ২ সেকেন্ডে ছোট হয়ে যাবে — পরে নিচের বার থেকে খুলতে পারবেন",
+"market.visit_minimize_btn": "🔽 ছোট করুন",
+"market.visit_reopen_btn": "🔙 ভিজিট উইন্ডো খুলুন",
+"market.ad_hoc_new_badge": "🆕 নতুন দোকান যোগ করুন",
+"market.ad_hoc_existing_badge": "📚 Party Master থেকে বাছুন",
+"market.ad_hoc_shop_name_req": "দোকানের নাম *",
+"market.ad_hoc_optional": "ঐচ্ছিক",
+"market.ad_hoc_autofill_ph": "অটো ফিল হবে",
+"market.ad_hoc_shop_name_ph": "যেমন: শাহীন স্টোর",
+"market.notif_voice_play": "🔊 আলাপ শুনুন"   
   },
 
   // ==================== 🇬🇧 English (EN) ====================
@@ -508,7 +519,18 @@ const LOCALES = {
 "admin.field_live_map_center": "🔍 Fit All",
 "admin.field_live_refresh": "🔄 Refresh",
 "msg.just_now": "just now",
-"msg.min_ago": "m ago"     
+"msg.min_ago": "m ago",
+"market.visit_minimized_hint": "📍 Visit in progress — click to view details",
+"market.visit_auto_min_hint": "🔽 This window will minimize in 2 seconds — you can reopen it later from the bottom bar",
+"market.visit_minimize_btn": "🔽 Minimize",
+"market.visit_reopen_btn": "🔙 Open Visit Window",
+"market.ad_hoc_new_badge": "🆕 Add New Shop",
+"market.ad_hoc_existing_badge": "📚 Select from Party Master",
+"market.ad_hoc_shop_name_req": "Shop Name *",
+"market.ad_hoc_optional": "Optional",
+"market.ad_hoc_autofill_ph": "Will auto-fill",
+"market.ad_hoc_shop_name_ph": "e.g., Shaheen Store",
+"market.notif_voice_play": "🔊 Listen to Conversation"   
   },
 
   // ==================== 🇮🇳 हिन्दी (HI) ====================
@@ -763,7 +785,18 @@ const LOCALES = {
 "admin.field_live_map_center": "🔍 सभी देखें",
 "admin.field_live_refresh": "🔄 रिफ्रेश",
 "msg.just_now": "अभी-अभी",
-"msg.min_ago": " मिनट पहले"     
+"msg.min_ago": " मिनट पहले",
+"market.visit_minimized_hint": "📍 विज़िट चल रही है — विवरण देखने के लिए क्लिक करें",
+"market.visit_auto_min_hint": "🔽 यह विंडो 2 सेकंड में छोटी हो जाएगी — आप इसे बाद में नीचे के बार से खोल सकते हैं",
+"market.visit_minimize_btn": "🔽 छोटा करें",
+"market.visit_reopen_btn": "🔙 विज़िट विंडो खोलें",
+"market.ad_hoc_new_badge": "🆕 नई दुकान जोड़ें",
+"market.ad_hoc_existing_badge": "📚 Party Master से चुनें",
+"market.ad_hoc_shop_name_req": "दुकान का नाम *",
+"market.ad_hoc_optional": "वैकल्पिक",
+"market.ad_hoc_autofill_ph": "ऑटो-फ़िल होगा",
+"market.ad_hoc_shop_name_ph": "जैसे: शाहीन स्टोर",
+"market.notif_voice_play": "🔊 बातचीत सुनें"    
   },
 
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
@@ -1018,7 +1051,18 @@ const LOCALES = {
 "admin.field_live_map_center": "🔍 سب دیکھیں",
 "admin.field_live_refresh": "🔄 ریفریش",
 "msg.just_now": "ابھی",
-"msg.min_ago": " منٹ پہلے"     
+"msg.min_ago": " منٹ پہلے",
+ "market.visit_minimized_hint": "📍 وزٹ جاری ہے — تفصیلات دیکھنے کے لیے کلک کریں",
+"market.visit_auto_min_hint": "🔽 یہ ونڈو 2 سیکنڈ میں چھوٹی ہو جائے گی — آپ اسے بعد میں نیچے کی بار سے کھول سکتے ہیں",
+"market.visit_minimize_btn": "🔽 چھوٹا کریں",
+"market.visit_reopen_btn": "🔙 وزٹ ونڈو کھولیں",
+"market.ad_hoc_new_badge": "🆕 نئی دکان شامل کریں",
+"market.ad_hoc_existing_badge": "📚 Party Master سے منتخب کریں",
+"market.ad_hoc_shop_name_req": "دکان کا نام *",
+"market.ad_hoc_optional": "اختیاری",
+"market.ad_hoc_autofill_ph": "آٹو فل ہوگا",
+"market.ad_hoc_shop_name_ph": "مثلاً: شاہین اسٹور",
+"market.notif_voice_play": "🔊 گفتگو سنیں"   
   },
 
   // ==================== 🇮🇳 தமிழ் (TA) ====================
@@ -1273,7 +1317,18 @@ const LOCALES = {
 "admin.field_live_map_center": "🔍 அனைத்தையும் பார்",
 "admin.field_live_refresh": "🔄 புதுப்பி",
 "msg.just_now": "இப்போது",
-"msg.min_ago": " நிமிடம் முன்பு"     
+"msg.min_ago": " நிமிடம் முன்பு",
+"market.visit_minimized_hint": "📍 விசிட் நடைபெறுகிறது — விவரங்களைப் பார்க்க கிளிக் செய்யவும்",
+"market.visit_auto_min_hint": "🔽 இந்த விண்டோ 2 வினாடிகளில் சிறிதாகிவிடும் — பின்னர் கீழே உள்ள பாரில் இருந்து திறக்கலாம்",
+"market.visit_minimize_btn": "🔽 சிறிதாக்கு",
+"market.visit_reopen_btn": "🔙 விசிட் விண்டோவைத் திறக்கவும்",
+"market.ad_hoc_new_badge": "🆕 புதிய கடையைச் சேர்க்கவும்",
+"market.ad_hoc_existing_badge": "📚 Party Master-இலிருந்து தேர்ந்தெடுக்கவும்",
+"market.ad_hoc_shop_name_req": "கடையின் பெயர் *",
+"market.ad_hoc_optional": "விருப்பத்தேர்வு",
+"market.ad_hoc_autofill_ph": "தானாக நிரப்பப்படும்",
+"market.ad_hoc_shop_name_ph": "எ.கா: ஷாஹீன் ஸ்டோர்",
+"market.notif_voice_play": "🔊 உரையாடலைக் கேளுங்கள்"    
   },
 
   // ==================== 🇮🇳 తెలుగు (TE) ====================
@@ -1528,6 +1583,17 @@ const LOCALES = {
     "admin.save_party": "దుకాణాన్ని సేవ్ చేయండి",
     "admin.worker_mode": "🧑‍💼 కార్మికుడి రకం",
     "admin.fuel_rate_label": "ఇంధన రేటు (₹/కిమీ)",
-    "msg.perm_denied": "⛔ అనుమతి లేదు!"  
+    "msg.perm_denied": "⛔ అనుమతి లేదు!",
+    "market.visit_minimized_hint": "📍 విజిట్ జరుగుతోంది — వివరాలను చూడటానికి క్లిక్ చేయండి",
+"market.visit_auto_min_hint": "🔽 ఈ విండో 2 సెకన్లలో చిన్నదిగా మారుతుంది — తర్వాత క్రింది బార్ నుండి తెరవవచ్చు",
+"market.visit_minimize_btn": "🔽 చిన్నది చేయండి",
+"market.visit_reopen_btn": "🔙 విజిట్ విండోను తెరవండి",
+"market.ad_hoc_new_badge": "🆕 కొత్త దుకాణాన్ని జోడించండి",
+"market.ad_hoc_existing_badge": "📚 Party Master నుండి ఎంచుకోండి",
+"market.ad_hoc_shop_name_req": "దుకాణం పేరు *",
+"market.ad_hoc_optional": "ఐచ్ఛికం",
+"market.ad_hoc_autofill_ph": "ఆటో-ఫిల్ అవుతుంది",
+"market.ad_hoc_shop_name_ph": "ఉదా: షాహీన్ స్టోర్",
+"market.notif_voice_play": "🔊 సంభాషణ వినండి"
   }
 };
