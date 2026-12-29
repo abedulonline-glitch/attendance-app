@@ -4699,10 +4699,8 @@ function openVisitModal(partyId, planId, partyIndex, adHoc) {
   // ✅ Silent recording start
   startVisitRecording();
 
-  // ✅ Auto-minimize after 2 seconds
-  if(visitMinTimer) clearTimeout(visitMinTimer);
-  visitMinTimer = setTimeout(() => { minimizeVisitModal(); }, 2000);
-}
+   // ✅ Manual minimize only — no auto-minimize
+  if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; }
 
 function closeVisitModal() {
   stopVisitRecording();
@@ -5523,8 +5521,7 @@ function reopenVisitModal() {
   if(bar) bar.style.display = "none";
   const modal = document.getElementById("visitModal");
   if(modal) modal.style.display = "flex";
-  if(visitMinTimer) clearTimeout(visitMinTimer);
-  visitMinTimer = setTimeout(() => { minimizeVisitModal(); }, 2000);
+   if(visitMinTimer) { clearTimeout(visitMinTimer); visitMinTimer = null; }
 }
 
 let notifVoiceCache = {};
