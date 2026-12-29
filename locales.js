@@ -1381,7 +1381,7 @@ const LOCALES = {
 "msg.just_now": "ఇప్పుడే",
 "msg.min_ago": " నిమిషాల క్రితం",
   "slip.fuel": "ఇంధనం",
-    "market.calculating_route": "రూట్ దూరం లెక్కిస్తోంది..."
+    "market.calculating_route": "రూట్ దూరం లెక్కిస్తోంది...",
     "market.map_title": "📍 మీ లొకేషన్ & దుకాణాల మ్యాప్",
    "admin.worker_list_header": "📋 కార్మికుల జాబితా ({count} మంది)",
     "admin.no_workers": "ఇంకా కార్మికులు లేరు.",
