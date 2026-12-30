@@ -530,7 +530,10 @@ const LOCALES = {
 "market.ad_hoc_optional": "Optional",
 "market.ad_hoc_autofill_ph": "Will auto-fill",
 "market.ad_hoc_shop_name_ph": "e.g., Shaheen Store",
-"market.notif_voice_play": "🔊 Listen to Conversation"   
+"market.notif_voice_play": "🔊 Listen to Conversation",
+ "auth.phone_lock_hint": "If fingerprint/face doesn't work, ask the admin to change the PIN",
+"msg.perm_denied_pin": "⛔ No permission to change PIN!",
+"admin.pin_no_perm": "🔒 Only admin can change this"   
   },
 
   // ==================== 🇮🇳 हिन्दी (HI) ====================
@@ -796,7 +799,10 @@ const LOCALES = {
 "market.ad_hoc_optional": "वैकल्पिक",
 "market.ad_hoc_autofill_ph": "ऑटो-फ़िल होगा",
 "market.ad_hoc_shop_name_ph": "जैसे: शाहीन स्टोर",
-"market.notif_voice_play": "🔊 बातचीत सुनें"    
+"market.notif_voice_play": "🔊 बातचीत सुनें",
+"auth.phone_lock_hint": "अगर फिंगरप्रिंट/फेस काम न करे, तो एडमिन से PIN बदलने को कहें",
+"msg.perm_denied_pin": "⛔ PIN बदलने की अनुमति नहीं है!",
+"admin.pin_no_perm": "🔒 केवल एडमिन ही बदल सकते हैं"    
   },
 
   // ==================== 🇵🇰 اردو (UR - RTL) ====================
@@ -1062,7 +1068,10 @@ const LOCALES = {
 "market.ad_hoc_optional": "اختیاری",
 "market.ad_hoc_autofill_ph": "آٹو فل ہوگا",
 "market.ad_hoc_shop_name_ph": "مثلاً: شاہین اسٹور",
-"market.notif_voice_play": "🔊 گفتگو سنیں"   
+"market.notif_voice_play": "🔊 گفتگو سنیں",
+"auth.phone_lock_hint": "اگر فنگرپرنٹ/فیس کام نہ کرے تو ایڈمن سے PIN تبدیل کرنے کو کہیں",
+"msg.perm_denied_pin": "⛔ PIN تبدیل کرنے کی اجازت نہیں ہے!",
+"admin.pin_no_perm": "🔒 صرف ایڈمن تبدیل کر سکتے ہیں"    
   },
 
   // ==================== 🇮🇳 தமிழ் (TA) ====================
@@ -1328,7 +1337,10 @@ const LOCALES = {
 "market.ad_hoc_optional": "விருப்பத்தேர்வு",
 "market.ad_hoc_autofill_ph": "தானாக நிரப்பப்படும்",
 "market.ad_hoc_shop_name_ph": "எ.கா: ஷாஹீன் ஸ்டோர்",
-"market.notif_voice_play": "🔊 உரையாடலைக் கேளுங்கள்"    
+"market.notif_voice_play": "🔊 உரையாடலைக் கேளுங்கள்",
+"auth.phone_lock_hint": "கைரேகை/முகம் வேலை செய்யாவிட்டால், நிர்வாகியிடம் PIN மாற்றச் சொல்லவும்",
+"msg.perm_denied_pin": "⛔ PIN மாற்ற அனுமதி இல்லை!",
+"admin.pin_no_perm": "🔒 நிர்வாகி மட்டுமே மாற்ற முடியும்"    
   },
 
   // ==================== 🇮🇳 తెలుగు (TE) ====================
@@ -1594,6 +1606,9 @@ const LOCALES = {
 "market.ad_hoc_optional": "ఐచ్ఛికం",
 "market.ad_hoc_autofill_ph": "ఆటో-ఫిల్ అవుతుంది",
 "market.ad_hoc_shop_name_ph": "ఉదా: షాహీన్ స్టోర్",
-"market.notif_voice_play": "🔊 సంభాషణ వినండి"
+"market.notif_voice_play": "🔊 సంభాషణ వినండి",
+"auth.phone_lock_hint": "వేలిముద్ర/ఫేస్ పని చేయకపోతే, అడ్మిన్‌ను PIN మార్చమని అడగండి",
+"msg.perm_denied_pin": "⛔ PIN మార్చడానికి అనుమతి లేదు!",
+"admin.pin_no_perm": "🔒 అడ్మిన్ మాత్రమే మార్చగలరు"    
   }
 };
