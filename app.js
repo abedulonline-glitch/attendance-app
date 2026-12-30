@@ -85,6 +85,7 @@ async function initAdmin(){
 
   // ✅ NEW: Role অনুযায়ী UI সাজানো ও রিয়েল-টাইম পারমিশন রিভোক ওয়াচার
   applyRoleUI();
+  applyPinPermUI();
   watchManagerAccess();
 }
 
@@ -116,7 +117,8 @@ function showTab(id){
   if(id === 'team') loadManagers();
   if(id === 'plans') loadPlansTab();
   if(id === 'activity') loadActivityTab();
-    if(id === 'field_live') {
+  if(id === 'workers') applyPinPermUI();
+  if(id === 'field_live') {
     loadFieldLiveTab();
     setTimeout(() => { if(fieldLiveMap) fieldLiveMap.invalidateSize(); }, 200);
   }
@@ -379,11 +381,14 @@ async function addWorker(){
   const salType = document.getElementById('wSalType').value;
   const rate = parseFloat(document.getElementById('wRate').value);
   const imgUrl = document.getElementById('wImgPreview').dataset.url || "";
-  const pinVal = document.getElementById('wPin') ? document.getElementById('wPin').value.trim() : "";
-
+  const pinInput = document.getElementById('wPin');
+  const pinVal = (pinInput && !pinInput.disabled) ? pinInput.value.trim() : "";
   if(!name || !wa || !rate) return alert("Fill all fields!");
   if(pinVal && !/^\d{4,6}$/.test(pinVal)) return alert("PIN ৪ থেকে ৬ ডিজিটের সংখ্যা হতে হবে!");
-
+  if(pinVal && window._myRole === "manager" && !hasPerm('canResetPin')) {
+    return alert(t("msg.perm_denied_pin"));
+  }
+  
   // নতুন ওয়ার্কার যোগ করার ক্ষেত্রে চেকগুলো
   if(!editingWorkerId) {
     // ১. Subscription Worker Limit চেক
@@ -512,6 +517,7 @@ function resetWorkerForm() {
   if(document.getElementById('wMode')) document.getElementById('wMode').value = 'site';
   if(document.getElementById('wFuelRate')) document.getElementById('wFuelRate').value = '';
   toggleWorkerModeFields();
+  applyPinPermUI();
 }
 
 async function loadWorkers(){
@@ -681,9 +687,13 @@ async function editWorker(id, name, wa, type, salType, rate, imgUrl) {
   document.getElementById('saveWorkerBtn').textContent = "Update Worker";
   document.getElementById('saveWorkerBtn').style.background = "#3b82f6";
   document.getElementById('cancelWorkerBtn').style.display = "block";
+
+  // ✅ নতুন: PIN ইনপুটের পারমিশন অনুযায়ী enable/disable সেট করা
+  applyPinPermUI();
   
   document.getElementById('tab-workers').scrollIntoView({ behavior: 'smooth' });
 }
+
 async function deleteWorker(id) {
   try {
     // চেক ১: অ্যাটেনডেন্স আছে কি না
@@ -3553,6 +3563,23 @@ function applyRoleUI() {
       banner.innerHTML = `👔 Manager: ${localStorage.getItem("userName")||""} | Tenant: ${localStorage.getItem("tenantName")||""}`;
     }
   }
+
+  // ✅ PIN পারমিশন UI-ও এখান থেকে সক্রিয় হবে
+  if(typeof applyPinPermUI === "function") applyPinPermUI();
+}
+
+function applyPinPermUI() {
+  const pinInput = document.getElementById('wPin');
+  if(!pinInput) return;
+  const canReset = (window._myRole === "admin" || window._myRole === "super_admin" || hasPerm('canResetPin'));
+  if(canReset) {
+    pinInput.disabled = false;
+    pinInput.placeholder = t("admin.pin_ph") || "PIN (ডিফল্ট 1234)";
+  } else {
+    pinInput.disabled = true;
+    pinInput.placeholder = t("admin.pin_no_perm") || "🔒 শুধু অ্যাডমিন পরিবর্তন করতে পারবেন";
+    pinInput.value = "";
+  }
 }
 
 // ✅ রিয়েল-টাইম পারমিশন রিভোক ও সাসপেন্ড ওয়াচার
@@ -3631,7 +3658,7 @@ async function promptManagerPerms(uid) {
   if(window._myRole === "manager") return;
   const doc = await firebase.firestore().collection("users").doc(uid).get();
   const p = doc.data().permissions || {};
-  const keys = ["canSites","canWorkers","canAssign","canAttendance","canLedgerView","canLedgerWrite","canReports","canAlerts","canQRHoliday"];
+  const keys = ["canSites","canWorkers","canAssign","canAttendance","canLedgerView","canLedgerWrite","canReports","canAlerts","canQRHoliday","canResetPin"];
   keys.forEach(k => {
     const cur = p[k] ? "1" : "0";
     const val = prompt(`${k} (1=ON, 0=OFF):`, cur);
@@ -3723,33 +3750,6 @@ async function restoreSite(id) {
   alert("✅ সাইট রিস্টোর হয়েছে!");
   loadActivityTab();
   loadSites();
-}
-
-function applyRoleUI() {
-  const role = window._myRole || "admin";
-  const p = window._myPerms || {};
-  const permMap = {
-    sites: "canSites", workers: "canWorkers", assign: "canAssign",
-    attendance: "canAttendance", salary: "canReports", ledger: "canLedgerView",
-    holidays: "canQRHoliday", qr: "canQRHoliday",
-    team: null, activity: null, subscription: null, settings: null
-  };
-  document.querySelectorAll("nav.tabs button").forEach(btn => {
-    const oc = btn.getAttribute("onclick") || "";
-    const m = oc.match(/showTab\('([^']+)'\)/);
-    if(!m) return;
-    const tabId = m[1];
-    if(role === "manager") {
-      const permKey = permMap[tabId];
-      btn.style.display = (permKey && p[permKey]) ? "inline-block" : "none";
-    } else {
-      btn.style.display = "inline-block";
-    }
-  });
-  if(role === "manager") {
-    const banner = document.getElementById("tenantBanner");
-    if(banner) banner.innerHTML = `👔 Manager: ${localStorage.getItem("userName")||""} | Tenant: ${localStorage.getItem("tenantName")||""}`;
-  }
 }
 
 // Real-time access revocation: Admin পারমিশন তুললে বা suspend করলে সাথে সাথে লগআউট
@@ -3872,31 +3872,6 @@ async function toggleManagerActive(uid, active) {
   if(window._myRole === "manager") return;
   await firebase.firestore().collection("users").doc(uid).update({ active: active });
   await logAudit(active ? "manager_activated" : "manager_suspended", uid, "");
-  loadManagers();
-}
-
-async function promptManagerPerms(uid) {
-  if(window._myRole === "manager") return;
-  const doc = await firebase.firestore().collection("users").doc(uid).get();
-  const p = doc.data().permissions || {};
-  const keys = ["canSites","canWorkers","canAssign","canAttendance","canLedgerView","canLedgerWrite","canReports","canAlerts","canQRHoliday"];
-  let input = "";
-  keys.forEach(k => {
-    const cur = p[k] ? "1" : "0";
-    const val = prompt(`${k} (1=ON, 0=OFF):`, cur);
-    if(val !== null) p[k] = (val === "1");
-  });
-  await firebase.firestore().collection("users").doc(uid).update({ permissions: p });
-  await logAudit("manager_perms_updated", uid, JSON.stringify(p));
-  alert("✅ পারমিশন আপডেট হয়েছে!");
-  loadManagers();
-}
-
-async function deleteManagerDoc(uid) {
-  if(window._myRole === "manager") return;
-  if(!confirm("এই ম্যানেজারকে ডিলিট করবেন? (লগইন অ্যাক্সেস মুছে যাবে)")) return;
-  await firebase.firestore().collection("users").doc(uid).delete();
-  await logAudit("manager_deleted", uid, "");
   loadManagers();
 }
 
