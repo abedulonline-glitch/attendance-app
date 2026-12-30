@@ -458,10 +458,25 @@ async function addWorker(){
   };
 
   if(editingWorkerId) {
-    if(pinVal) workerData.pin = pinVal;
-    await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
-    alert("✅ Worker Updated!");
-  } else {
+  if(pinVal) {
+    workerData.pin = pinVal;
+    // ✅ PIN পরিবর্তন হলে Phone Lock / Device Lock রিসেট
+    try {
+      const prevDoc = await firebase.firestore().collection("workers").doc(editingWorkerId).get();
+      if(prevDoc.exists && String(prevDoc.data().pin || "1234") !== String(pinVal)) {
+        workerData.deviceLockEnabled = false;
+        workerData.trustedDeviceId = null;
+        workerData.passkeyCredentialId = null;
+        workerData.isLoggedIn = false;
+        workerData.activeDeviceId = null;
+      }
+    } catch(e) { console.log("pin reset check err", e); }
+  }
+  await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
+  alert("✅ Worker Updated!");
+} 
+  
+  else {
     workerData.pin = pinVal || "1234";
     workerData.active = true;
     workerData.joinedAt = Date.now();
