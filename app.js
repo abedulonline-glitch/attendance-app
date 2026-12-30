@@ -2080,43 +2080,51 @@ async function addLedgerEntry() {
   }
 
 async function loadLedger() {
-  const snap = await firebase.firestore().collection("ledger").where("tena ntld","==",TID()).orderBy("create dAt","desc").limit(50).get();
-  const workersSnap = await firebase.firestore().collection("workers").where("ten antId","==",TID()).get();
-  
+  const snap = await firebase.firestore().collection("ledger")
+    .where("tenantId", "==", TID()).get();
+  const workersSnap = await firebase.firestore().collection("workers").where("tenantId","==",TID()).get();
   const workers = {};
   workersSnap.docs.forEach(d => workers[d.id] = d.data().name);
 
-  let html = "";
-  snap.docs.forEach(d => {
-    const x = d.data();
-    const wName = workers[x.workerId] || "Unknown";
-    
-    // স্ট্যাটাস অনুযায়ী কালার ও টেক্সট
-    const statusColor = x.status === "verified" ? "#10b981" : "#f59e0b";
-    const statusText = x.status === "verified" ? "✅ Verified" : "⏳ Pending";
-    
-    // লেনদেনের ধরন অনুযায়ী আইকন
-    let icon = x.type === "advance" ? "📤" : (x.type === "bonus" ? "🎁" : "💵");
+  const docs = snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .sort((a,b) => (b.createdAt||0) - (a.createdAt||0))
+    .slice(0, 50);
 
-    html += `<div class="row" style="display: block; padding: 12px;">
-      <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-        <b style="font-size: 15px;">${icon} ${wName}</b>
-        <span style="color:${statusColor}; font-size: 12px; font-weight: bold;">${statusText}</span>
+  let html = "";
+  docs.forEach(x => {
+    const wName = workers[x.workerId] || x.workerName || "Unknown";
+    const statusColor = x.status === "verified" ? "#10b981" : "#f59e0b";
+    const statusText = x.status === "verified" ? "✅ " + t("sub.approved") : "⏳ " + t("sub.pending");
+    let icon = "💵", color = "#10b981", sign = "";
+    if(x.type === "advance") { icon = "📤"; color = "#ef4444"; sign = "-"; }
+    else if(x.type === "bonus") { icon = "🎁"; color = "#10b981"; }
+    else if(x.type === "payment") { icon = "💵"; color = "#10b981"; }
+    else if(x.type === "order") { icon = "📦"; color = "#3b82f6"; sign = "+"; }
+    else if(x.type === "collection") { icon = "💰"; color = "#f59e0b"; sign = "+"; }
+    const isField = x.source === "visit_log";
+    const typeLabel = x.type === "order" ? t("ledger.order") : x.type === "collection" ? t("ledger.collection") : x.type.toUpperCase();
+
+    html += `<div class="row" style="display:block; padding:12px; background:#1e293b; border-radius:8px; margin-bottom:8px; border-left:4px solid ${color};">
+      <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+        <b style="font-size:15px;">${icon} ${wName}${isField && x.partyName ? " — 🏪 "+x.partyName : ""}</b>
+        <span style="color:${statusColor}; font-size:11px; font-weight:bold;">${statusText}</span>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
         <div>
-          <span style="font-size:13px; color:#94a3b8;">${x.type.toUpperCase()} | ${x.date}</span><br>
-          <span style="font-size:12px; color:#64748b;">Note: ${x.note || 'N/A'}</span>
+          <span style="font-size:13px; color:#94a3b8;">${typeLabel}${isField ? " • " + t("ledger.from_visit") : ""} | ${x.date}</span><br>
+          <span style="font-size:12px; color:#64748b;">${x.note || 'N/A'}</span>
         </div>
-        <div style="text-align: right;">
-          <span style="font-size: 18px; font-weight: bold; color: ${x.type === 'advance' ? '#ef4444' : '#10b981'};">₹${x.amount}</span><br>
-          <button onclick="deleteLedger('${d.id}')" style="background:#ef4444; padding: 4px 8px; font-size: 12px; margin-top: 5px;">🗑 Delete</button>
+        <div style="text-align:right;">
+          <span style="font-size:18px; font-weight:bold; color:${color};">${sign}₹${x.amount}</span><br>
+          ${isField && x.status === "pending" ? `<button onclick="verifyFieldLedger('${x.id}')" style="width:auto; padding:4px 10px; font-size:11px; margin-top:4px; background:#10b981;">${t("ledger.verify_btn")}</button>` : ""}
+          <button onclick="deleteLedger('${x.id}')" style="background:#ef4444; padding:4px 8px; font-size:11px; margin-top:4px;">🗑</button>
         </div>
       </div>
     </div>`;
   });
-  
-  document.getElementById('ledgerList').innerHTML = html || "<p style='color:#94a3b8;'>No ledger entries yet.</p>";
+
+  document.getElementById('ledgerList').innerHTML = html || `<p style="color:#94a3b8;">${t("admin.no_plans")}</p>`;
 }
 
 async function deleteLedger(id) {
@@ -4729,7 +4737,28 @@ async function submitVisit() {
     if(voiceBase64) logData.voiceBase64 = voiceBase64;
 
     const logRef = await firebase.firestore().collection("visit_logs").add(logData);
-
+    // ✅ F6: Order/Collection → Ledger (pending; Admin will verify)
+    try {
+      if(reportType === "order_placed" && orderAmount > 0) {
+        await firebase.firestore().collection("ledger").add({
+          tenantId: TID(), workerId, workerName,
+          partyId: activeVisit.partyId, partyName: activeVisit.partyName,
+          type: "order", amount: orderAmount, date: today,
+          status: "pending", source: "visit_log", visitLogId: logRef.id,
+          note: `Order — ${activeVisit.partyName}`, createdAt: Date.now()
+        });
+      }
+      if(reportType === "payment_done" && paymentAmount > 0) {
+        await firebase.firestore().collection("ledger").add({
+          tenantId: TID(), workerId, workerName,
+          partyId: activeVisit.partyId, partyName: activeVisit.partyName,
+          type: "collection", amount: paymentAmount, date: today,
+          status: "pending", source: "visit_log", visitLogId: logRef.id,
+          note: `Collection — ${activeVisit.partyName}`, createdAt: Date.now()
+        });
+      }
+    } catch(e) { console.log("field ledger create err", e); }
+    
     if(activeVisit.planId && activeVisit.partyIndex >= 0) {
       const planRef = firebase.firestore().collection("visit_plans").doc(activeVisit.planId);
       const pDoc = await planRef.get();
@@ -5172,6 +5201,9 @@ function initFieldLiveMap() {
 }
 
 async function loadFieldLiveTab() {
+   const dateInput = document.getElementById("fieldReportDate");
+  if(dateInput && !dateInput.value) dateInput.value = new Date().toISOString().slice(0,10);
+  
   try {
     const today = new Date().toISOString().slice(0,10);
     const [wSnap, aSnap, vSnap] = await Promise.all([
@@ -5485,3 +5517,155 @@ async function playNotifVoice(docId) {
   } catch(e) { console.log("play voice err", e); }
 }
 
+async function verifyFieldLedger(docId) {
+  if(!hasPerm('canLedgerWrite')) return alert(t("msg.perm_denied"));
+  await firebase.firestore().collection("ledger").doc(docId).update({
+    status: "verified", verifiedAt: Date.now(), verifiedBy: firebase.auth().currentUser?.uid || ""
+  });
+  await logAudit("field_ledger_verified", docId, "");
+  alert(t("ledger.verified_msg"));
+  loadLedger();
+}
+
+// ============ F6: DAILY FIELD REPORT (PRINT/PDF) ============
+async function generateDailyFieldReport() {
+  const dateStr = document.getElementById("fieldReportDate")?.value || new Date().toISOString().slice(0,10);
+  const tenantName = localStorage.getItem("tenantName") || "Tenant";
+
+  try {
+    const [wSnap, attSnap, visitSnap] = await Promise.all([
+      firebase.firestore().collection("workers").where("tenantId","==",TID()).get(),
+      firebase.firestore().collection("attendance").where("tenantId","==",TID()).where("date","==",dateStr).get(),
+      firebase.firestore().collection("visit_logs").where("tenantId","==",TID()).where("date","==",dateStr).get()
+    ]);
+
+    const workers = wSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(w => w.workerMode === "market_visit" && w.deleted !== true);
+    const attByWorker = {};
+    attSnap.docs.forEach(d => { const a = d.data(); if(a.workerMode === "market_visit") attByWorker[a.workerId] = a; });
+    const visitsByWorker = {};
+    visitSnap.docs.forEach(d => {
+      const v = d.data();
+      if(!visitsByWorker[v.workerId]) visitsByWorker[v.workerId] = [];
+      visitsByWorker[v.workerId].push(v);
+    });
+
+    if(workers.length === 0) return alert(t("admin.field_report_no_data"));
+
+    let totalVisits = 0, totalDist = 0, totalFuel = 0, totalOrders = 0, totalCollections = 0;
+    const workerRows = [];
+
+    workers.forEach(w => {
+      const att = attByWorker[w.id] || {};
+      const visits = (visitsByWorker[w.id] || []).sort((a,b) => (a.signInTime||0)-(b.signInTime||0));
+      const orders = visits.reduce((s,v) => s + (v.orderAmount || 0), 0);
+      const collections = visits.reduce((s,v) => s + (v.paymentAmount || 0), 0);
+      const dist = att.totalDistanceKm || 0;
+      const fuel = att.fuelCost || 0;
+
+      totalVisits += visits.length;
+      totalDist += dist;
+      totalFuel += fuel;
+      totalOrders += orders;
+      totalCollections += collections;
+
+      workerRows.push({ w, att, visits, orders, collections, dist, fuel });
+    });
+
+    const fmtTime = ts => ts ? new Date(ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : "—";
+    const repLabels = {
+      owner_absent: "মালিক অনুপস্থিত",
+      shop_closed: "দোকান বন্ধ",
+      order_placed: "অর্ডার দিয়েছে",
+      payment_done: "পেমেন্ট করেছে",
+      meeting_done: "মিটিং হয়েছে",
+      other: "অন্যান্য"
+    };
+
+    let workersHtml = "";
+    workerRows.forEach(({ w, att, visits, orders, collections, dist, fuel }) => {
+      const startT = fmtTime(att.startTime);
+      const endT = fmtTime(att.endTime);
+      const dur = att.durationMin ? Math.floor(att.durationMin/60) + "h " + (att.durationMin%60) + "m" : "—";
+      const status = (att.status || "—").toUpperCase();
+
+      let visitsHtml = "";
+      if(visits.length === 0) {
+        visitsHtml = `<tr><td colspan="6" style="text-align:center; color:#888;">কোনো ভিজিট নেই</td></tr>`;
+      } else {
+        visits.forEach((v, i) => {
+          const photosHtml = (v.photos || []).map(u => `<img src="${u}" style="width:46px;height:46px;object-fit:cover;border-radius:4px;margin:2px;border:1px solid #ccc;">`).join("");
+          visitsHtml += `<tr>
+            <td>${i+1}</td>
+            <td>${fmtTime(v.signInTime)} - ${fmtTime(v.signOutTime)}</td>
+            <td><b>${v.partyName||"—"}</b>${v.adHoc ? " <span style='font-size:10px;color:#888;'>(Ad-hoc)</span>" : ""}<br><span style="font-size:10px;color:#666;">${v.ownerName||""} ${v.phone||""}</span></td>
+            <td>${repLabels[v.reportType] || v.reportType || "—"}${v.note ? "<br><span style='font-size:10px;color:#555;'>📝 "+v.note+"</span>" : ""}</td>
+            <td style="text-align:right;">${v.orderAmount ? "₹"+v.orderAmount : "—"}</td>
+            <td>${photosHtml || "—"}</td>
+          </tr>`;
+        });
+      }
+
+      workersHtml += `
+        <div class="worker-block">
+          <div class="worker-head">
+            <h3>👷 ${w.name} <span style="font-size:12px;color:#555;">(${w.whatsapp||""})</span></h3>
+            <div class="worker-meta">
+              ⏱ ${startT} – ${endT} (${dur}) &nbsp;|&nbsp; 📌 ${status} &nbsp;|&nbsp; 🚗 ${dist.toFixed(1)}km &nbsp;|&nbsp; ⛽ ₹${fuel.toFixed(0)}
+            </div>
+            <div class="worker-stats">
+              🏪 ${visits.length} ভিজিট &nbsp;|&nbsp; 📦 Orders: ₹${orders} &nbsp;|&nbsp; 💰 Collections: ₹${collections}
+            </div>
+          </div>
+          <table class="visits-table">
+            <thead><tr><th>#</th><th>সময়</th><th>দোকান</th><th>রিপোর্ট</th><th>অর্ডার</th><th>ছবি</th></tr></thead>
+            <tbody>${visitsHtml}</tbody>
+          </table>
+        </div>`;
+    });
+
+    const printHtml = `
+      <html><head><title>${t("admin.field_report_title")} - ${dateStr}</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 15px; color: #000; background: #fff; }
+        .head { text-align: center; border-bottom: 3px double #333; padding-bottom: 10px; margin-bottom: 12px; }
+        .head h1 { margin: 0; font-size: 20px; }
+        .head p { margin: 4px 0 0 0; font-size: 13px; color: #444; }
+        .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+        .sum-box { background: #f4f4f4; padding: 8px; border-radius: 6px; text-align: center; border: 1px solid #ddd; }
+        .sum-box div { font-size: 11px; color: #555; }
+        .sum-box b { font-size: 16px; color: #111; }
+        .worker-block { margin-bottom: 14px; border: 1px solid #ccc; border-radius: 8px; padding: 10px; page-break-inside: avoid; }
+        .worker-head h3 { margin: 0 0 4px 0; font-size: 15px; }
+        .worker-meta, .worker-stats { font-size: 12px; color: #333; margin-bottom: 3px; }
+        .visits-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+        .visits-table th, .visits-table td { border: 1px solid #bbb; padding: 4px 5px; vertical-align: top; }
+        .visits-table th { background: #eaeaea; text-align: left; }
+        .foot { text-align: center; font-size: 11px; color: #666; margin-top: 14px; }
+        @media print { body { padding: 8px; } }
+      </style></head><body>
+      <div class="head">
+        <h1>${t("admin.field_report_title")}</h1>
+        <p><b>${tenantName}</b> &nbsp;|&nbsp; 📅 ${dateStr}</p>
+      </div>
+      <div class="summary">
+        <div class="sum-box"><div>${t("admin.field_report_workers")}</div><b>${workers.length}</b></div>
+        <div class="sum-box"><div>${t("admin.field_report_total_visits")}</div><b>${totalVisits}</b></div>
+        <div class="sum-box"><div>${t("admin.field_report_total_dist")}</div><b>${totalDist.toFixed(1)} km</b></div>
+        <div class="sum-box"><div>${t("admin.field_report_total_fuel")}</div><b>₹${totalFuel.toFixed(0)}</b></div>
+        <div class="sum-box"><div>${t("admin.field_report_total_orders")}</div><b>₹${totalOrders}</b></div>
+        <div class="sum-box"><div>${t("admin.field_report_total_collections")}</div><b>₹${totalCollections}</b></div>
+      </div>
+      ${workersHtml}
+      <div class="foot">Generated: ${new Date().toLocaleString()}</div>
+      </body></html>`;
+
+    const w = window.open("", "_blank");
+    w.document.write(printHtml);
+    w.document.close();
+    w.onload = () => setTimeout(() => w.print(), 400);
+  } catch(e) {
+    console.error("daily report err", e);
+    alert(t("msg.error") + ": " + e.message);
+  }
+}
