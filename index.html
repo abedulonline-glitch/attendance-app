@@ -473,11 +473,10 @@ if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w
 // ============ PHONE LOCK LOGIN ============
 function checkPasskeyAvailability() {
   const credId = localStorage.getItem("workerPasskeyId");
-  const workerId = localStorage.getItem("workerId");
   const phoneLockBox = document.getElementById("phoneLockBox");
   const waPinForm = document.getElementById("waPinForm");
 
-  if(credId && workerId && window.PublicKeyCredential) {
+  if(credId && window.PublicKeyCredential) {
     if(phoneLockBox) phoneLockBox.style.display = "block";
     if(waPinForm) waPinForm.style.display = "none";
   } else {
