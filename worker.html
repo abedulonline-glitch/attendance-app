@@ -472,6 +472,7 @@ firebase.auth().onAuthStateChanged(async u => {
 // ============ WORKER LOGOUT (signOut ছাড়া, isLoggedIn ক্লিয়ার করে) ============
 async function workerLogout() {
   const workerId = localStorage.getItem("workerId");
+  if(workerId) localStorage.setItem("lastWorkerId", workerId); // ✅ বাটনের জন্য সংরক্ষণ
   try {
     if(workerId) {
       await firebase.firestore().collection("workers").doc(workerId).update({
@@ -480,7 +481,6 @@ async function workerLogout() {
       });
     }
   } catch(e) { console.log("logout update error", e); }
-  
   localStorage.removeItem("workerId");
   localStorage.removeItem("deviceLock");
   location.href = "index.html";
