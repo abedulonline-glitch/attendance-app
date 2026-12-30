@@ -423,7 +423,8 @@ async function workerLogin() {
     });
 
     localStorage.setItem("workerId", workerId);
-    localStorage.setItem("deviceLock", currentDevice);
+    localStorage.setItem("lastWorkerId", workerId);
+   localStorage.setItem("deviceLock", currentDevice);
     if(w.tenantId) localStorage.setItem("tenantId", w.tenantId);
     if(w.passkeyCredentialId) localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
 
@@ -458,7 +459,7 @@ function checkPasskeyAvailability() {
 
 async function phoneLockLogin() {
   const msg = document.getElementById("msg");
-  const workerId = localStorage.getItem("workerId");
+  let workerId = localStorage.getItem("workerId") || localStorage.getItem("lastWorkerId");
   if(!workerId) {
     msg.style.color = "#ef4444";
     return msg.textContent = "আগে WhatsApp+PIN দিয়ে একবার লগইন করুন";
