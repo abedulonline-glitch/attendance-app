@@ -454,6 +454,11 @@
   <!-- Field Live Tab (F5) -->
   <section id="tab-field_live" class="tab">
     <h3 data-i18n="admin.field_live_title">🗺️ Live Field Tracking</h3>
+        <div style="background:#1e293b; padding:10px; border-radius:8px; margin-bottom:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <label style="font-size:12px; color:#94a3b8;" data-i18n="admin.field_report_date">রিপোর্ট তারিখ</label>
+      <input type="date" id="fieldReportDate" style="width:auto; padding:6px; margin:0;">
+      <button onclick="generateDailyFieldReport()" style="width:auto; padding:8px 14px; background:#8b5cf6; font-weight:bold;" data-i18n="admin.field_report_btn">🖨️ ডেইলি ফিল্ড রিপোর্ট</button>
+    </div>
     <div id="fieldLiveMap" style="height:320px; width:100%; border-radius:8px; margin-bottom:10px;"></div>
     <div style="display:flex; gap:8px; margin-bottom:10px;">
       <button onclick="centerAllFieldWorkers()" style="flex:1; background:#3b82f6;" data-i18n="admin.field_live_map_center">🔍 সব দেখুন</button>
