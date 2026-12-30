@@ -3590,52 +3590,6 @@ function watchManagerAccess() {
   });
 }
 
-// ✅ ম্যানেজার তৈরি (Secondary App ব্যবহার করে, যাতে অ্যাডমিন লগআউট না হন)
-async function createManager() {
-  if(window._myRole === "manager") return alert("⛔ শুধু অ্যাডমিন ম্যানেজার তৈরি করতে পারবেন!");
-  const name = document.getElementById("mgrName").value.trim();
-  const email = document.getElementById("mgrEmail").value.trim();
-  const pass = document.getElementById("mgrPass").value;
-  const wa = document.getElementById("mgrWa").value.trim();
-
-  if(!name || !email || pass.length < 6) return alert("নাম, ইমেইল ও ৬+ অক্ষরের পাসওয়ার্ড দিন!");
-
-  const perms = {
-    canSites: document.getElementById("perm_canSites").checked,
-    canWorkers: document.getElementById("perm_canWorkers").checked,
-    canAssign: document.getElementById("perm_canAssign").checked,
-    canAttendance: document.getElementById("perm_canAttendance").checked,
-    canLedgerView: document.getElementById("perm_canLedgerView").checked,
-    canLedgerWrite: document.getElementById("perm_canLedgerWrite").checked,
-    canReports: document.getElementById("perm_canReports").checked,
-    canAlerts: document.getElementById("perm_canAlerts").checked,
-    canQRHoliday: document.getElementById("perm_canQRHoliday").checked
-  };
-
-  try {
-    let secApp;
-    try { secApp = firebase.app("Secondary"); } catch(e) { secApp = firebase.initializeApp(firebaseConfig, "Secondary"); }
-    const secAuth = secApp.auth();
-    const cred = await secAuth.createUserWithEmailAndPassword(email, pass);
-    const newUid = cred.user.uid;
-    await secAuth.signOut();
-
-    await firebase.firestore().collection("users").doc(newUid).set({
-      uid: newUid, name, email, whatsapp: wa,
-      role: "manager", tenantId: TID(), tenantName: localStorage.getItem("tenantName") || "",
-      permissions: perms, active: true,
-      createdBy: firebase.auth().currentUser.uid, createdAt: Date.now()
-    });
-
-    await logAudit("manager_created", name, `Email: ${email}`);
-    alert("✅ ম্যানেজার তৈরি হয়েছে!");
-    ["mgrName","mgrEmail","mgrPass","mgrWa"].forEach(id => document.getElementById(id).value = "");
-    loadManagers();
-  } catch(e) {
-    alert("❌ Error: " + e.message);
-  }
-}
-
 // ✅ ম্যানেজার লিস্ট
 async function loadManagers() {
   const el = document.getElementById("managersList");
@@ -3854,7 +3808,8 @@ async function createManager() {
     canLedgerWrite: document.getElementById("perm_canLedgerWrite").checked,
     canReports: document.getElementById("perm_canReports").checked,
     canAlerts: document.getElementById("perm_canAlerts").checked,
-    canQRHoliday: document.getElementById("perm_canQRHoliday").checked
+    canQRHoliday: document.getElementById("perm_canQRHoliday").checked,
+    canResetPin: document.getElementById("perm_canResetPin") ? document.getElementById("perm_canResetPin").checked : false
   };
 
   try {
