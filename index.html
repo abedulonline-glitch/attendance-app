@@ -471,23 +471,67 @@ if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w
   }
 }
 // ============ PHONE LOCK LOGIN ============
-function checkPasskeyAvailability() {
-  const credId = localStorage.getItem("workerPasskeyId");
+async function checkPasskeyAvailability() {
   const phoneLockBox = document.getElementById("phoneLockBox");
   const waPinForm = document.getElementById("waPinForm");
+  const credId = localStorage.getItem("workerPasskeyId");
+  let workerId = localStorage.getItem("workerId") || localStorage.getItem("lastWorkerId");
 
-  if(credId && window.PublicKeyCredential) {
-    if(phoneLockBox) phoneLockBox.style.display = "block";
-    if(waPinForm) waPinForm.style.display = "none";
-  } else {
+  const showPin = () => {
     if(phoneLockBox) phoneLockBox.style.display = "none";
     if(waPinForm) waPinForm.style.display = "block";
+  };
+  const showLock = () => {
+    if(phoneLockBox) phoneLockBox.style.display = "block";
+    if(waPinForm) waPinForm.style.display = "none";
+  };
+
+  if(!window.PublicKeyCredential) { showPin(); return; }
+
+  // ✅ workerId না থাকলে credId দিয়ে Firestore-এ খুঁজি
+  if(!workerId && credId) {
+    try {
+      const q = await firebase.firestore().collection("workers")
+        .where("passkeyCredentialId", "==", credId).limit(1).get();
+      if(!q.empty) {
+        workerId = q.docs[0].id;
+        localStorage.setItem("lastWorkerId", workerId);
+      }
+    } catch(e) { console.log("credId lookup err", e); }
+  }
+
+  if(!workerId) {
+    localStorage.removeItem("workerPasskeyId");
+    showPin();
+    return;
+  }
+
+  try {
+    const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
+    if(!wDoc.exists) { localStorage.removeItem("workerPasskeyId"); showPin(); return; }
+    const wd = wDoc.data();
+    // ✅ Admin PIN রিসেট করলে বা deviceLockEnabled false হলে → WhatsApp+PIN ফর্ম
+    if(wd.deleted === true || wd.deviceLockEnabled !== true || !wd.passkeyCredentialId) {
+      localStorage.removeItem("workerPasskeyId");
+      showPin();
+      return;
+    }
+    const currentDevice = localStorage.getItem("deviceId") || await getDeviceFingerprint();
+    if(wd.trustedDeviceId && wd.trustedDeviceId !== currentDevice) {
+      showPin();
+      return;
+    }
+    if(!credId) localStorage.setItem("workerPasskeyId", wd.passkeyCredentialId);
+    showLock();
+  } catch(e) {
+    console.log("checkPasskeyAvailability err:", e);
+    showPin(); // network error → fallback
   }
 }
 
 async function phoneLockLogin() {
   const msg = document.getElementById("msg");
-  let workerId = localStorage.getItem("workerId") || localStorage.getItem("lastWorkerId");
+  const workerId = localStorage.getItem("workerId") || localStorage.getItem("lastWorkerId");
   if(!workerId) {
     msg.style.color = "#ef4444";
     return msg.textContent = "আগে WhatsApp+PIN দিয়ে একবার লগইন করুন";
@@ -496,10 +540,16 @@ async function phoneLockLogin() {
   msg.textContent = "ফোনের লক যাচাই হচ্ছে...";
 
   try {
-    if(!firebase.auth().currentUser) {
-      await firebase.auth().signInAnonymously();
+    if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+    let credId = localStorage.getItem("workerPasskeyId");
+    if(!credId) {
+      const wDoc0 = await firebase.firestore().collection("workers").doc(workerId).get();
+      if(wDoc0.exists && wDoc0.data().passkeyCredentialId) {
+        credId = wDoc0.data().passkeyCredentialId;
+        localStorage.setItem("workerPasskeyId", credId);
+      }
     }
-    const credId = localStorage.getItem("workerPasskeyId");
+    if(!credId) throw new Error("কোনো Passkey পাওয়া যায়নি");
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const assertion = await navigator.credentials.get({
       publicKey: {
@@ -526,6 +576,8 @@ async function phoneLockLogin() {
     }
 
     localStorage.setItem("deviceId", currentDevice);
+    localStorage.setItem("workerId", workerId);
+    localStorage.setItem("lastWorkerId", workerId);
     if(wd && wd.tenantId) localStorage.setItem("tenantId", wd.tenantId);
     msg.style.color = "#10b981";
     msg.textContent = "✅ সফল! ঢুকছি...";
@@ -538,6 +590,9 @@ async function phoneLockLogin() {
     } else {
       msg.textContent = "Passkey ব্যর্থ: " + err.message;
     }
+    // ✅ ব্যর্থ হলে WhatsApp+PIN ফর্ম ফলব্যাক দেখাও
+    const waPinForm = document.getElementById("waPinForm");
+    if(waPinForm) waPinForm.style.display = "block";
   }
 }
 
