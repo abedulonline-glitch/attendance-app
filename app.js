@@ -39,8 +39,7 @@ async function initAdmin(){
         window._myRole = ud.role || "admin";
         window._myPerms = ud.permissions || {};
       }
-    }
- 
+    
 
   // ✅ Tenant নাম হেডারে দেখানো
   if(document.getElementById("tenantNameDisplay")) {
