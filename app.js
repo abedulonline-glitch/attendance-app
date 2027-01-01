@@ -113,6 +113,16 @@ async function initAdmin() {
 }
 
 function showTab(id){
+  // ✅ অ্যাক্টিভ বাটন হাইলাইট (হলুদ/অরেঞ্জ)
+  document.querySelectorAll("nav.tabs button").forEach(btn => {
+    const oc = btn.getAttribute("onclick") || "";
+    if (oc.includes(`showTab('${id}')`) || oc.includes(`showTab("${id}")`)) {
+      btn.classList.add("active-tab");
+    } else {
+      btn.classList.remove("active-tab");
+    }
+  });
+
   if(id !== 'field_live') stopFieldLiveListeners();
   if(id !== 'subscription') stopSubscriptionCountdown();
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
