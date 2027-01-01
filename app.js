@@ -14,13 +14,11 @@ const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
 // ============ INITIALIZATION ============
 async function initAdmin(){
-  // ✅ Multi-tenant: tenantId, role ও permissions লোড
   try {
     const uid = firebase.auth().currentUser?.uid;
     if(uid) {
       const uDoc = await firebase.firestore().collection("users").doc(uid).get();
       
-      // ✅ uDoc না থাকলে (Anonymous/Worker) অ্যাডমিন প্যানেলে ঢুকতে দেবে না
       if(!uDoc.exists) {
         window.location.href = "index.html";
         return;
@@ -28,13 +26,11 @@ async function initAdmin(){
       
       const ud = uDoc.data();
       
-      // Super Admin হলে superadmin.html-এ পাঠাও
       if(ud.role === "super_admin") { 
         location.href = "superadmin.html"; 
         return; 
       }
 
-      // ✅ শুধু admin বা manager হলে অ্যাডমিন প্যানেলে ঢুকতে দাও
       if(ud.role !== "admin" && ud.role !== "manager") {
         window.location.href = "index.html";
         return;
@@ -44,7 +40,6 @@ async function initAdmin(){
       localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
       if(ud.whatsapp) localStorage.setItem("tenantWhatsapp", ud.whatsapp);
 
-      // ✅ Role ও Permissions সেভ
       localStorage.setItem("userRole", ud.role || "admin");
       localStorage.setItem("userName", ud.name || ud.email || "");
       localStorage.setItem("userPermissions", JSON.stringify(ud.permissions || {}));
@@ -54,6 +49,7 @@ async function initAdmin(){
   } catch(e) { 
     console.log("tenant load err", e); 
   }
+}
 
   // ✅ Tenant নাম হেডারে দেখানো
   if(document.getElementById("tenantNameDisplay")) {
