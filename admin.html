@@ -558,10 +558,14 @@
 <script src="i18n.js"></script>
 <script src="app.js?v=4"></script>
 <script>
-  firebase.auth().onAuthStateChanged(function(u){
-    if(!u) { location.href = "index.html"; return; }
-    if(typeof initAdmin === 'function') { initAdmin(); }
-  });
+ 
+firebase.auth().onAuthStateChanged(async function(u){
+  if(!u) { location.href = "index.html"; return; }
+  // Email/Password ছাড়া Anonymous সেশন হলে ঢুকতে দেব না
+  if(u.isAnonymous) { location.href = "index.html"; return; }
+  if(typeof initAdmin === 'function') { initAdmin(); }
+});
+
 </script>
 </body>
 </html>
