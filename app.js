@@ -5687,3 +5687,39 @@ async function generateDailyFieldReport() {
     alert(t("msg.error") + ": " + e.message);
   }
 }
+
+// ============ HIDE SALARY (Tap-to-Reveal, 5s auto-hide) ============
+let _rateHideTimer = null;
+
+function hideRateNow() {
+  const el = document.getElementById("workerRate");
+  if (el) el.textContent = "●●●●●";
+  if (_rateHideTimer) {
+    clearTimeout(_rateHideTimer);
+    _rateHideTimer = null;
+  }
+}
+
+function toggleRateVisibility(e) {
+  if (e) e.stopPropagation();
+  const el = document.getElementById("workerRate");
+  if (!el) return;
+
+  const isHidden = el.textContent.trim() === "●●●●●";
+  if (isHidden) {
+    el.textContent = el.dataset.real || "—";
+    if (_rateHideTimer) clearTimeout(_rateHideTimer);
+    _rateHideTimer = setTimeout(() => {
+      el.textContent = "●●●●●";
+      _rateHideTimer = null;
+    }, 5000); // ✅ ৫ সেকেন্ড পর অটো হাইড
+  } else {
+    hideRateNow();
+  }
+}
+
+// ✅其他地方 টাচ/ক্লিক করলে সাথে সাথে হাইড
+document.addEventListener("click", function (e) {
+  if (e.target && e.target.closest && e.target.closest("span[onclick*='toggleRateVisibility']")) return;
+  hideRateNow();
+});
