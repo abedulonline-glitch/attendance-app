@@ -13,67 +13,86 @@ function TID() {
 const IMGBB_URL = "https://api.imgbb.com/1/upload?key=";
 
 // ============ INITIALIZATION ============
-async function initAdmin(){
+async function initAdmin() {
   // ✅ Multi-tenant: tenantId, role ও permissions লোড
   try {
     const uid = firebase.auth().currentUser?.uid;
-    if(uid) {
-      const uDoc = await firebase.firestore().collection("users").doc(uid).get();
-      if(uDoc.exists) {
-        window.location.href = "index.html";
-       return;
-         }
-        const ud = uDoc.data();
-        if(ud.role === "super_admin") { 
-          location.href = "superadmin.html"; 
-          return; 
-        }
-        localStorage.setItem("tenantId", ud.tenantId || "");
-        localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
-        if(ud.whatsapp) localStorage.setItem("tenantWhatsapp", ud.whatsapp);
-
-        // ✅ NEW: Role ও Permissions সেভ
-        localStorage.setItem("userRole", ud.role || "admin");
-        localStorage.setItem("userName", ud.name || ud.email || "");
-        localStorage.setItem("userPermissions", JSON.stringify(ud.permissions || {}));
-        window._myRole = ud.role || "admin";
-        window._myPerms = ud.permissions || {};
-      }
+    if (!uid) {
+      window.location.href = "index.html";
+      return;
     }
-}
+
+    const uDoc = await firebase.firestore().collection("users").doc(uid).get();
+
+    // ✅ uDoc না থাকলে (Anonymous/Worker) অ্যাডমিন প্যানেলে ঢুকতে দেবে না
+    if (!uDoc.exists) {
+      window.location.href = "index.html";
+      return;
+    }
+
+    const ud = uDoc.data();
+
+    // Super Admin হলে superadmin.html-এ পাঠাও
+    if (ud.role === "super_admin") {
+      location.href = "superadmin.html";
+      return;
+    }
+
+    // ✅ শুধু admin বা manager হলে অ্যাডমিন প্যানেলে ঢুকতে দাও
+    if (ud.role !== "admin" && ud.role !== "manager") {
+      window.location.href = "index.html";
+      return;
+    }
+
+    localStorage.setItem("tenantId", ud.tenantId || "");
+    localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
+    if (ud.whatsapp) localStorage.setItem("tenantWhatsapp", ud.whatsapp);
+
+    // ✅ Role ও Permissions সেভ
+    localStorage.setItem("userRole", ud.role || "admin");
+    localStorage.setItem("userName", ud.name || ud.email || "");
+    localStorage.setItem("userPermissions", JSON.stringify(ud.permissions || {}));
+    window._myRole = ud.role || "admin";
+    window._myPerms = ud.permissions || {};
+
+  } catch (e) {
+    console.log("tenant load err", e);
+  }
+
   // ✅ Tenant নাম হেডারে দেখানো
-  if(document.getElementById("tenantNameDisplay")) {
-    document.getElementById("tenantNameDisplay").textContent = localStorage.getItem("tenantName") || "—";
+  if (document.getElementById("tenantNameDisplay")) {
+    document.getElementById("tenantNameDisplay").textContent =
+      localStorage.getItem("tenantName") || "—";
   }
 
   showTab('sites');
   initMap();
-  loadSites(); 
-  loadParties();
-  loadWorkers(); 
-  loadAttendance(); 
+  loadSites();
+  if (typeof loadParties === "function") loadParties();
+  loadWorkers();
+  loadAttendance();
   loadAssignments();
-  loadHolidays(); 
+  loadHolidays();
   loadSettings();
   loadLedger();
   loadSecurityAlerts();
-  
-  if(document.getElementById('attDate')) document.getElementById('attDate').value = new Date().toISOString().slice(0,10);
-  if(document.getElementById('holDate')) document.getElementById('holDate').value = new Date().toISOString().slice(0,10);
-  if(document.getElementById('repMonth')) document.getElementById('repMonth').value = new Date().toISOString().slice(0,7);
-  if(document.getElementById('repYear')) document.getElementById('repYear').value = new Date().getFullYear();
+
+  if (document.getElementById('attDate')) document.getElementById('attDate').value = new Date().toISOString().slice(0, 10);
+  if (document.getElementById('holDate')) document.getElementById('holDate').value = new Date().toISOString().slice(0, 10);
+  if (document.getElementById('repMonth')) document.getElementById('repMonth').value = new Date().toISOString().slice(0, 7);
+  if (document.getElementById('repYear')) document.getElementById('repYear').value = new Date().getFullYear();
 
   // ✅ Subscription Expiry চেক ও রেড ব্যানার
   try {
     const t = await getTenantDoc();
-    if(t && t.expiresAt) {
+    if (t && t.expiresAt) {
       const diffDays = (t.expiresAt - Date.now()) / (1000 * 60 * 60 * 24);
       const nav = document.querySelector("nav.tabs");
-      if(nav && !document.getElementById("expBanner") && diffDays <= 3) {
+      if (nav && !document.getElementById("expBanner") && diffDays <= 3) {
         const expired = diffDays <= 0;
         const b = document.createElement("div");
         b.id = "expBanner";
-        b.style.cssText = `background:${expired?'#ef4444':'#f59e0b'}; color:${expired?'#fff':'#000'}; padding:10px; text-align:center; font-size:13px; font-weight:bold; cursor:pointer;`;
+        b.style.cssText = `background:${expired ? '#ef4444' : '#f59e0b'}; color:${expired ? '#fff' : '#000'}; padding:10px; text-align:center; font-size:13px; font-weight:bold; cursor:pointer;`;
         b.textContent = expired
           ? "⛔ সাবস্ক্রিপশনের মেয়াদ শেষ! রিনিউ করতে এখানে ক্লিক করুন।"
           : `⚠️ মেয়াদ শেষ হতে মাত্র ${Math.ceil(diffDays)} দিন বাকি! আগেই রিনিউ করুন (এখানে ক্লিক করুন)।`;
@@ -81,12 +100,12 @@ async function initAdmin(){
         nav.parentNode.insertBefore(b, nav);
       }
     }
-  } catch(e) {}
+  } catch (e) {}
 
   // ✅ NEW: Role অনুযায়ী UI সাজানো ও রিয়েল-টাইম পারমিশন রিভোক ওয়াচার
-  applyRoleUI();
-  applyPinPermUI();
-  watchManagerAccess();
+  if (typeof applyRoleUI === "function") applyRoleUI();
+  if (typeof applyPinPermUI === "function") applyPinPermUI();
+  if (typeof watchManagerAccess === "function") watchManagerAccess();
 }
 
 function showTab(id){
