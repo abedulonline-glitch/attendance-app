@@ -20,6 +20,9 @@ async function initAdmin(){
     if(uid) {
       const uDoc = await firebase.firestore().collection("users").doc(uid).get();
       if(uDoc.exists) {
+        window.location.href = "index.html";
+       return;
+         }
         const ud = uDoc.data();
         if(ud.role === "super_admin") { 
           location.href = "superadmin.html"; 
@@ -1558,18 +1561,12 @@ async function confirmStopWork() {
 
 // ============ SHARE APP (Admin) ============
 function shareApp() {
-  const url = window.location.origin + window.location.pathname;
+  const base = window.location.origin + window.location.pathname.replace(/[^/]*$/, "");
+  const url = base + "index.html";
   if (navigator.share) {
-    navigator.share({
-      title: 'Attendance App',
-      text: 'আমাদের অ্যাটেনডেন্স অ্যাপটি ব্যবহার করুন:',
-      url: url,
-    }).catch((error) => console.log('Error sharing', error));
+    navigator.share({ title: "Attendance App", text: "আমাদের অ্যাপ ব্যবহার করুন:", url }).catch(console.log);
   } else {
-    // Fallback: কপি টু ক্লিপবোর্ড
-    navigator.clipboard.writeText(url).then(() => {
-      alert("লিংক কপি করা হয়েছে! আপনি এখন এটি শেয়ার করতে পারেন।");
-    });
+    navigator.clipboard.writeText(url).then(() => alert("লিংক কপি হয়েছে!"));
   }
 }
 
