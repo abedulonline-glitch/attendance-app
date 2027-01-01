@@ -417,26 +417,20 @@
   </div>
 </div>
 
-<!-- ১. Firebase Compat SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+<script>
+  firebase.appCheck().activate('6LfkC1YuAAAAAFrdddW9MruZpP0r-GK_aS36RYDu', true);
+</script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-
-<!-- ২. App Check SDK -->
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
-
-<!-- ৩. Firebase Config (initializeApp এখানে থাকবে) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="firebase-config.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
 <script src="firebase-config.js"></script>
 
-<!-- ৪. App Check activate (initializeApp-এর পর) -->
-<script>
-  firebase.appCheck().activate(
-    new firebase.appCheck.ReCaptchaEnterpriseProvider('YOUR_SITE_KEY'),
-    true
-  );
-</script>
-
-<!-- ৫. locales, i18n, app.js -->
+<!-- ✅ Locales ও i18n ইঞ্জিন (app.js-এর আগে) -->
 <script src="locales.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
