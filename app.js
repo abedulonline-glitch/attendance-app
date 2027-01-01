@@ -1055,7 +1055,11 @@ let currentWorkerData = null; // প্রোফাইল ডেটা রাখ
     document.getElementById("topWorkerName").textContent = currentWorkerData.name || "Worker";
     document.getElementById("topWorkerType").textContent = currentWorkerData.workerType || "Worker";
     if(currentWorkerData.imageUrl) document.getElementById("topProfileImg").src = currentWorkerData.imageUrl;
-    if(document.getElementById("workerRate")) document.getElementById("workerRate").textContent = `₹${currentWorkerData.rate} / ${currentWorkerData.salaryType}`;
+    if(document.getElementById("workerRate")) {
+  const rateEl = document.getElementById("workerRate");
+  rateEl.dataset.real = `₹${currentWorkerData.rate} / ${currentWorkerData.salaryType}`;
+  rateEl.textContent = "●●●●●";
+}
 
     // ✅ MARKET VISIT MODE: Site/Verification UI লুকিয়ে Market UI দেখাও
     if(currentWorkerData.workerMode === "market_visit") {
