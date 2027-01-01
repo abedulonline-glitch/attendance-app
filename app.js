@@ -3524,7 +3524,7 @@ async function logAudit(action, target, details) {
       tenantId: TID(),
       actorId: firebase.auth().currentUser?.uid || "",
       actorName: localStorage.getItem("userName") || localStorage.getItem("tenantName") || "Admin",
-      actorRole: window._myRole || "admin",
+      actorRole: window._myRole || localStorage.getItem("userRole") || "admin",
       action: action,
       target: target || "",
       details: details || "",
