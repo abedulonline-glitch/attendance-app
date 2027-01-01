@@ -562,14 +562,6 @@
 <!-- ৩. Firebase Config (initializeApp এখানে থাকবে) -->
 <script src="firebase-config.js"></script>
 
-<!-- ৪. App Check activate (initializeApp-এর পর) -->
-<script>
-  firebase.appCheck().activate(
-    new firebase.appCheck.ReCaptchaEnterpriseProvider('YOUR_SITE_KEY'),
-    true
-  );
-</script>
-
 <!-- ৫. locales, i18n, app.js -->
 <script src="locales.js"></script>
 <script src="i18n.js"></script>
