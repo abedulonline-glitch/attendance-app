@@ -5670,3 +5670,18 @@ async function generateDailyFieldReport() {
     alert(t("msg.error") + ": " + e.message);
   }
 }
+
+// ============ HIDE SALARY (Tap-to-Reveal) ============
+function toggleRateVisibility(e) {
+  if(e) e.stopPropagation();
+  const el = document.getElementById("workerRate");
+  if(!el) return;
+  const real = el.dataset.real || el.textContent;
+  const isHidden = el.textContent === "●●●●●";
+  el.textContent = isHidden ? real : "●●●●●";
+  // ৩ সেকেন্ড পর অটো হাইড
+  clearTimeout(window._rateHideTimer);
+  window._rateHideTimer = setTimeout(() => {
+    el.textContent = "●●●●●";
+  }, 3000);
+}
