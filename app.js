@@ -95,6 +95,10 @@ async function initAdmin(){
 function showTab(id){
   if(id !== 'field_live') stopFieldLiveListeners();
   if(id !== 'subscription') stopSubscriptionCountdown();
+ // ✅ active ট্যাব হাইলাইট
+document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active-tab"));
+const clickedBtn = document.querySelector(`nav.tabs button[onclick="showTab('${id}')"]`);
+if(clickedBtn) clickedBtn.classList.add("active-tab");
   document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
   const tabEl = document.getElementById("tab-"+id);
   if(!tabEl) return;
