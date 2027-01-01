@@ -237,13 +237,12 @@ async function adminLogin() {
     const userDoc = await firebase.firestore().collection("users").doc(uid).get();
 
     // Super Admin first-time setup
-    if(email === SUPER_ADMIN_EMAIL && !userDoc.exists) {
-      await firebase.firestore().collection("users").doc(uid).set({
-        uid, email, role: "super_admin", createdAt: Date.now()
-      });
-      window.location.href = "superadmin.html";
-      return;
-    }
+    // Super Admin setup: must be created manually in Firebase Console
+if(email === SUPER_ADMIN_EMAIL && !userDoc.exists) {
+  alert("⛔ Super Admin অ্যাকাউন্ট কনফিগার হয়নি। Firebase Console থেকে তৈরি করুন।");
+  await firebase.auth().signOut();
+  return;
+}
 
     if(!userDoc.exists) {
       await firebase.auth().signOut();
