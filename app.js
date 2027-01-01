@@ -19,26 +19,37 @@ async function initAdmin(){
     const uid = firebase.auth().currentUser?.uid;
     if(uid) {
       const uDoc = await firebase.firestore().collection("users").doc(uid).get();
-      if(uDoc.exists) {
+      
+      // ✅ uDoc না থাকলে (Anonymous/Worker) অ্যাডমিন প্যানেলে ঢুকতে দেবে না
+      if(!uDoc.exists) {
         window.location.href = "index.html";
-       return;
-         }
-        const ud = uDoc.data();
-        if(ud.role === "super_admin") { 
-          location.href = "superadmin.html"; 
-          return; 
-        }
-        localStorage.setItem("tenantId", ud.tenantId || "");
-        localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
-        if(ud.whatsapp) localStorage.setItem("tenantWhatsapp", ud.whatsapp);
-
-        // ✅ NEW: Role ও Permissions সেভ
-        localStorage.setItem("userRole", ud.role || "admin");
-        localStorage.setItem("userName", ud.name || ud.email || "");
-        localStorage.setItem("userPermissions", JSON.stringify(ud.permissions || {}));
-        window._myRole = ud.role || "admin";
-        window._myPerms = ud.permissions || {};
+        return;
       }
+      
+      const ud = uDoc.data();
+      
+      // Super Admin হলে superadmin.html-এ পাঠাও
+      if(ud.role === "super_admin") { 
+        location.href = "superadmin.html"; 
+        return; 
+      }
+
+      // ✅ শুধু admin বা manager হলে অ্যাডমিন প্যানেলে ঢুকতে দাও
+      if(ud.role !== "admin" && ud.role !== "manager") {
+        window.location.href = "index.html";
+        return;
+      }
+
+      localStorage.setItem("tenantId", ud.tenantId || "");
+      localStorage.setItem("tenantName", ud.name || ud.email || "Tenant");
+      if(ud.whatsapp) localStorage.setItem("tenantWhatsapp", ud.whatsapp);
+
+      // ✅ Role ও Permissions সেভ
+      localStorage.setItem("userRole", ud.role || "admin");
+      localStorage.setItem("userName", ud.name || ud.email || "");
+      localStorage.setItem("userPermissions", JSON.stringify(ud.permissions || {}));
+      window._myRole = ud.role || "admin";
+      window._myPerms = ud.permissions || {};
     }
   } catch(e) { 
     console.log("tenant load err", e); 
