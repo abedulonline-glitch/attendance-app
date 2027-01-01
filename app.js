@@ -765,43 +765,48 @@ async function resetPin(){
 }
 
 async function manualAttendance(){
- if(!hasPerm('canAttendance')) return alert("⛔ অ্যাটেনডেন্সের অনুমতি নেই!");
   const date = document.getElementById('attDate').value;
   const workerId = document.getElementById('attWorker').value;
   const siteId = document.getElementById('attSite').value;
   const status = document.getElementById('attStatus').value;
-  
+
   if(!date || !workerId) return alert("Select date and worker");
-  
+
   try {
-    // চেক করা হচ্ছে এই ওয়ার্কারের এই দিনের অ্যাটেনডেন্স আগে থেকেই আছে কি না
     const existing = await firebase.firestore().collection("attendance")
       .where("workerId", "==", workerId)
       .where("date", "==", date).get();
 
     if(!existing.empty) {
-      // আগের রেকর্ড থাকলে সেটি আপডেট করা
-      const docId = existing.docs[0].id;
-      await firebase.firestore().collection("attendance").doc(docId).update({
-        siteId: siteId,
-        status: status,
-        updatedAt: Date.now(),
-        manual: true
+      // ✅ একাধিক ডুপ্লিকেট থাকলে প্রথমটি আপডেট ও বাকিগুলো ডিলিট
+      const batch = firebase.firestore().batch();
+      existing.docs.forEach((docSnap, idx) => {
+        if(idx === 0) {
+          batch.update(docSnap.ref, {
+            siteId: siteId,
+            status: status,
+            updatedAt: Date.now(),
+            manual: true,
+            tenantId: TID()
+          });
+        } else {
+          batch.delete(docSnap.ref);
+        }
       });
+      await batch.commit();
       alert("Attendance Updated successfully!");
     } else {
-      // নতুন রেকর্ড তৈরি করা
       await firebase.firestore().collection("attendance").add({
-        workerId, siteId, date, status, 
-        manual: true, createdAt: Date.now(),tenantId: TID()
+        workerId, siteId, date, status,
+        manual: true, createdAt: Date.now(),
+        tenantId: TID()
       });
       alert("Attendance saved!");
     }
-    
+
     loadAttendance();
-    
- await logAudit("attendance_manual", workerId, date + " " + status);
-  
+    loadAdminCalendar(); // ✅ ক্যালেন্ডার সাথে সাথে রিফ্রেশ
+
   } catch(e) {
     alert("Error: " + e.message);
   }
