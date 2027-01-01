@@ -551,20 +551,29 @@
 
 <div id="debugErrorBox" style="display:none; position:fixed; top:0; left:0; right:0; z-index:99999; background:#b91c1c; color:#fff; padding:10px; font-size:12px; font-family:monospace; max-height:45vh; overflow:auto; white-space:pre-wrap;"></div>
 
+<!-- ১. Firebase Compat SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
-<script>
-  firebase.appCheck().activate('6LfkC1YuAAAAAFrdddW9MruZpP0r-GK_aS36RYDu', true);
-</script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
+<!-- ২. App Check SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
+
+<!-- ৩. Firebase Config (initializeApp এখানে থাকবে) -->
 <script src="firebase-config.js"></script>
+
+<!-- ৪. App Check activate (initializeApp-এর পর) -->
+<script>
+  firebase.appCheck().activate(
+    new firebase.appCheck.ReCaptchaEnterpriseProvider('YOUR_SITE_KEY'),
+    true
+  );
+</script>
+
+<!-- ৫. locales, i18n, app.js -->
 <script src="locales.js"></script>
 <script src="i18n.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js"></script>
 <script>
  
 firebase.auth().onAuthStateChanged(async function(u){
