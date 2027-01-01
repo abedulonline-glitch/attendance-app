@@ -433,17 +433,8 @@
 <!-- ✅ Locales ও i18n ইঞ্জিন (app.js-এর আগে) -->
 <script src="locales.js"></script>
 <script src="i18n.js"></script>
+
 <script src="app.js"></script>
-<script>
-document.addEventListener("click", function(e) {
-  const el = document.getElementById("workerRate");
-  if(!el) return;
-  // Eye আইকন ছাড়া অন্য জায়গায় ক্লিক হলে হাইড
-  if(!e.target.closest("span[onclick*='toggleRateVisibility']")) {
-    if(el.textContent !== "●●●●●") el.textContent = "●●●●●";
-  }
-});
-</script>  
 <script>
 // ============ AUTO LOGOUT FIX + SINGLE ACTIVE DEVICE ENFORCEMENT ============
 firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
