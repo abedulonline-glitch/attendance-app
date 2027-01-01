@@ -40,9 +40,7 @@ async function initAdmin(){
         window._myPerms = ud.permissions || {};
       }
     }
-  } catch(e) { 
-    console.log("tenant load err", e); 
-  }
+ 
 
   // ✅ Tenant নাম হেডারে দেখানো
   if(document.getElementById("tenantNameDisplay")) {
