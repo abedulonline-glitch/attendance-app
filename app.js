@@ -65,8 +65,12 @@ async function initAdmin() {
       localStorage.getItem("tenantName") || "—";
   }
 
-  showTab('sites');
-  initMap();
+    showTab('sites');
+  if (typeof L !== 'undefined') {
+    initMap();
+  } else {
+    console.warn("Leaflet not loaded — map skipped");
+  }
   loadSites();
   if (typeof loadParties === "function") loadParties();
   loadWorkers();
@@ -3994,6 +3998,7 @@ window.addEventListener("languageChanged", () => {
 // ============ PARTY (SHOP) MASTER ============
 function initPartyMap() {
   if(partyMap) return;
+ if (typeof L === 'undefined') return;
   partyMap = L.map('partyMap').setView([20.5937, 78.9629], 5);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(partyMap);
   partyMarker = L.marker([20.5937, 78.9629], {draggable: true}).addTo(partyMap);
