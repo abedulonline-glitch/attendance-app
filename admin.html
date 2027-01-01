@@ -36,7 +36,7 @@
   <p id="tenantBanner" style="color:#60a5fa; font-size:13px; margin:0;"><span data-i18n="admin.tenant">Tenant</span>: <span id="tenantNameDisplay">—</span></p>
   <div>
     <button onclick="shareApp()" style="background: #8b5cf6; margin-right: 5px;" data-i18n="admin.share">🔗 Share App</button>
-    <button onclick="firebase.auth().signOut().then(()=>location.href='index.html')" data-i18n="btn.logout">Logout</button>
+    <button onclick="firebase.auth().signOut().then(()=>{['userRole','userName','userPermissions','userId'].forEach(k=>localStorage.removeItem(k)); location.href='index.html';})">Logout</button>
     <button onclick="openAlertsModal()" style="background: #ef4444; margin-right: 5px; position: relative;">
       <span data-i18n="admin.alerts">🚨 Alerts</span>
       <span id="securityBadge" style="display:none; position:absolute; top:-5px; right:-5px; background:yellow; color:black; border-radius:50%; padding:2px 6px; font-size:10px; font-weight:bold;"></span>
