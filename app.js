@@ -1104,8 +1104,8 @@ if (rateEl) {
       loadPendingPayments(workerId);
       loadPaymentHistory(workerId);
       setInterval(() => {
-        loadPendingPayments(workerId);
-        loadPaymentHistory(workerId);
+      loadPendingPayments(workerId);
+      loadPaymentHistory(workerId);
       }, 30000);
       return;
     }
@@ -5806,4 +5806,59 @@ async function verifyWorkerSessionNow(workerId, myDevice, localPinVer) {
     if(d.activeDeviceId && d.activeDeviceId !== myDevice) return forceWorkerLogout("অন্য ডিভাইসে লগইন হয়েছে।");
     if(String(d.pinVersion || 1) !== String(localPinVer)) return forceWorkerLogout("PIN পরিবর্তন হয়েছে — পুনরায় লগইন করুন।");
   } catch(e) { console.log("session recheck err:", e); }
+}
+
+// ============ LEAVE REQUESTS (WORKER) ============
+let workerLeaveUnsub = null;
+
+async function submitLeaveRequest() {
+  const workerId = localStorage.getItem("workerId");
+  if(!workerId) return;
+  const fromDate = document.getElementById("leaveFrom").value;
+  const toDate = document.getElementById("leaveTo").value;
+  const reason = document.getElementById("leaveReason").value.trim();
+
+  if(!fromDate || !toDate) return alert(t("leave.select_dates"));
+  if(toDate < fromDate) return alert(t("leave.invalid_range"));
+
+  try {
+    await firebase.firestore().collection("leave_requests").add({
+      tenantId: (currentWorkerData && currentWorkerData.tenantId) || TID() || "",
+      workerId,
+      workerName: (currentWorkerData && currentWorkerData.name) || "",
+      whatsapp: (currentWorkerData && currentWorkerData.whatsapp) || "",
+      fromDate, toDate, reason,
+      status: "pending",
+      createdAt: Date.now()
+    });
+    document.getElementById("leaveReason").value = "";
+    alert(t("leave.sent"));
+    loadWorkerLeaves(workerId);
+  } catch(e) { alert("Error: " + e.message); }
+}
+
+function loadWorkerLeaves(workerId) {
+  const box = document.getElementById("workerLeaveList");
+  if(!box) return;
+  if(workerLeaveUnsub) { try { workerLeaveUnsub(); } catch(e) {} }
+  workerLeaveUnsub = firebase.firestore().collection("leave_requests")
+    .where("workerId", "==", workerId)
+    .onSnapshot(snap => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a,b) => (b.createdAt||0)-(a.createdAt||0));
+      if(docs.length === 0) {
+        box.innerHTML = `<p style="color:#94a3b8; font-size:12px;">${t("leave.no_requests")}</p>`;
+        return;
+      }
+      box.innerHTML = docs.map(l => {
+        const color = l.status === "approved" ? "#10b981" : l.status === "rejected" ? "#ef4444" : "#f59e0b";
+        const label = l.status === "approved" ? t("leave.approved") : l.status === "rejected" ? t("leave.rejected") : t("leave.pending");
+        return `<div style="background:#0f172a; padding:8px; border-radius:6px; margin-bottom:6px; border-left:4px solid ${color}; font-size:12px;">
+          📅 <b>${l.fromDate}</b>${l.fromDate !== l.toDate ? " → <b>"+l.toDate+"</b>" : ""}
+          <span style="float:right; color:${color}; font-weight:bold;">${label}</span>
+          ${l.reason ? `<div style="color:#94a3b8; margin-top:3px;">📝 ${l.reason}</div>` : ""}
+          ${l.adminNote ? `<div style="color:#fca5a5; margin-top:3px;">Admin: ${l.adminNote}</div>` : ""}
+        </div>`;
+      }).join("");
+    });
 }
