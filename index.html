@@ -188,6 +188,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   } catch(e) {}
   checkPasskeyAvailability();
+  // ✅ বর্তমান ভাষা সিলেক্টে বসানো
+  const langSel = document.getElementById("loginLangSelect");
+  if(langSel) langSel.value = localStorage.getItem("appLang") || "bn";
+ 
 });
 
 // ============ DEVICE FINGERPRINT ============
