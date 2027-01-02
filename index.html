@@ -96,26 +96,26 @@
   </div>
 
   <!-- ============ WORKER LOGIN ============ -->
-  <div id="workerSection">
-    <div id="phoneLockBox" style="display:none; margin-bottom:14px;">
-      <button class="main-btn btn-worker" onclick="phoneLockLogin()" style="background:#10b981;">
-        <button ... data-i18n="auth.phone_unlock">🔓 Unlock with Phone Lock</button>
-      </button>
-            <p style="font-size:11px; color:#94a3b8; text-align:center; margin:8px 0 0 0;" data-i18n="auth.phone_lock_hint">ফিঙ্গারপ্রিন্ট/ফেস কাজ না করলে অ্যাডমিনকে PIN পরিবর্তন করতে বলুন</p>
+<div id="workerSection">
+  <div id="phoneLockBox" style="display:none; margin-bottom:14px;">
+    <button class="main-btn btn-worker" onclick="phoneLockLogin()" style="background:#10b981;" data-i18n="auth.phone_unlock">🔓 Unlock with Phone Lock</button>
+    <p style="font-size:11px; color:#94a3b8; text-align:center; margin:8px 0 0 0;" data-i18n="auth.phone_lock_hint">ফিঙ্গারপ্রিন্ট/ফেস কাজ না করলে অ্যাডমিনকে PIN পরিবর্তন করতে বলুন</p>
+  </div>
 
-    <div id="waPinForm">
-      <div class="input-group">
-        <input type="text" id="whatsapp" data-i18n-placeholder="auth.wa_ph" placeholder="১০ ডিজিটের মোবাইল নাম্বার" inputmode="numeric">
-      </div>
-      <div class="input-group">
-        <input type="password" id="pin" data-i18n-placeholder="auth.pin_ph" placeholder="PIN (default 1234)" inputmode="numeric">
-      </div>
-      <button class="main-btn btn-worker" onclick="workerLogin()" data-i18n="auth.login">লগইন করুন</button>
-      <div class="links">
-        <span data-i18n="auth.no_account">একাউন্ট নেই?</span> <a onclick="alert(...)" data-i18n="auth.contact_admin">অ্যাডমিনের সাথে যোগাযোগ করুন</a>
-      </div>
+  <div id="waPinForm">
+    <div class="input-group">
+      <input type="text" id="whatsapp" data-i18n-placeholder="auth.wa_ph" placeholder="১০ ডিজিটের মোবাইল নাম্বার" inputmode="numeric">
+    </div>
+    <div class="input-group">
+      <input type="password" id="pin" data-i18n-placeholder="auth.pin_ph" placeholder="PIN (default 1234)" inputmode="numeric">
+    </div>
+    <button class="main-btn btn-worker" onclick="workerLogin()" data-i18n="auth.login">লগইন করুন</button>
+    <div class="links">
+      <span data-i18n="auth.no_account">একাউন্ট নেই?</span>
+      <a onclick="alert(t('auth.contact_admin'))" data-i18n="auth.contact_admin">অ্যাডমিনের সাথে যোগাযোগ করুন</a>
     </div>
   </div>
+</div>
 
   <!-- ============ ADMIN LOGIN ============ -->
   <div id="adminSection">
