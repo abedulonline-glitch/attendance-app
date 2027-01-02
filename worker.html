@@ -6,6 +6,7 @@
 <title>Worker Dashboard</title>
 <link rel="stylesheet" href="style.css">
 <style>
+  .cal-leave { background: #0ea5e9 !important; border-color: #0ea5e9 !important; color: #fff !important; }
   .profile-header { display: flex; align-items: center; gap: 10px; }
   .profile-header img { width: 45px; height: 45px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; }
   .profile-info h2 { margin: 0; font-size: 16px; }
@@ -264,7 +265,25 @@
     <button onclick="triggerPanic()" style="background: #ef4444; font-size: 16px; padding: 12px; width: 100%; border-radius: 50px; font-weight: bold;">PANIC BUTTON</button>
   </div>
 
-<div class="card" id="pendingPaymentSection" style="margin-bottom: 15px; display: none; border: 1px solid #f59e0b;">
+<!-- Leave Request Section -->
+<div class="card" style="margin-bottom:15px;">
+  <h3 style="margin-top:0; font-size:16px; color:#60a5fa;" data-i18n="leave.title">🏖️ ছুটির আবেদন (Leave)</h3>
+  <div style="display:flex; gap:8px; margin-bottom:8px;">
+    <div style="flex:1;">
+      <label style="font-size:11px; color:#94a3b8;" data-i18n="leave.from">শুরুর তারিখ</label>
+      <input type="date" id="leaveFrom" style="width:100%; padding:6px; margin:0; font-size:13px;">
+    </div>
+    <div style="flex:1;">
+      <label style="font-size:11px; color:#94a3b8;" data-i18n="leave.to">শেষের তারিখ</label>
+      <input type="date" id="leaveTo" style="width:100%; padding:6px; margin:0; font-size:13px;">
+    </div>
+  </div>
+  <input type="text" id="leaveReason" data-i18n-placeholder="leave.reason" placeholder="কারণ (ঐচ্ছিক)" style="margin-bottom:8px;">
+  <button onclick="submitLeaveRequest()" style="background:#0ea5e9; padding:10px; width:100%; font-weight:bold;" data-i18n="leave.submit">📤 ছুটির আবেদন পাঠান</button>
+  <div id="workerLeaveList" style="margin-top:10px;"></div>
+</div>
+  
+  <div class="card" id="pendingPaymentSection" style="margin-bottom: 15px; display: none; border: 1px solid #f59e0b;">
   <h3 style="margin-top: 0; font-size: 16px; color: #f59e0b;">💳 Pending Payments</h3>
   <div id="pendingPaymentsList"></div>
 </div>
