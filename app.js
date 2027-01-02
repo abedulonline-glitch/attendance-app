@@ -5743,3 +5743,67 @@ document.addEventListener("click", function (e) {
   if (e.target && e.target.closest && e.target.closest("span[onclick*='toggleRateVisibility']")) return;
   hideRateNow();
 });
+
+let _isForceLoggingOut = false;
+
+function forceWorkerLogout(reason) {
+  if(_isForceLoggingOut) return; // ✅ বারবার alert আটকাও
+  _isForceLoggingOut = true;
+
+  if(typeof workerSessionWatcherUnsub !== "undefined" && workerSessionWatcherUnsub) {
+    try { workerSessionWatcherUnsub(); } catch(e) {}
+    workerSessionWatcherUnsub = null;
+  }
+  if(window._workerHeartbeat) {
+    clearInterval(window._workerHeartbeat);
+    window._workerHeartbeat = null;
+  }
+
+  setTimeout(() => {
+    alert("🚨 " + reason + "\n\nএই ডিভাইস লগআউট হচ্ছে।");
+    localStorage.removeItem("workerId");
+    localStorage.removeItem("deviceLock");
+    location.href = "index.html";
+  }, 200);
+}
+
+function startWorkerSessionWatcher(workerId, myDevice) {
+  if(workerSessionWatcherUnsub) {
+    try { workerSessionWatcherUnsub(); } catch(e) {}
+  }
+  const localPinVer = String(localStorage.getItem("pinVersion") || "1");
+
+  // ✅ স্তর ১: রিয়েল-টাইম onSnapshot
+  workerSessionWatcherUnsub = firebase.firestore()
+    .collection("workers").doc(workerId)
+    .onSnapshot(docSnap => {
+      if(!docSnap.exists) return forceWorkerLogout("ডেটা মুছে ফেলা হয়েছে।");
+      const d = docSnap.data();
+      if(d.deleted === true) return forceWorkerLogout("আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।");
+      if(d.activeDeviceId && d.activeDeviceId !== myDevice) return forceWorkerLogout("অন্য ডিভাইসে লগইন হয়েছে।");
+      if(String(d.pinVersion || 1) !== localPinVer) return forceWorkerLogout("PIN পরিবর্তন হয়েছে — পুনরায় লগইন করুন।");
+    });
+
+  // ✅ স্তর ২: অ্যাপে ফিরলেই তাৎক্ষণিক যাচাই
+  const recheck = () => verifyWorkerSessionNow(workerId, myDevice, localPinVer);
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) recheck(); });
+  window.addEventListener("focus", recheck);
+  window.addEventListener("pageshow", recheck);
+
+  // ✅ স্তর ৩: ৩০ সেকেন্ড Heartbeat (ব্যাকগ্রাউন্ড ফলব্যাক)
+  if(window._workerHeartbeat) clearInterval(window._workerHeartbeat);
+  window._workerHeartbeat = setInterval(recheck, 30000);
+}
+
+// ✅ একবার ফেচ করে যাচাই (onSnapshot ব্যর্থ হলেও কাজ করবে)
+async function verifyWorkerSessionNow(workerId, myDevice, localPinVer) {
+  if(_isForceLoggingOut) return;
+  try {
+    const snap = await firebase.firestore().collection("workers").doc(workerId).get();
+    if(!snap.exists) return forceWorkerLogout("ডেটা মুছে ফেলা হয়েছে।");
+    const d = snap.data();
+    if(d.deleted === true) return forceWorkerLogout("আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।");
+    if(d.activeDeviceId && d.activeDeviceId !== myDevice) return forceWorkerLogout("অন্য ডিভাইসে লগইন হয়েছে।");
+    if(String(d.pinVersion || 1) !== String(localPinVer)) return forceWorkerLogout("PIN পরিবর্তন হয়েছে — পুনরায় লগইন করুন।");
+  } catch(e) { console.log("session recheck err:", e); }
+}
