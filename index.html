@@ -345,6 +345,7 @@ async function adminRegister() {
 }
 
 // ============ WORKER LOGIN ============
+
 async function workerLogin() {
   const msg = document.getElementById("msg");
   const wa = document.getElementById("whatsapp").value.trim();
@@ -383,41 +384,43 @@ async function workerLogin() {
       return msg.textContent = "❌ এই ওয়ার্কার অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে! অ্যাডমিনের সাথে যোগাযোগ করুন।";
     }
 
-    // Passkey-চালু ডিভাইসে WhatsApp+PIN দিয়ে লগইন ব্লক
-const currentDeviceCheck = await getDeviceFingerprint();
-if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w.passkeyCredentialId) {
-  msg.style.color = "#f59e0b";
-  msg.textContent = "🔒 Phone Lock সক্রিয় — ফিঙ্গারপ্রিন্ট/ফেস দিয়ে আনলক করুন...";
-  try {
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-    const credIdToUse = localStorage.getItem("workerPasskeyId") || w.passkeyCredentialId;
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge,
-        rpId: window.location.hostname,
-        allowCredentials: credIdToUse ? [{ id: base64urlToBuffer(credIdToUse), type: "public-key" }] : [],
-        userVerification: "required",
-        timeout: 60000
-      }
-    });
-    if(assertion) {
-      const returnedCredId = bufferToBase64url(assertion.rawId);
-      if(returnedCredId === w.passkeyCredentialId) {
-        localStorage.setItem("workerId", workerId);
-        localStorage.setItem("lastWorkerId", workerId);
-        localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
-        localStorage.setItem("deviceId", currentDeviceCheck);
-        if(w.tenantId) localStorage.setItem("tenantId", w.tenantId);
-        msg.style.color = "#10b981";
-        msg.textContent = "✅ সফল! ঢুকছি...";
-        setTimeout(() => location.href = "worker.html", 500);
-        return;
-      }
+    // Passkey-চালু ডিভাইসে WhatsApp+PIN দিয়ে লগইন ব্লক ও অটো-আনলক
+    const currentDeviceCheck = await getDeviceFingerprint();
+    if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w.passkeyCredentialId) {
+      msg.style.color = "#f59e0b";
+      msg.textContent = "🔒 Phone Lock সক্রিয় — ফিঙ্গারপ্রিন্ট/ফেস দিয়ে আনলক করুন...";
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const credIdToUse = localStorage.getItem("workerPasskeyId") || w.passkeyCredentialId;
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            rpId: window.location.hostname,
+            allowCredentials: credIdToUse ? [{ id: base64urlToBuffer(credIdToUse), type: "public-key" }] : [],
+            userVerification: "required",
+            timeout: 60000
+          }
+        });
+        if(assertion) {
+          const returnedCredId = bufferToBase64url(assertion.rawId);
+          if(returnedCredId === w.passkeyCredentialId) {
+            localStorage.setItem("workerId", workerId);
+            localStorage.setItem("lastWorkerId", workerId);
+            localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
+            localStorage.setItem("deviceId", currentDeviceCheck);
+            localStorage.setItem("deviceLock", currentDeviceCheck);
+            localStorage.setItem("pinVersion", String(w.pinVersion || 1)); // ✅ pinVersion সেভ
+            if(w.tenantId) localStorage.setItem("tenantId", w.tenantId);
+            msg.style.color = "#10b981";
+            msg.textContent = "✅ সফল! ঢুকছি...";
+            setTimeout(() => location.href = "worker.html", 500);
+            return;
+          }
+        }
+      } catch(e) { console.log("Auto passkey failed:", e); }
+      msg.style.color = "#ef4444";
+      return msg.textContent = "🔒 এই ডিভাইসে Phone Lock চালু আছে! উপরের 'Unlock with Phone Lock' ব্যবহার করুন।";
     }
-  } catch(e) { console.log("Auto passkey failed:", e); }
-  msg.style.color = "#ef4444";
-  return msg.textContent = "🔒 এই ডিভাইসে Phone Lock চালু আছে! উপরের 'Unlock with Phone Lock' ব্যবহার করুন।";
-}
 
     const currentDevice = await getDeviceFingerprint();
     localStorage.setItem("deviceId", currentDevice);
@@ -459,7 +462,8 @@ if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w
 
     localStorage.setItem("workerId", workerId);
     localStorage.setItem("lastWorkerId", workerId);
-   localStorage.setItem("deviceLock", currentDevice);
+    localStorage.setItem("deviceLock", currentDevice);
+    localStorage.setItem("pinVersion", String(w.pinVersion || 1)); // ✅ pinVersion সেভ
     if(w.tenantId) localStorage.setItem("tenantId", w.tenantId);
     if(w.passkeyCredentialId) localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
 
@@ -476,7 +480,8 @@ if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w
     }
   }
 }
-// ============ PHONE LOCK LOGIN ============
+ 
+ // ============ PHONE LOCK LOGIN ============
 async function checkPasskeyAvailability() {
   const phoneLockBox = document.getElementById("phoneLockBox");
   const waPinForm = document.getElementById("waPinForm");
