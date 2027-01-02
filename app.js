@@ -495,37 +495,28 @@ async function addWorker(){
     }
   };
 
-  if(editingWorkerId) {
-  if(pinVal) {
-    workerData.pin = pinVal;
-    // ✅ PIN বদলালে সব সেশন বাতিল + pinVersion বাড়াও
-    try {
-      const prevDoc = await firebase.firestore().collection("workers").doc(editingWorkerId).get();
-      const prev = prevDoc.exists ? prevDoc.data() : {};
-      if(String(prev.pin || "1234") !== String(pinVal)) {
-        workerData.pinVersion = (prev.pinVersion || 1) + 1;
-        workerData.deviceLockEnabled = false;
-        workerData.trustedDeviceId = null;
-        workerData.passkeyCredentialId = null;
-        workerData.isLoggedIn = false;
-        workerData.activeDeviceId = null;
-      }
-    } catch(e) { console.log("pin change check err", e); }
-  }
-  await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
-  alert("✅ Worker Updated!");
-} else {
-  workerData.pin = pinVal || "1234";
-  workerData.pinVersion = 1; // ✅ নতুন ওয়ার্কারের জন্য ডিফল্ট
-  workerData.active = true;
-  workerData.joinedAt = Date.now();
-  workerData.deleted = false;
-  await firebase.firestore().collection("workers").add(workerData);
-  alert("✅ Worker Added!");
-}
-  
-  else {
+   if(editingWorkerId) {
+    if(pinVal) {
+      workerData.pin = pinVal;
+      // ✅ PIN বদলালে সব সেশন বাতিল + pinVersion বাড়াও
+      try {
+        const prevDoc = await firebase.firestore().collection("workers").doc(editingWorkerId).get();
+        const prev = prevDoc.exists ? prevDoc.data() : {};
+        if(String(prev.pin || "1234") !== String(pinVal)) {
+          workerData.pinVersion = (prev.pinVersion || 1) + 1;
+          workerData.deviceLockEnabled = false;
+          workerData.trustedDeviceId = null;
+          workerData.passkeyCredentialId = null;
+          workerData.isLoggedIn = false;
+          workerData.activeDeviceId = null;
+        }
+      } catch(e) { console.log("pin change check err", e); }
+    }
+    await firebase.firestore().collection("workers").doc(editingWorkerId).update(workerData);
+    alert("✅ Worker Updated!");
+  } else {
     workerData.pin = pinVal || "1234";
+    workerData.pinVersion = 1; // ✅ নতুন ওয়ার্কারের জন্য ডিফল্ট
     workerData.active = true;
     workerData.joinedAt = Date.now();
     workerData.deleted = false;
