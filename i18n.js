@@ -40,7 +40,11 @@ function applyTranslations(root) {
   scope.querySelectorAll("[data-i18n]").forEach(el => {
     const key = el.getAttribute("data-i18n");
     const val = t(key);
-    if(val) el.textContent = val;
+    if(val) {
+      // ✅ ভেতরে input/button/select থাকলে textContent বদলাব না (ফর্ম মুছে যাবে)
+      if(el.querySelector("input, button, select, img, a, textarea")) return;
+      el.textContent = val;
+    }
   });
 
   // placeholder
