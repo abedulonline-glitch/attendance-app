@@ -480,6 +480,13 @@ firebase.auth().onAuthStateChanged(async u => {
 async function workerLogout() {
   const workerId = localStorage.getItem("workerId");
   if(workerId) localStorage.setItem("lastWorkerId", workerId); // ✅ বাটনের জন্য সংরক্ষণ
+
+  // ✅ Session watcher বন্ধ করা (মেমোরি লিক ও অপ্রয়োজনীয় লিসেনার এড়াতে)
+  if(typeof workerSessionWatcherUnsub !== "undefined" && workerSessionWatcherUnsub) {
+    try { workerSessionWatcherUnsub(); } catch(e) {}
+    workerSessionWatcherUnsub = null;
+  }
+
   try {
     if(workerId) {
       await firebase.firestore().collection("workers").doc(workerId).update({
