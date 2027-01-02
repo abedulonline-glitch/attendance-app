@@ -524,6 +524,14 @@ async function checkPasskeyAvailability() {
   const credId = localStorage.getItem("workerPasskeyId");
   let workerId = localStorage.getItem("workerId") || localStorage.getItem("lastWorkerId");
 
+   // ✅ pinVersion মিলছে না হলে পুরনো passkey বাতিল
+  const localPinVer = localStorage.getItem("pinVersion") || "1";
+  if(wd.pinVersion && String(wd.pinVersion) !== String(localPinVer)) {
+    localStorage.removeItem("workerPasskeyId");
+    showPin();
+    return;
+  }
+
   const showPin = () => {
     if(phoneLockBox) phoneLockBox.style.display = "none";
     if(waPinForm) waPinForm.style.display = "block";
