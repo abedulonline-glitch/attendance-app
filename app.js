@@ -5816,33 +5816,33 @@ async function verifyWorkerSessionNow(workerId, myDevice, localPinVer) {
 }
 
 // ============ LEAVE REQUESTS (WORKER) ============
-let workerLeaveUnsub = null;
+//let workerLeaveUnsub = null;
 
-async function submitLeaveRequest() {
-  const workerId = localStorage.getItem("workerId");
-  if(!workerId) return;
-  const fromDate = document.getElementById("leaveFrom").value;
-  const toDate = document.getElementById("leaveTo").value;
-  const reason = document.getElementById("leaveReason").value.trim();
+//async function submitLeaveRequest() {
+ // const workerId = localStorage.getItem("workerId");
+ // if(!workerId) return;
+ // const fromDate = document.getElementById("leaveFrom").value;
+ // const toDate = document.getElementById("leaveTo").value;
+ // const reason = document.getElementById("leaveReason").value.trim();
 
-  if(!fromDate || !toDate) return alert(t("leave.select_dates"));
-  if(toDate < fromDate) return alert(t("leave.invalid_range"));
+ // if(!fromDate || !toDate) return alert(t("leave.select_dates"));
+//  if(toDate < fromDate) return alert(t("leave.invalid_range"));
 
-  try {
-    await firebase.firestore().collection("leave_requests").add({
-      tenantId: (currentWorkerData && currentWorkerData.tenantId) || TID() || "",
-      workerId,
-      workerName: (currentWorkerData && currentWorkerData.name) || "",
-      whatsapp: (currentWorkerData && currentWorkerData.whatsapp) || "",
-      fromDate, toDate, reason,
-      status: "pending",
-      createdAt: Date.now()
-    });
-    document.getElementById("leaveReason").value = "";
-    alert(t("leave.sent"));
-    loadWorkerLeaves(workerId);
-  } catch(e) { alert("Error: " + e.message); }
-}
+ // try {
+  //  await firebase.firestore().collection("leave_requests").add({
+  //    tenantId: (currentWorkerData && currentWorkerData.tenantId) || TID() || "",
+   //   workerId,
+    //  workerName: (currentWorkerData && currentWorkerData.name) || "",
+   //   whatsapp: (currentWorkerData && currentWorkerData.whatsapp) || "",
+     // fromDate, toDate, reason,
+     // status: "pending",
+    //  createdAt: Date.now()
+  //  });
+  //  document.getElementById("leaveReason").value = "";
+  //  alert(t("leave.sent"));
+  //  loadWorkerLeaves(workerId);
+  //} catch(e) { alert("Error: " + e.message); }
+//}
 
 function loadWorkerLeaves(workerId) {
   const box = document.getElementById("workerLeaveList");
