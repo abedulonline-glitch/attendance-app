@@ -1052,7 +1052,7 @@ let startTime = null;
 let currentAttendanceDocId = null;
 let currentWorkerData = null; // প্রোফাইল ডেটা রাখার জন্য
 
-  async function initWorker() {
+async function initWorker() {
   const workerId = localStorage.getItem("workerId");
   if(!workerId) return location.href="index.html";
 
@@ -1087,13 +1087,17 @@ let currentWorkerData = null; // প্রোফাইল ডেটা রাখ
     document.getElementById("topWorkerName").textContent = currentWorkerData.name || "Worker";
     document.getElementById("topWorkerType").textContent = currentWorkerData.workerType || "Worker";
     if(currentWorkerData.imageUrl) document.getElementById("topProfileImg").src = currentWorkerData.imageUrl;
+
     const rateEl = document.getElementById("workerRate");
-if (rateEl) {
-  rateEl.dataset.real = `₹${currentWorkerData.rate} / ${currentWorkerData.salaryType}`;
-  rateEl.textContent = "●●●●●"; // ✅ ডিফল্ট হাইড
-}
-    
-    // ✅ MARKET VISIT MODE: Site/Verification UI লুকিয়ে Market UI দেখাও
+    if (rateEl) {
+      rateEl.dataset.real = `₹${currentWorkerData.rate} / ${currentWorkerData.salaryType}`;
+      rateEl.textContent = "●●●●●"; // ✅ ডিফল্ট হাইড
+    }
+
+    // ✅ ছুটির আবেদন লিস্ট লোড (উভয় মোডে কাজ করবে)
+    loadWorkerLeaves(workerId);
+
+    // ✅ MARKET VISIT MODE: Site/Verification UI লুকিয়ে Market UI দেখাও
     if(currentWorkerData.workerMode === "market_visit") {
       const sb = document.getElementById("siteBox"); if(sb) sb.style.display = "none";
       const wt = document.getElementById("workTimerCard"); if(wt) wt.style.display = "none";
@@ -1104,8 +1108,8 @@ if (rateEl) {
       loadPendingPayments(workerId);
       loadPaymentHistory(workerId);
       setInterval(() => {
-      loadPendingPayments(workerId);
-      loadPaymentHistory(workerId);
+        loadPendingPayments(workerId);
+        loadPaymentHistory(workerId);
       }, 30000);
       return;
     }
@@ -1775,13 +1779,12 @@ async function loadCalendarAndSalary(workerId, monthParam) {
         (myWa && dataWa && dataWa === myWa) ||
         (myWa && dataWa && dataWa.includes(myWa.slice(-10)));
 
-         if (isMyData) {
-      if (data.fuelCost) fuelTotal += Number(data.fuelCost) || 0;
-      const isRunning = data.startTime && !data.endTime;
+      if (isMyData) {
+        if (data.fuelCost) fuelTotal += Number(data.fuelCost) || 0;
+        const isRunning = data.startTime && !data.endTime;
         if (isRunning) {
           runningDates.add(data.date);
         } else {
-          // ✅ Auto-Closed / Pending হলে সেটি pending হিসেবে রাখা
           if (data.status === "pending" || data.autoClosed) {
             attendanceMap[data.date] = "pending";
           } else {
@@ -1789,6 +1792,7 @@ async function loadCalendarAndSalary(workerId, monthParam) {
             if (data.status === "present") presentCount++;
             else if (data.status === "half") halfCount++;
             else if (data.status === "quarter") quarterCount++;
+            // "leave" → presentCount/halfCount/quarterCount-এ যোগ হবে না (unpaid)
           }
         }
       }
@@ -1810,6 +1814,8 @@ async function loadCalendarAndSalary(workerId, monthParam) {
         else if (attendanceMap[dayStr] === "holiday") { statusClass = "cal-holiday"; icon = "🎉"; }
         else if (attendanceMap[dayStr] === "half") { statusClass = "cal-half"; icon = "½"; }
         else if (attendanceMap[dayStr] === "quarter") { statusClass = "cal-quarter"; icon = "¼"; }
+        // ✅ ছুটি (Leave) → নীল 🏖️
+        else if (attendanceMap[dayStr] === "leave") { statusClass = "cal-leave"; icon = "🏖️"; }
         // ✅ Pending / Auto-Closed দিন → ⏳
         else if (attendanceMap[dayStr] === "pending") { statusClass = "cal-today"; icon = "⏳"; }
       } else if (runningDates.has(dayStr)) {
@@ -4905,15 +4911,16 @@ async function saveAdHocAndSignIn() {
 // ============ ALERTS (F3 UPDATED with Field Notifications) ============
 async function loadSecurityAlerts() {
   try {
-    const [secSnap, emSnap, notifSnap] = await Promise.all([
+    const [secSnap, emSnap, notifSnap, leaveSnap] = await Promise.all([
       firebase.firestore().collection("security_logs").where("tenantId","==",TID()).get(),
       firebase.firestore().collection("emergencies").where("tenantId","==",TID()).get(),
-      firebase.firestore().collection("notifications").where("tenantId","==",TID()).where("read","==",false).get()
+      firebase.firestore().collection("notifications").where("tenantId","==",TID()).where("read","==",false).get(),
+      firebase.firestore().collection("leave_requests").where("tenantId","==",TID()).where("status","==","pending").get()
     ]);
     const unreadLogs = secSnap.docs.filter(d => d.data().status === "unread");
     const pendingEmergencies = emSnap.docs.filter(d => d.data().status === "pending");
     const unreadNotifs = notifSnap.docs;
-    const total = unreadLogs.length + pendingEmergencies.length + unreadNotifs.length;
+    const total = unreadLogs.length + pendingEmergencies.length + unreadNotifs.length + leaveSnap.size;
     const badge = document.getElementById("securityBadge");
     if(badge) { if(total > 0) { badge.style.display = "inline-block"; badge.textContent = total; } else badge.style.display = "none"; }
     localStorage.setItem("unreadSecurityAlerts", total.toString());
@@ -5861,4 +5868,121 @@ function loadWorkerLeaves(workerId) {
         </div>`;
       }).join("");
     });
+}
+
+// ============ LEAVE REQUESTS (WORKER) ============
+let workerLeaveUnsub = null;
+
+async function submitLeaveRequest() {
+  const workerId = localStorage.getItem("workerId");
+  if(!workerId) return;
+  const fromDate = document.getElementById("leaveFrom").value;
+  const toDate = document.getElementById("leaveTo").value;
+  const reason = document.getElementById("leaveReason").value.trim();
+
+  if(!fromDate || !toDate) return alert(t("leave.select_dates"));
+  if(toDate < fromDate) return alert(t("leave.invalid_range"));
+
+  try {
+    await firebase.firestore().collection("leave_requests").add({
+      tenantId: (currentWorkerData && currentWorkerData.tenantId) || TID() || "",
+      workerId,
+      workerName: (currentWorkerData && currentWorkerData.name) || "",
+      whatsapp: (currentWorkerData && currentWorkerData.whatsapp) || "",
+      fromDate, toDate, reason,
+      status: "pending",
+      createdAt: Date.now()
+    });
+    document.getElementById("leaveReason").value = "";
+    alert(t("leave.sent"));
+    loadWorkerLeaves(workerId);
+  } catch(e) { alert("Error: " + e.message); }
+}
+
+function loadWorkerLeaves(workerId) {
+  const box = document.getElementById("workerLeaveList");
+  if(!box) return;
+  if(workerLeaveUnsub) { try { workerLeaveUnsub(); } catch(e) {} }
+  workerLeaveUnsub = firebase.firestore().collection("leave_requests")
+    .where("workerId", "==", workerId)
+    .onSnapshot(snap => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a,b) => (b.createdAt||0)-(a.createdAt||0));
+      if(docs.length === 0) {
+        box.innerHTML = `<p style="color:#94a3b8; font-size:12px;">${t("leave.no_requests")}</p>`;
+        return;
+      }
+      box.innerHTML = docs.map(l => {
+        const color = l.status === "approved" ? "#10b981" : l.status === "rejected" ? "#ef4444" : "#f59e0b";
+        const label = l.status === "approved" ? t("leave.approved") : l.status === "rejected" ? t("leave.rejected") : t("leave.pending");
+        return `<div style="background:#0f172a; padding:8px; border-radius:6px; margin-bottom:6px; border-left:4px solid ${color}; font-size:12px;">
+          📅 <b>${l.fromDate}</b>${l.fromDate !== l.toDate ? " → <b>"+l.toDate+"</b>" : ""}
+          <span style="float:right; color:${color}; font-weight:bold;">${label}</span>
+          ${l.reason ? `<div style="color:#94a3b8; margin-top:3px;">📝 ${l.reason}</div>` : ""}
+          ${l.adminNote ? `<div style="color:#fca5a5; margin-top:3px;">Admin: ${l.adminNote}</div>` : ""}
+        </div>`;
+      }).join("");
+    });
+}
+
+// ============ ADMIN: LEAVE APPROVE / REJECT ============
+async function approveLeaveRequest(reqId) {
+  if(!hasPerm('canAttendance') && window._myRole === "manager") return alert(t("msg.perm_denied"));
+  try {
+    const reqRef = firebase.firestore().collection("leave_requests").doc(reqId);
+    const reqSnap = await reqRef.get();
+    if(!reqSnap.exists) return alert("রিকোয়েস্ট পাওয়া যায়নি");
+    const r = reqSnap.data();
+
+    // ক্যালেন্ডারে প্রতিদিনের জন্য "leave" সেট করা
+    const [sy, sm, sd] = r.fromDate.split("-").map(Number);
+    const [ey, em, ed] = r.toDate.split("-").map(Number);
+    let d = new Date(sy, sm - 1, sd);
+    const end = new Date(ey, em - 1, ed);
+
+    while(d <= end) {
+      const dStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const existing = await firebase.firestore().collection("attendance")
+        .where("workerId","==",r.workerId).where("date","==",dStr).get();
+      if(!existing.empty) {
+        await firebase.firestore().collection("attendance").doc(existing.docs[0].id).update({
+          status: "leave", manual: true, leaveId: reqId, updatedAt: Date.now(), tenantId: TID()
+        });
+      } else {
+        await firebase.firestore().collection("attendance").add({
+          workerId: r.workerId, siteId: "LEAVE", date: dStr,
+          status: "leave", manual: true, leaveId: reqId,
+          createdAt: Date.now(), tenantId: TID()
+        });
+      }
+      d.setDate(d.getDate() + 1);
+    }
+
+    await reqRef.update({
+      status: "approved", reviewedAt: Date.now(),
+      reviewedBy: firebase.auth().currentUser?.uid || ""
+    });
+    await logAudit("leave_approved", r.workerName || r.workerId, r.fromDate + " to " + r.toDate);
+    alert(t("leave.approved_msg"));
+    await renderAlertsModalContent();
+    await loadSecurityAlerts();
+    if(typeof loadAdminCalendar === "function") loadAdminCalendar();
+    if(typeof loadAttendance === "function") loadAttendance();
+  } catch(e) { alert("Error: " + e.message); }
+}
+
+async function rejectLeaveRequest(reqId) {
+  if(!hasPerm('canAttendance') && window._myRole === "manager") return alert(t("msg.perm_denied"));
+  const reason = prompt(t("leave.reject_prompt"));
+  if(reason === null) return;
+  try {
+    await firebase.firestore().collection("leave_requests").doc(reqId).update({
+      status: "rejected", adminNote: reason || "", reviewedAt: Date.now(),
+      reviewedBy: firebase.auth().currentUser?.uid || ""
+    });
+    await logAudit("leave_rejected", reqId, reason || "");
+    alert(t("leave.rejected_msg"));
+    await renderAlertsModalContent();
+    await loadSecurityAlerts();
+  } catch(e) { alert("Error: " + e.message); }
 }
