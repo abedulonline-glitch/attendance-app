@@ -91,29 +91,28 @@
 
   <!-- Role Switcher -->
   <div class="role-switcher" id="roleSwitcher">
-    <button id="tabBtnWorker" class="role-btn active" onclick="switchAuthMode('worker')">👷 ওয়ার্কার</button>
-    <button id="tabBtnAdmin" class="role-btn" onclick="switchAuthMode('admin')">🏢 অ্যাডমিন</button>
+    <button id="tabBtnWorker" class="role-btn active" onclick="switchAuthMode('worker')" data-i18n="auth.worker_tab">👷 ওয়ার্কার</button>
+   <button id="tabBtnAdmin" class="role-btn" onclick="switchAuthMode('admin')" data-i18n="auth.admin_tab">🏢 অ্যাডমিন</button>
   </div>
 
   <!-- ============ WORKER LOGIN ============ -->
   <div id="workerSection">
     <div id="phoneLockBox" style="display:none; margin-bottom:14px;">
       <button class="main-btn btn-worker" onclick="phoneLockLogin()" style="background:#10b981;">
-        🔓 Unlock with Phone Lock
+        <button ... data-i18n="auth.phone_unlock">🔓 Unlock with Phone Lock</button>
       </button>
             <p style="font-size:11px; color:#94a3b8; text-align:center; margin:8px 0 0 0;" data-i18n="auth.phone_lock_hint">ফিঙ্গারপ্রিন্ট/ফেস কাজ না করলে অ্যাডমিনকে PIN পরিবর্তন করতে বলুন</p>
-    </div>
 
     <div id="waPinForm">
       <div class="input-group">
-        <input type="text" id="whatsapp" placeholder="১০ ডিজিটের মোবাইল নাম্বার" inputmode="numeric">
+        <input type="text" id="whatsapp" data-i18n-placeholder="auth.wa_ph" placeholder="১০ ডিজিটের মোবাইল নাম্বার" inputmode="numeric">
       </div>
       <div class="input-group">
-        <input type="password" id="pin" placeholder="PIN (default 1234)" inputmode="numeric">
+        <input type="password" id="pin" data-i18n-placeholder="auth.pin_ph" placeholder="PIN (default 1234)" inputmode="numeric">
       </div>
-      <button class="main-btn btn-worker" onclick="workerLogin()">লগইন করুন</button>
+      <button class="main-btn btn-worker" onclick="workerLogin()" data-i18n="auth.login">লগইন করুন</button>
       <div class="links">
-        একাউন্ট নেই? <a onclick="alert('আপনার অ্যাডমিনের সাথে যোগাযোগ করুন')">অ্যাডমিনের সাথে যোগাযোগ করুন</a>
+        <span data-i18n="auth.no_account">একাউন্ট নেই?</span> <a onclick="alert(...)" data-i18n="auth.contact_admin">অ্যাডমিনের সাথে যোগাযোগ করুন</a>
       </div>
     </div>
   </div>
@@ -121,41 +120,41 @@
   <!-- ============ ADMIN LOGIN ============ -->
   <div id="adminSection">
     <div class="input-group">
-      <input type="email" id="adminEmail" placeholder="অ্যাডমিন ইমেইল">
+      <input type="email" id="adminEmail" data-i18n-placeholder="auth.email_ph" placeholder="অ্যাডমিন ইমেইল">
     </div>
     <div class="input-group">
-      <input type="password" id="adminPass" placeholder="পাসওয়ার্ড">
+     <input type="password" id="adminPass" data-i18n-placeholder="auth.pass_ph" placeholder="পাসওয়ার্ড">
     </div>
-    <button class="main-btn btn-admin" onclick="adminLogin()">অ্যাডমিন লগইন</button>
+    <button class="main-btn btn-admin" onclick="adminLogin()" data-i18n="auth.admin_login">অ্যাডমিন লগইন</button>
 
     <div class="links">
-      <a onclick="forgotPassword()">পাসওয়ার্ড ভুলে গেছেন?</a>
+      <a onclick="forgotPassword()" data-i18n="auth.forgot_pass">পাসওয়ার্ড ভুলে গেছেন?</a>
     </div>
 
-    <div class="divider">নতুন কোম্পানি?</div>
-    <button class="main-btn btn-register" onclick="switchAuthMode('register')">🆕 নতুন অ্যাডমিন রেজিস্ট্রেশন</button>
+    <div class="divider" data-i18n="auth.new_company">নতুন কোম্পানি?</div>
+    <button class="main-btn btn-register" onclick="switchAuthMode('register')" data-i18n="auth.register">🆕 নতুন অ্যাডমিন রেজিস্ট্রেশন</button>
   </div>
 
   <!-- ============ ADMIN REGISTRATION ============ -->
   <div id="registerSection">
     <div class="input-group">
-      <input type="text" id="regCompany" placeholder="কোম্পানি / সাইটের নাম">
+      <input type="text" id="regCompany" data-i18n-placeholder="auth.reg_company" placeholder="কোম্পানি / সাইটের নাম">
     </div>
     <div class="input-group">
-      <input type="text" id="regOwner" placeholder="আপনার নাম">
+      <input type="text" id="regOwner" data-i18n-placeholder="auth.reg_owner" placeholder="আপনার নাম">
     </div>
     <div class="input-group">
-      <input type="email" id="regEmail" placeholder="ইমেইল (লগইনের জন্য)">
+     <input type="email" id="regEmail" data-i18n-placeholder="auth.reg_email" placeholder="ইমেইল (লগইনের জন্য)">
     </div>
     <div class="input-group">
-      <input type="password" id="regPass" placeholder="পাসওয়ার্ড (৬+ অক্ষর)">
+      <input type="password" id="regPass" data-i18n-placeholder="auth.reg_pass" placeholder="পাসওয়ার্ড (৬+ অক্ষর)">
     </div>
     <div class="input-group">
-      <input type="text" id="regWa" placeholder="WhatsApp নাম্বার (১০ ডিজিট)" inputmode="numeric">
+      <input type="text" id="regWa" data-i18n-placeholder="auth.reg_wa" placeholder="WhatsApp নাম্বার (১০ ডিজিট)" inputmode="numeric">
     </div>
-    <button class="main-btn btn-register" onclick="adminRegister()">রেজিস্ট্রেশন করুন (৭ দিন ফ্রি ট্রায়াল)</button>
+   <button class="main-btn btn-register" onclick="adminRegister()" data-i18n="auth.register_submit">রেজিস্ট্রেশন করুন (৭ দিন ফ্রি ট্রায়াল)</button>
     <div class="divider">অথবা</div>
-    <span class="switch-link" onclick="switchAuthMode('admin')">← অ্যাডমিন লগইনে ফিরে যান</span>
+   <span class="switch-link" onclick="switchAuthMode('admin')" data-i18n="auth.back_admin">← অ্যাডমিন লগইনে ফিরে যান</span>
   </div>
 
   <p id="msg"></p>
