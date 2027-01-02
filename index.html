@@ -7,13 +7,10 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
   body { background: #f1f5f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 15px; }
-
   .login-card { background: #fff; width: 100%; max-width: 400px; padding: 28px 22px; border-radius: 18px; box-shadow: 0 12px 30px rgba(0,0,0,0.08); text-align: center; }
-
   .logo-area { margin-bottom: 20px; }
   .logo-area h1 { color: #1e40af; font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; }
 
-  /* Modern Segmented Role Switcher */
   .role-switcher { display: flex; background: #e2e8f0; padding: 4px; border-radius: 12px; margin-bottom: 22px; gap: 4px; }
   .role-btn { flex: 1; padding: 10px; border: none; border-radius: 9px; font-size: 14px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
   .role-btn.active { background: #2563eb; color: #fff; box-shadow: 0 4px 10px rgba(37,99,235,0.25); }
@@ -48,32 +45,13 @@
 
   #msg { color: #ef4444; margin-top: 14px; font-size: 13px; font-weight: 600; min-height: 20px; }
 
-  /* ✅ Language Switcher */
-  .lang-box {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 10px;
-  }
-  .lang-box select {
-    width: auto !important;
-    padding: 6px 12px;
-    border-radius: 20px;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    font-size: 12px;
-    font-weight: 600;
-    color: #334155;
-    outline: none;
-    cursor: pointer;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-  }
-
+  .lang-box { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+  .lang-box select { width: auto !important; padding: 6px 12px; border-radius: 20px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 12px; font-weight: 600; color: #334155; outline: none; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
 </style>
 </head>
 <body>
 
 <div class="login-card">
-  <!-- ✅ Language Selector -->
   <div class="lang-box">
     <select id="loginLangSelect" onchange="changeLanguage(this.value)" title="Language">
       <option value="bn">🌐 বাংলা</option>
@@ -86,44 +64,43 @@
   </div>
 
   <div class="logo-area">
-   <h1>👷 <span data-i18n="app.title">Attendance App</span></h1>
+    <h1>👷 <span data-i18n="app.title">Attendance App</span></h1>
   </div>
 
-  <!-- Role Switcher -->
   <div class="role-switcher" id="roleSwitcher">
     <button id="tabBtnWorker" class="role-btn active" onclick="switchAuthMode('worker')" data-i18n="auth.worker_tab">👷 ওয়ার্কার</button>
-   <button id="tabBtnAdmin" class="role-btn" onclick="switchAuthMode('admin')" data-i18n="auth.admin_tab">🏢 অ্যাডমিন</button>
+    <button id="tabBtnAdmin" class="role-btn" onclick="switchAuthMode('admin')" data-i18n="auth.admin_tab">🏢 অ্যাডমিন</button>
   </div>
 
-  <!-- ============ WORKER LOGIN ============ -->
-<div id="workerSection">
-  <div id="phoneLockBox" style="display:none; margin-bottom:14px;">
-    <button class="main-btn btn-worker" onclick="phoneLockLogin()" style="background:#10b981;" data-i18n="auth.phone_unlock">🔓 Unlock with Phone Lock</button>
-    <p style="font-size:11px; color:#94a3b8; text-align:center; margin:8px 0 0 0;" data-i18n="auth.phone_lock_hint">ফিঙ্গারপ্রিন্ট/ফেস কাজ না করলে অ্যাডমিনকে PIN পরিবর্তন করতে বলুন</p>
+  <!-- WORKER LOGIN -->
+  <div id="workerSection">
+    <div id="phoneLockBox" style="display:none; margin-bottom:14px;">
+      <button class="main-btn btn-worker" onclick="phoneLockLogin()" style="background:#10b981;" data-i18n="auth.phone_unlock">🔓 Unlock with Phone Lock</button>
+      <p style="font-size:11px; color:#94a3b8; text-align:center; margin:8px 0 0 0;" data-i18n="auth.phone_lock_hint">ফিঙ্গারপ্রিন্ট/ফেস কাজ না করলে অ্যাডমিনকে PIN পরিবর্তন করতে বলুন</p>
+    </div>
+
+    <div id="waPinForm">
+      <div class="input-group">
+        <input type="text" id="whatsapp" data-i18n-placeholder="auth.wa_ph" placeholder="১০ ডিজিটের মোবাইল নাম্বার" inputmode="numeric">
+      </div>
+      <div class="input-group">
+        <input type="password" id="pin" data-i18n-placeholder="auth.pin_ph" placeholder="PIN (default 1234)" inputmode="numeric">
+      </div>
+      <button class="main-btn btn-worker" onclick="workerLogin()" data-i18n="auth.login">লগইন করুন</button>
+      <div class="links">
+        <span data-i18n="auth.no_account">একাউন্ট নেই?</span>
+        <a onclick="alert(t('auth.contact_admin'))" data-i18n="auth.contact_admin">অ্যাডমিনের সাথে যোগাযোগ করুন</a>
+      </div>
+    </div>
   </div>
 
-  <div id="waPinForm">
-    <div class="input-group">
-      <input type="text" id="whatsapp" data-i18n-placeholder="auth.wa_ph" placeholder="১০ ডিজিটের মোবাইল নাম্বার" inputmode="numeric">
-    </div>
-    <div class="input-group">
-      <input type="password" id="pin" data-i18n-placeholder="auth.pin_ph" placeholder="PIN (default 1234)" inputmode="numeric">
-    </div>
-    <button class="main-btn btn-worker" onclick="workerLogin()" data-i18n="auth.login">লগইন করুন</button>
-    <div class="links">
-      <span data-i18n="auth.no_account">একাউন্ট নেই?</span>
-      <a onclick="alert(t('auth.contact_admin'))" data-i18n="auth.contact_admin">অ্যাডমিনের সাথে যোগাযোগ করুন</a>
-    </div>
-  </div>
-</div>
-
-  <!-- ============ ADMIN LOGIN ============ -->
+  <!-- ADMIN LOGIN -->
   <div id="adminSection">
     <div class="input-group">
       <input type="email" id="adminEmail" data-i18n-placeholder="auth.email_ph" placeholder="অ্যাডমিন ইমেইল">
     </div>
     <div class="input-group">
-     <input type="password" id="adminPass" data-i18n-placeholder="auth.pass_ph" placeholder="পাসওয়ার্ড">
+      <input type="password" id="adminPass" data-i18n-placeholder="auth.pass_ph" placeholder="পাসওয়ার্ড">
     </div>
     <button class="main-btn btn-admin" onclick="adminLogin()" data-i18n="auth.admin_login">অ্যাডমিন লগইন</button>
 
@@ -135,7 +112,7 @@
     <button class="main-btn btn-register" onclick="switchAuthMode('register')" data-i18n="auth.register">🆕 নতুন অ্যাডমিন রেজিস্ট্রেশন</button>
   </div>
 
-  <!-- ============ ADMIN REGISTRATION ============ -->
+  <!-- ADMIN REGISTRATION -->
   <div id="registerSection">
     <div class="input-group">
       <input type="text" id="regCompany" data-i18n-placeholder="auth.reg_company" placeholder="কোম্পানি / সাইটের নাম">
@@ -144,7 +121,7 @@
       <input type="text" id="regOwner" data-i18n-placeholder="auth.reg_owner" placeholder="আপনার নাম">
     </div>
     <div class="input-group">
-     <input type="email" id="regEmail" data-i18n-placeholder="auth.reg_email" placeholder="ইমেইল (লগইনের জন্য)">
+      <input type="email" id="regEmail" data-i18n-placeholder="auth.reg_email" placeholder="ইমেইল (লগইনের জন্য)">
     </div>
     <div class="input-group">
       <input type="password" id="regPass" data-i18n-placeholder="auth.reg_pass" placeholder="পাসওয়ার্ড (৬+ অক্ষর)">
@@ -152,32 +129,25 @@
     <div class="input-group">
       <input type="text" id="regWa" data-i18n-placeholder="auth.reg_wa" placeholder="WhatsApp নাম্বার (১০ ডিজিট)" inputmode="numeric">
     </div>
-   <button class="main-btn btn-register" onclick="adminRegister()" data-i18n="auth.register_submit">রেজিস্ট্রেশন করুন (৭ দিন ফ্রি ট্রায়াল)</button>
+    <button class="main-btn btn-register" onclick="adminRegister()" data-i18n="auth.register_submit">রেজিস্ট্রেশন করুন (৭ দিন ফ্রি ট্রায়াল)</button>
     <div class="divider">অথবা</div>
-   <span class="switch-link" onclick="switchAuthMode('admin')" data-i18n="auth.back_admin">← অ্যাডমিন লগইনে ফিরে যান</span>
+    <span class="switch-link" onclick="switchAuthMode('admin')" data-i18n="auth.back_admin">← অ্যাডমিন লগইনে ফিরে যান</span>
   </div>
 
   <p id="msg"></p>
 </div>
 
-<!-- ১. Firebase Compat SDK -->
+<!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-
-<!-- ২. App Check SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-check-compat.js"></script>
-
-<!-- ৩. Firebase Config (initializeApp এখানে থাকবে) -->
 <script src="firebase-config.js"></script>
-
-<!-- ৫. locales, i18n, app.js -->
 <script src="locales.js"></script>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 
 <script>
-  // এখানে আপনার workerLogin / adminLogin ইনলাইন স্ক্রিপ্ট
 firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(console.error);
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -186,11 +156,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       localStorage.setItem("deviceId", await getDeviceFingerprint());
     }
   } catch(e) {}
-  checkPasskeyAvailability();
-  // ✅ বর্তমান ভাষা সিলেক্টে বসানো
+  await checkPasskeyAvailability();
   const langSel = document.getElementById("loginLangSelect");
   if(langSel) langSel.value = localStorage.getItem("appLang") || "bn";
- 
 });
 
 // ============ DEVICE FINGERPRINT ============
@@ -214,9 +182,8 @@ async function getDeviceFingerprint() {
 // ============ UI MODE SWITCHER ============
 function switchAuthMode(mode) {
   document.getElementById("msg").textContent = "";
-
   ["worker", "admin", "register"].forEach(m => {
-    document.getElementById("" + m + "Section").style.display = (m === mode) ? "block" : "none";
+    document.getElementById(m + "Section").style.display = (m === mode) ? "block" : "none";
   });
 
   const btnWorker = document.getElementById("tabBtnWorker");
@@ -234,14 +201,12 @@ function switchAuthMode(mode) {
     btnAdmin.classList.add("active", "admin-active");
     btnWorker.classList.remove("active", "admin-active");
   } else {
-    // Registration view
     switcher.style.display = "flex";
     btnAdmin.classList.add("active", "admin-active");
     btnWorker.classList.remove("active", "admin-active");
   }
 }
 
-// Backward compatibility aliases
 function showAdminLogin() { switchAuthMode("admin"); }
 function showWorkerLogin() { switchAuthMode("worker"); }
 
@@ -263,7 +228,7 @@ async function forgotPassword() {
   }
 }
 
-// ============ ADMIN LOGIN (Also handles Super Admin) ============
+// ============ ADMIN LOGIN ============
 async function adminLogin() {
   const msg = document.getElementById("msg");
   const email = document.getElementById("adminEmail").value.trim();
@@ -278,13 +243,11 @@ async function adminLogin() {
     const uid = cred.user.uid;
     const userDoc = await firebase.firestore().collection("users").doc(uid).get();
 
-    // Super Admin first-time setup
-    // Super Admin setup: must be created manually in Firebase Console
-if(email === SUPER_ADMIN_EMAIL && !userDoc.exists) {
-  alert("⛔ Super Admin অ্যাকাউন্ট কনফিগার হয়নি। Firebase Console থেকে তৈরি করুন।");
-  await firebase.auth().signOut();
-  return;
-}
+    if(email === SUPER_ADMIN_EMAIL && !userDoc.exists) {
+      alert("⛔ Super Admin অ্যাকাউন্ট কনফিগার হয়নি। Firebase Console থেকে তৈরি করুন।");
+      await firebase.auth().signOut();
+      return;
+    }
 
     if(!userDoc.exists) {
       await firebase.auth().signOut();
@@ -305,7 +268,6 @@ if(email === SUPER_ADMIN_EMAIL && !userDoc.exists) {
       return;
     }
 
-    // Admin ও Manager উভয়েই admin.html-এ যাবে
     localStorage.setItem("tenantId", ud.tenantId || "");
     localStorage.setItem("tenantName", ud.tenantName || ud.name || ud.email || "");
     localStorage.setItem("tenantWhatsapp", ud.whatsapp || "");
@@ -348,21 +310,23 @@ async function adminRegister() {
     const trialPlan = DEFAULT_PLANS.trial;
     const trialExpiresAt = Date.now() + (trialPlan.trialDays * 24 * 60 * 60 * 1000);
 
-    // Tenant ডকুমেন্ট
     await firebase.firestore().collection("tenants").doc(tenantId).set({
       tenantId, name: company, ownerName: owner, email, phone: wa, whatsapp: wa,
-      plan: "trial", sitesLimit: trialPlan.sitesLimit, workersLimit: trialPlan.workersLimit,
+      plan: "trial",
+      sitesLimit: trialPlan.sitesLimit,
+      workersLimit: trialPlan.workersLimit,
+      fieldWorkerLimit: trialPlan.fieldWorkerLimit || 0,
+      fieldWorkerRatePerMonth: trialPlan.fieldWorkerRatePerMonth || 0,
+      fuelRatePerKm: trialPlan.fuelRatePerKm || 6,
       status: "active", trialExpiresAt, expiresAt: trialExpiresAt,
       uniqueSuffix: wa.replace(/\D/g, "").slice(-2) || "00",
       createdAt: Date.now()
     });
 
-    // User ডকুমেন্ট (whatsapp সহ)
     await firebase.firestore().collection("users").doc(uid).set({
       uid, email, name: owner, whatsapp: wa, role: "admin", tenantId, createdAt: Date.now()
     });
 
-    // ডিফল্ট সেটিংস
     await firebase.firestore().collection("settings").doc(tenantId).set({
       gps: true, qr: false, selfie: false, otRate: 100
     });
@@ -381,7 +345,6 @@ async function adminRegister() {
 }
 
 // ============ WORKER LOGIN ============
-
 async function workerLogin() {
   const msg = document.getElementById("msg");
   const wa = document.getElementById("whatsapp").value.trim();
@@ -414,15 +377,16 @@ async function workerLogin() {
       return msg.textContent = "PIN ভুল";
     }
 
-    // ✅ ডিলিটেড ওয়ার্কার লগইন ব্লক
     if(w.deleted === true) {
       msg.style.color = "#ef4444";
       return msg.textContent = "❌ এই ওয়ার্কার অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে! অ্যাডমিনের সাথে যোগাযোগ করুন।";
     }
 
+    const currentDevice = await getDeviceFingerprint();
+    localStorage.setItem("deviceId", currentDevice);
+
     // Passkey-চালু ডিভাইসে WhatsApp+PIN দিয়ে লগইন ব্লক ও অটো-আনলক
-    const currentDeviceCheck = await getDeviceFingerprint();
-    if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDeviceCheck && w.passkeyCredentialId) {
+    if(w.deviceLockEnabled === true && w.trustedDeviceId === currentDevice && w.passkeyCredentialId) {
       msg.style.color = "#f59e0b";
       msg.textContent = "🔒 Phone Lock সক্রিয় — ফিঙ্গারপ্রিন্ট/ফেস দিয়ে আনলক করুন...";
       try {
@@ -437,29 +401,28 @@ async function workerLogin() {
             timeout: 60000
           }
         });
-        if(assertion) {
-          const returnedCredId = bufferToBase64url(assertion.rawId);
-          if(returnedCredId === w.passkeyCredentialId) {
-            localStorage.setItem("workerId", workerId);
-            localStorage.setItem("lastWorkerId", workerId);
-            localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
-            localStorage.setItem("deviceId", currentDeviceCheck);
-            localStorage.setItem("deviceLock", currentDeviceCheck);
-            localStorage.setItem("pinVersion", String(w.pinVersion || 1)); // ✅ pinVersion সেভ
-            if(w.tenantId) localStorage.setItem("tenantId", w.tenantId);
-            msg.style.color = "#10b981";
-            msg.textContent = "✅ সফল! ঢুকছি...";
-            setTimeout(() => location.href = "worker.html", 500);
-            return;
-          }
+        if(assertion && bufferToBase64url(assertion.rawId) === w.passkeyCredentialId) {
+          await firebase.firestore().collection("workers").doc(workerId).update({
+            lastLoginDevice: currentDevice,
+            lastLoginAt: Date.now(),
+            isLoggedIn: true,
+            activeDeviceId: currentDevice
+          });
+          localStorage.setItem("workerId", workerId);
+          localStorage.setItem("lastWorkerId", workerId);
+          localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
+          localStorage.setItem("deviceLock", currentDevice);
+          localStorage.setItem("pinVersion", String(w.pinVersion || 1));
+          if(w.tenantId) localStorage.setItem("tenantId", w.tenantId);
+          msg.style.color = "#10b981";
+          msg.textContent = "✅ সফল! ঢুকছি...";
+          setTimeout(() => location.href = "worker.html", 500);
+          return;
         }
       } catch(e) { console.log("Auto passkey failed:", e); }
       msg.style.color = "#ef4444";
       return msg.textContent = "🔒 এই ডিভাইসে Phone Lock চালু আছে! উপরের 'Unlock with Phone Lock' ব্যবহার করুন।";
     }
-
-    const currentDevice = await getDeviceFingerprint();
-    localStorage.setItem("deviceId", currentDevice);
 
     // Single Active Device চেক
     if(w.isLoggedIn && w.activeDeviceId && w.activeDeviceId !== currentDevice) {
@@ -499,7 +462,7 @@ async function workerLogin() {
     localStorage.setItem("workerId", workerId);
     localStorage.setItem("lastWorkerId", workerId);
     localStorage.setItem("deviceLock", currentDevice);
-    localStorage.setItem("pinVersion", String(w.pinVersion || 1)); // ✅ pinVersion সেভ
+    localStorage.setItem("pinVersion", String(w.pinVersion || 1));
     if(w.tenantId) localStorage.setItem("tenantId", w.tenantId);
     if(w.passkeyCredentialId) localStorage.setItem("workerPasskeyId", w.passkeyCredentialId);
 
@@ -516,21 +479,13 @@ async function workerLogin() {
     }
   }
 }
- 
- // ============ PHONE LOCK LOGIN ============
+
+// ============ PASSKEY AVAILABILITY CHECK ============
 async function checkPasskeyAvailability() {
   const phoneLockBox = document.getElementById("phoneLockBox");
   const waPinForm = document.getElementById("waPinForm");
   const credId = localStorage.getItem("workerPasskeyId");
   let workerId = localStorage.getItem("workerId") || localStorage.getItem("lastWorkerId");
-
-   // ✅ pinVersion মিলছে না হলে পুরনো passkey বাতিল
-  const localPinVer = localStorage.getItem("pinVersion") || "1";
-  if(wd.pinVersion && String(wd.pinVersion) !== String(localPinVer)) {
-    localStorage.removeItem("workerPasskeyId");
-    showPin();
-    return;
-  }
 
   const showPin = () => {
     if(phoneLockBox) phoneLockBox.style.display = "none";
@@ -543,7 +498,6 @@ async function checkPasskeyAvailability() {
 
   if(!window.PublicKeyCredential) { showPin(); return; }
 
-  // ✅ workerId না থাকলে credId দিয়ে Firestore-এ খুঁজি
   if(!workerId && credId) {
     try {
       const q = await firebase.firestore().collection("workers")
@@ -563,27 +517,42 @@ async function checkPasskeyAvailability() {
 
   try {
     const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
-    if(!wDoc.exists) { localStorage.removeItem("workerPasskeyId"); showPin(); return; }
+    if(!wDoc.exists) {
+      localStorage.removeItem("workerPasskeyId");
+      showPin();
+      return;
+    }
+
     const wd = wDoc.data();
-    // ✅ Admin PIN রিসেট করলে বা deviceLockEnabled false হলে → WhatsApp+PIN ফর্ম
+
+    // ✅ PIN বদলালে বা লক বন্ধ থাকলে → WhatsApp+PIN ফর্ম
+    const localPinVer = localStorage.getItem("pinVersion") || "1";
     if(wd.deleted === true || wd.deviceLockEnabled !== true || !wd.passkeyCredentialId) {
       localStorage.removeItem("workerPasskeyId");
       showPin();
       return;
     }
+    if(wd.pinVersion && String(wd.pinVersion) !== String(localPinVer)) {
+      localStorage.removeItem("workerPasskeyId");
+      showPin();
+      return;
+    }
+
     const currentDevice = localStorage.getItem("deviceId") || await getDeviceFingerprint();
     if(wd.trustedDeviceId && wd.trustedDeviceId !== currentDevice) {
       showPin();
       return;
     }
+
     if(!credId) localStorage.setItem("workerPasskeyId", wd.passkeyCredentialId);
     showLock();
   } catch(e) {
     console.log("checkPasskeyAvailability err:", e);
-    showPin(); // network error → fallback
+    showPin();
   }
 }
 
+// ============ PHONE LOCK LOGIN ============
 async function phoneLockLogin() {
   const msg = document.getElementById("msg");
   const workerId = localStorage.getItem("workerId") || localStorage.getItem("lastWorkerId");
@@ -597,14 +566,19 @@ async function phoneLockLogin() {
   try {
     if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
     let credId = localStorage.getItem("workerPasskeyId");
-    if(!credId) {
-      const wDoc0 = await firebase.firestore().collection("workers").doc(workerId).get();
-      if(wDoc0.exists && wDoc0.data().passkeyCredentialId) {
-        credId = wDoc0.data().passkeyCredentialId;
-        localStorage.setItem("workerPasskeyId", credId);
-      }
+    const wDoc0 = await firebase.firestore().collection("workers").doc(workerId).get();
+    if(!wDoc0.exists) throw new Error("Worker ডেটা পাওয়া যায়নি");
+    const wd0 = wDoc0.data();
+
+    if(wd0.deleted === true || wd0.deviceLockEnabled !== true || !wd0.passkeyCredentialId) {
+      localStorage.removeItem("workerPasskeyId");
+      throw new Error("Phone Lock বন্ধ আছে — WhatsApp+PIN ব্যবহার করুন");
     }
-    if(!credId) throw new Error("কোনো Passkey পাওয়া যায়নি");
+    if(!credId) {
+      credId = wd0.passkeyCredentialId;
+      localStorage.setItem("workerPasskeyId", credId);
+    }
+
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const assertion = await navigator.credentials.get({
       publicKey: {
@@ -618,22 +592,29 @@ async function phoneLockLogin() {
     if(!assertion) throw new Error("Passkey failed");
 
     const currentDevice = await getDeviceFingerprint();
-    const wDoc = await firebase.firestore().collection("workers").doc(workerId).get();
-    const wd = wDoc.data();
-
-    if(wd && wd.trustedDeviceId && wd.trustedDeviceId !== currentDevice) {
+    if(wd0.trustedDeviceId && wd0.trustedDeviceId !== currentDevice) {
       msg.style.color = "#ef4444";
       return msg.textContent = "🚨 এই ফোনটি অনুমোদিত নয়!";
     }
-    if(wd && wd.isLoggedIn && wd.activeDeviceId && wd.activeDeviceId !== currentDevice) {
+    if(wd0.isLoggedIn && wd0.activeDeviceId && wd0.activeDeviceId !== currentDevice) {
       msg.style.color = "#ef4444";
       return msg.textContent = "🚨 অন্য ডিভাইসে লগইন অবস্থায় আছে!";
     }
 
+    await firebase.firestore().collection("workers").doc(workerId).update({
+      lastLoginDevice: currentDevice,
+      lastLoginAt: Date.now(),
+      isLoggedIn: true,
+      activeDeviceId: currentDevice
+    });
+
     localStorage.setItem("deviceId", currentDevice);
     localStorage.setItem("workerId", workerId);
     localStorage.setItem("lastWorkerId", workerId);
-    if(wd && wd.tenantId) localStorage.setItem("tenantId", wd.tenantId);
+    localStorage.setItem("deviceLock", currentDevice);
+    localStorage.setItem("pinVersion", String(wd0.pinVersion || 1));
+    if(wd0.tenantId) localStorage.setItem("tenantId", wd0.tenantId);
+
     msg.style.color = "#10b981";
     msg.textContent = "✅ সফল! ঢুকছি...";
     setTimeout(() => location.href = "worker.html", 500);
@@ -645,9 +626,10 @@ async function phoneLockLogin() {
     } else {
       msg.textContent = "Passkey ব্যর্থ: " + err.message;
     }
-    // ✅ ব্যর্থ হলে WhatsApp+PIN ফর্ম ফলব্যাক দেখাও
     const waPinForm = document.getElementById("waPinForm");
+    const phoneLockBox = document.getElementById("phoneLockBox");
     if(waPinForm) waPinForm.style.display = "block";
+    if(phoneLockBox && !localStorage.getItem("workerPasskeyId")) phoneLockBox.style.display = "none";
   }
 }
 
@@ -660,7 +642,7 @@ function base64urlToBuffer(str) {
   return bytes.buffer;
 }
 
- function bufferToBase64url(buf) {
+function bufferToBase64url(buf) {
   let bytes = new Uint8Array(buf);
   let str = '';
   for(let i=0; i<bytes.byteLength; i++) str += String.fromCharCode(bytes[i]);
