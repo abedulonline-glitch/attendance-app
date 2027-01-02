@@ -495,7 +495,7 @@ async function addWorker(){
     }
   };
 
-   if(editingWorkerId) {
+  if(editingWorkerId) {
     if(pinVal) {
       workerData.pin = pinVal;
       // ✅ PIN বদলালে সব সেশন বাতিল + pinVersion বাড়াও
@@ -1076,20 +1076,7 @@ let currentWorkerData = null; // প্রোফাইল ডেটা রাখ
     }
     currentWorkerData = wDoc.data();
     if(currentWorkerData.tenantId) localStorage.setItem("tenantId", currentWorkerData.tenantId);
-     // ✅ Session validation + real-time watcher (Single Active Device)
-const myDevice = localStorage.getItem("deviceId") || "";
-if(currentWorkerData.deleted === true) {
-  return forceWorkerLogout("আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।");
-}
-if(currentWorkerData.activeDeviceId && currentWorkerData.activeDeviceId !== myDevice) {
-  return forceWorkerLogout("অন্য ডিভাইসে লগইন হয়েছে — এই ডিভাইস লগআউট হচ্ছে।");
-}
-if(String(currentWorkerData.pinVersion || 1) !== String(localStorage.getItem("pinVersion") || "1")) {
-  return forceWorkerLogout("PIN পরিবর্তন হয়েছে — নতুন PIN দিয়ে পুনরায় লগইন করুন।");
-}
-startWorkerSessionWatcher(workerId, myDevice);
 
-    
     // ✅ First-Time Device Lock Setup Screen
     if(!currentWorkerData.deviceLockEnabled) {
       const setupScreen = document.getElementById("deviceSetupScreen");
@@ -5756,43 +5743,3 @@ document.addEventListener("click", function (e) {
   if (e.target && e.target.closest && e.target.closest("span[onclick*='toggleRateVisibility']")) return;
   hideRateNow();
 });
-
-// ============ SINGLE ACTIVE DEVICE WATCHER ============
-let workerSessionWatcherUnsub = null;
-
-function forceWorkerLogout(reason) {
-  if(workerSessionWatcherUnsub) {
-    try { workerSessionWatcherUnsub(); } catch(e) {}
-    workerSessionWatcherUnsub = null;
-  }
-  setTimeout(() => {
-    alert("🚨 " + reason + "\n\nএই ডিভাইস লগআউট হচ্ছে।");
-    localStorage.removeItem("workerId");
-    localStorage.removeItem("deviceLock");
-    location.href = "index.html";
-  }, 200);
-}
-
-function startWorkerSessionWatcher(workerId, myDevice) {
-  if(workerSessionWatcherUnsub) {
-    try { workerSessionWatcherUnsub(); } catch(e) {}
-  }
-  const localPinVer = String(localStorage.getItem("pinVersion") || "1");
-
-  workerSessionWatcherUnsub = firebase.firestore()
-    .collection("workers").doc(workerId)
-    .onSnapshot(docSnap => {
-      if(!docSnap.exists) return forceWorkerLogout("ডেটা মুছে ফেলা হয়েছে।");
-      const d = docSnap.data();
-
-      if(d.deleted === true) {
-        return forceWorkerLogout("আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।");
-      }
-      if(d.activeDeviceId && d.activeDeviceId !== myDevice) {
-        return forceWorkerLogout("অন্য ডিভাইসে লগইন হয়েছে।");
-      }
-      if(String(d.pinVersion || 1) !== localPinVer) {
-        return forceWorkerLogout("PIN পরিবর্তন হয়েছে — পুনরায় লগইন করুন।");
-      }
-    });
-}
